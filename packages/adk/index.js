@@ -1,3 +1,2 @@
-export function helloADK() {
-  console.log("Hello from the shared Agent Development Kit!");
-}
+export { GoogleOAuthClient } from './src/auth/oauthClient.js';
+export { GoogleDwdClient } from './src/auth/dwdClient.js';
