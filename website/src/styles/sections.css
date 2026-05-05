@@ -236,6 +236,83 @@
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 
+/* ===== PATHS (Two Ways to Start) ===== */
+.paths {
+  background: var(--color-bg-secondary);
+}
+
+.paths__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-lg);
+  margin-top: var(--space-xl);
+}
+
+.paths__card {
+  padding: var(--space-xl);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  transition: border-color var(--duration-med) var(--ease-out);
+}
+
+.paths__card:hover {
+  border-color: var(--color-text-accent);
+}
+
+.paths__card--alt {
+  background: var(--color-bg-primary);
+}
+
+.paths__label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+  color: var(--color-text-accent);
+  margin-bottom: var(--space-sm);
+}
+
+.paths__card h3 {
+  margin-bottom: var(--space-sm);
+}
+
+.paths__card p {
+  font-size: var(--fs-small);
+  line-height: 1.7;
+  margin-bottom: var(--space-md);
+}
+
+.paths__list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-lg) 0;
+  flex-grow: 1;
+}
+
+.paths__list li {
+  font-size: var(--fs-small);
+  color: var(--color-text-secondary);
+  padding: var(--space-xs) 0;
+  padding-left: 1.4em;
+  position: relative;
+}
+
+.paths__list li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  color: var(--color-text-accent);
+  font-weight: var(--fw-bold);
+}
+
+.paths__card .btn {
+  align-self: flex-start;
+}
+
 /* ===== WALKTHROUGH ===== */
 .walkthrough__intro {
   font-size: var(--fs-body-lg);
@@ -377,6 +454,13 @@
   margin-bottom: var(--space-md);
 }
 
+.cta__actions--dual {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 .cta__actions .btn {
   font-size: var(--fs-body);
   padding: var(--space-md) var(--space-2xl);
@@ -449,6 +533,15 @@
 
   .walkthrough__steps {
     grid-template-columns: 1fr;
+  }
+
+  .paths__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cta__actions--dual {
+    flex-direction: column;
+    align-items: center;
   }
 
   .about__principles {

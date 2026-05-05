@@ -1,16 +1,16 @@
-import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
-import dotenv from 'dotenv';
-import path from 'path';
-
-dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+import { VertexAI, SchemaType } from '@google-cloud/vertexai';
 
 export class GeminiClient {
   constructor() {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new Error("Missing GEMINI_API_KEY in .env");
+    const projectId = process.env.GOOGLE_CLOUD_PROJECT;
+    const location = process.env.GOOGLE_CLOUD_LOCATION || 'us-central1';
+
+    if (!projectId) {
+      throw new Error("Missing GOOGLE_CLOUD_PROJECT in .env. Vertex AI requires a Google Cloud Project ID.");
     }
-    this.genAI = new GoogleGenerativeAI(apiKey);
+    
+    // Initialize Vertex AI
+    this.vertexAI = new VertexAI({ project: projectId, location: location });
     
     // We define a strict JSON schema for our email categorization
     const responseSchema = {
@@ -30,14 +30,14 @@ export class GeminiClient {
         },
         draftResponse: {
           type: SchemaType.STRING,
-          description: "If actionable, draft a professional, concise reply written directly from the perspective of Sam. Use 'I' and sign off as Sam. If not actionable, leave empty.",
+          description: "If actionable, draft a professional, concise reply written directly from the perspective of the user. Use 'I' and sign off as the user. If not actionable, leave empty.",
         }
       },
       required: ["category", "isActionable", "priority"],
     };
 
-    this.model = this.genAI.getGenerativeModel({
-      model: "gemini-2.0-flash",
+    this.model = this.vertexAI.getGenerativeModel({
+      model: "gemini-2.0-flash", // Vertex supports this exact model name
       generationConfig: {
         responseMimeType: "application/json",
         responseSchema: responseSchema,
@@ -50,11 +50,12 @@ export class GeminiClient {
    * @param {string} sender 
    * @param {string} subject 
    * @param {string} body 
+   * @param {string} userName The name of the user to draft the reply as
    */
-  async analyzeEmail(sender, subject, body) {
+  async analyzeEmail(sender, subject, body, userName = "The User") {
     const prompt = `
-      You are an elite AI managing Sam's inbox. 
-      Analyze the following email and categorize it. If a reply is needed, draft it directly as Sam.
+      You are an elite AI managing ${userName}'s inbox. 
+      Analyze the following email and categorize it. If a reply is needed, draft it directly as ${userName}.
       
       From: ${sender}
       Subject: ${subject}
@@ -62,7 +63,23 @@ export class GeminiClient {
       ${body}
     `;
 
-    const result = await this.model.generateContent(prompt);
-    return JSON.parse(result.response.text());
+    try {
+      const result = await this.model.generateContent(prompt);
+      const response = result.response;
+      
+      // Extract text safely from Vertex AI response
+      const text = response.candidates[0].content.parts[0].text;
+      return JSON.parse(text);
+      
+    } catch (e) {
+      console.error("[VertexAI Error] Failed to generate or parse content:", e.message);
+      // Return a safe fallback so the agent doesn't crash
+      return {
+        category: "UNKNOWN",
+        isActionable: false,
+        priority: "LOW",
+        draftResponse: ""
+      };
+    }
   }
 }
