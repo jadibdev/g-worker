@@ -16,6 +16,12 @@ export class GoogleOAuthClient {
       throw new Error('Missing GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET in .env');
     }
 
+    this.SCOPES = [
+      'https://www.googleapis.com/auth/gmail.readonly',
+      'https://www.googleapis.com/auth/gmail.compose',
+      'https://www.googleapis.com/auth/spreadsheets'
+    ];
+
     this.oauth2Client = new google.auth.OAuth2(
       this.clientId,
       this.clientSecret,
