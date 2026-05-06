@@ -1,12 +1,13 @@
 'use server';
 
 import { ClientStore } from '@plaintextops/adk';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 
 const store = new ClientStore();
 const MOCK_USER_ID = "default-user"; // Single-user mock for MVP
 
 export async function getClientData() {
+  noStore(); // Ensure we always read the fresh JSON from disk
   const client = await store.getClient(MOCK_USER_ID);
   return client;
 }

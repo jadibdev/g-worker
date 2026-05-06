@@ -17,11 +17,17 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    getClientData().then(data => {
-      setClientData(data);
-      if (data) setWorkerActive(data.workerActive ?? true);
-      setIsLoading(false);
-    });
+    const fetchData = () => {
+      getClientData().then(data => {
+        setClientData(data);
+        if (data) setWorkerActive(data.workerActive ?? true);
+        setIsLoading(false);
+      });
+    };
+    
+    fetchData();
+    const interval = setInterval(fetchData, 5000); // Poll every 5s for real-time feel
+    return () => clearInterval(interval);
   }, []);
 
   const handleToggleWorker = async (active: boolean) => {
@@ -47,10 +53,10 @@ export default function Home() {
         <header className={styles.header}>
           {isAuthenticated ? (
             <>
-              <h2 className={styles.welcome}>Welcome back, Sam.</h2>
+              <h2 className={styles.welcome}>Welcome back, {clientData?.name || 'User'}.</h2>
               <StatusDot 
                 status={workerActive ? 'active' : 'paused'} 
-                label={workerActive ? 'Your worker is active' : 'Your worker is paused'} 
+                label={workerActive ? `Your worker is active • Last checked ${clientData?.updatedAt ? new Date(clientData.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'recently'}` : 'Your worker is paused'} 
               />
             </>
           ) : (
@@ -92,9 +98,11 @@ export default function Home() {
               ))
             ) : (
               <p className={styles.emptyFeed}>
-                {isAuthenticated 
-                  ? "Your worker is watching your inbox. Drafts will appear here as they're created."
-                  : "Sign in to hire this worker and start automating your inbox."}
+                {!isAuthenticated 
+                  ? "Sign in to hire this worker and start automating your inbox."
+                  : emailsAnalyzed > 0
+                    ? "Your worker checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
+                    : "Your worker is scanning your inbox. Drafts will appear here as they are created."}
               </p>
             )}
           </div>

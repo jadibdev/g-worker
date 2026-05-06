@@ -24,18 +24,27 @@ export default function Settings() {
     spam: false
   });
 
+  const [email, setEmail] = useState('');
+
   useEffect(() => {
-    getClientData().then(data => {
-      if (data) {
-        setIsAuthenticated(true);
-        setWorkerActive(data.workerActive ?? true);
-        setTone(data.tone || 'Professional & Warm');
-        if (data.categories) setCategories(data.categories);
-      } else {
-        setIsAuthenticated(false);
-      }
-      setIsLoading(false);
-    });
+    const fetchData = () => {
+      getClientData().then(data => {
+        if (data) {
+          setIsAuthenticated(true);
+          setWorkerActive(data.workerActive ?? true);
+          setTone(data.tone || 'Professional & Warm');
+          setEmail(data.email || 'user@example.com');
+          if (data.categories) setCategories(data.categories);
+        } else {
+          setIsAuthenticated(false);
+        }
+        setIsLoading(false);
+      });
+    };
+
+    fetchData();
+    const interval = setInterval(fetchData, 5000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleToggleWorker = async (active: boolean) => {
@@ -55,7 +64,7 @@ export default function Settings() {
   };
 
   const handleDisconnect = async () => {
-    if (confirm("Are you sure? This will remove our access to your Gmail. Your existing emails and drafts won't be affected.")) {
+    if (confirm("Are you sure? This will remove worker access to your Gmail. Your existing emails and drafts won't be affected.")) {
       await disconnectClient();
       window.location.href = '/';
     }
@@ -77,12 +86,12 @@ export default function Settings() {
               <>
                 <div className={styles.connectionRow}>
                   <StatusDot status="active" label="Gmail connected" />
-                  <span className={styles.email}>owner@example.com</span>
+                  <span className={styles.email}>{email}</span>
                 </div>
                 <div className={styles.disconnectWrapper}>
                   <button className={styles.disconnectBtn} onClick={handleDisconnect}>Disconnect</button>
                   <p className={styles.disconnectText}>
-                    Disconnecting removes our access to your Gmail. Your emails and existing drafts are not affected.
+                    Disconnecting removes worker access to your Gmail. Your emails and existing drafts are not affected.
                   </p>
                 </div>
               </>

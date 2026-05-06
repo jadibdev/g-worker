@@ -13,16 +13,28 @@ export async function GET(request: Request) {
     const authClient = new GoogleOAuthClient();
     const tokens = await authClient.getTokensFromCode(code);
     
+    // Use the access token to get the user's Gmail address
+    const profileRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
+      headers: { Authorization: `Bearer ${tokens.access_token}` }
+    });
+    const profile = await profileRes.json();
+    const email = profile.emailAddress || 'Unknown';
+    
+    // Fallback name parsing
+    const name = email.split('@')[0];
+    
     // Use the new ClientStore
     const store = new ClientStore();
     
-    // In V1, we just mock the userId as "default-user" for single-user dev testing
-    // Later we would fetch the user's email from Google APIs using the token
+    // In V1, we still mock the ID as "default-user" to keep it simple,
+    // but we save the real email and name to the store.
     const userId = "default-user";
     
     await store.saveClient(userId, {
       refreshToken: tokens.refresh_token,
       agentActive: true,
+      email: email,
+      name: name,
       tone: 'Professional & Warm',
     });
 

@@ -14,8 +14,7 @@ export class GoogleOAuthClient {
 
     this.SCOPES = [
       'https://www.googleapis.com/auth/gmail.readonly',
-      'https://www.googleapis.com/auth/gmail.compose',
-      'https://www.googleapis.com/auth/spreadsheets'
+      'https://www.googleapis.com/auth/gmail.compose'
     ];
 
     this.oauth2Client = new google.auth.OAuth2(
