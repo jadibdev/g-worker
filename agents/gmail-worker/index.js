@@ -53,7 +53,7 @@ async function runWorker() {
 
       const response = await gmail.users.messages.list({
         userId: 'me',
-        maxResults: 5,
+        maxResults: 15,
       });
 
       const messages = response.data.messages || [];
@@ -107,12 +107,14 @@ async function runWorker() {
 
         console.log(`🤖 Passing to Gemini for analysis (Tone: ${tone})...`);
         const analysis = await gemini.analyzeEmail(from, subject, bodyText, userId, tone, allowedCategories);
-        console.log(JSON.stringify(analysis, null, 2));
+        console.log(`[Debug] Gemini Analysis for ${msg.id}:`, JSON.stringify(analysis, null, 2));
 
         await store.incrementAnalytics(userId, 'emailsAnalyzed');
 
         const catLower = (analysis.category || '').toLowerCase();
         const isCategoryAllowed = client.categories && client.categories[catLower];
+        
+        console.log(`[Debug] Category: ${catLower} | Allowed: ${isCategoryAllowed} | Actionable: ${analysis.isActionable}`);
 
         if (analysis.isActionable && analysis.draftResponse && isCategoryAllowed) {
           console.log(`✍️  Creating Draft Response in Gmail...`);
@@ -134,8 +136,14 @@ async function runWorker() {
             category: analysis.category.toUpperCase(),
             description: `Draft created for "${subject}"`
           });
-        } else if (analysis.isActionable && !isCategoryAllowed) {
-           console.log(`Email is actionable but category ${analysis.category} is disabled by user settings.`);
+        } else {
+          if (!analysis.isActionable) {
+            console.log(`ℹ️  Skipping: Gemini determined this email is not actionable.`);
+          } else if (!analysis.draftResponse) {
+            console.log(`ℹ️  Skipping: Gemini determined no draft is needed.`);
+          } else if (!isCategoryAllowed) {
+            console.log(`ℹ️  Skipping: Category "${analysis.category}" is currently disabled in your settings.`);
+          }
         }
 
         await store.recordProcessedMessage(userId, msg.id);

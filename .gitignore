@@ -5,3 +5,5 @@ dist/
 build/
 *.log
 packages/dashboard/data/
+gcp-key.json
+*-key.json

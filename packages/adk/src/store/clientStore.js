@@ -45,7 +45,7 @@ export class ClientStore {
       activities: [],
       workerActive: true,
       tone: 'Professional & Warm',
-      categories: { lead: true, support: true, newsletter: false, internal: false, spam: false }
+      categories: { lead: true, support: true, inquiry: true, newsletter: false, internal: false, spam: false }
     };
     data[userId] = { ...existing, ...clientData, updatedAt: new Date().toISOString() };
     await this._writeData(data);

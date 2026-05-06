@@ -134,6 +134,13 @@ export default function Settings() {
               </div>
               <div className={styles.toggleRow}>
                 <ToggleSwitch 
+                  label="General Inquiries" 
+                  checked={categories.inquiry} 
+                  onChange={(c) => handleCategoryChange('inquiry', c)} 
+                />
+              </div>
+              <div className={styles.toggleRow}>
+                <ToggleSwitch 
                   label="Newsletters" 
                   checked={categories.newsletter} 
                   onChange={(c) => handleCategoryChange('newsletter', c)} 
