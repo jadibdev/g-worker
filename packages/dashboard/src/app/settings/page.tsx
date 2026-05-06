@@ -1,15 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Sidebar from '../../components/Sidebar';
 import SettingsCard from '../../components/SettingsCard';
 import PillSelector from '../../components/PillSelector';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusDot from '../../components/StatusDot';
 import styles from '../../styles/pages/settings.module.css';
+import { getClientData, updateWorkerStatus, updateTone, updateCategories, disconnectClient } from '../actions';
 
 export default function Settings() {
-  const isAuthenticated = false; // Mock state
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   const [workerActive, setWorkerActive] = useState(true);
   const [tone, setTone] = useState('Professional & Warm');
@@ -22,15 +24,48 @@ export default function Settings() {
     spam: false
   });
 
-  const handleDisconnect = () => {
+  useEffect(() => {
+    getClientData().then(data => {
+      if (data) {
+        setIsAuthenticated(true);
+        setWorkerActive(data.workerActive ?? true);
+        setTone(data.tone || 'Professional & Warm');
+        if (data.categories) setCategories(data.categories);
+      } else {
+        setIsAuthenticated(false);
+      }
+      setIsLoading(false);
+    });
+  }, []);
+
+  const handleToggleWorker = async (active: boolean) => {
+    setWorkerActive(active);
+    await updateWorkerStatus(active);
+  };
+
+  const handleToneChange = async (newTone: string) => {
+    setTone(newTone);
+    await updateTone(newTone);
+  };
+
+  const handleCategoryChange = async (key: string, value: boolean) => {
+    const newCategories = { ...categories, [key]: value };
+    setCategories(newCategories);
+    await updateCategories(newCategories);
+  };
+
+  const handleDisconnect = async () => {
     if (confirm("Are you sure? This will remove our access to your Gmail. Your existing emails and drafts won't be affected.")) {
-      // Disconnect Logic
+      await disconnectClient();
+      window.location.href = '/';
     }
   };
 
+  if (isLoading) return <div className={styles.layout}></div>;
+
   return (
     <div className={styles.layout}>
-      <Sidebar agentActive={isAuthenticated ? workerActive : false} onToggleAgent={setWorkerActive} disabled={!isAuthenticated} />
+      <Sidebar agentActive={isAuthenticated ? workerActive : false} onToggleAgent={handleToggleWorker} disabled={!isAuthenticated} />
       
       <main className={styles.main}>
         <h2 className={styles.pageTitle}>Settings</h2>
@@ -64,7 +99,7 @@ export default function Settings() {
             <PillSelector 
               options={['Professional & Warm', 'Direct & Brief', 'Friendly & Casual']}
               selected={tone}
-              onChange={setTone}
+              onChange={handleToneChange}
             />
           </SettingsCard>
 
@@ -78,28 +113,28 @@ export default function Settings() {
                 <ToggleSwitch 
                   label="Lead Inquiries" 
                   checked={categories.lead} 
-                  onChange={(c) => setCategories({...categories, lead: c})} 
+                  onChange={(c) => handleCategoryChange('lead', c)} 
                 />
               </div>
               <div className={styles.toggleRow}>
                 <ToggleSwitch 
                   label="Support Requests" 
                   checked={categories.support} 
-                  onChange={(c) => setCategories({...categories, support: c})} 
+                  onChange={(c) => handleCategoryChange('support', c)} 
                 />
               </div>
               <div className={styles.toggleRow}>
                 <ToggleSwitch 
                   label="Newsletters" 
                   checked={categories.newsletter} 
-                  onChange={(c) => setCategories({...categories, newsletter: c})} 
+                  onChange={(c) => handleCategoryChange('newsletter', c)} 
                 />
               </div>
               <div className={styles.toggleRow}>
                 <ToggleSwitch 
                   label="Internal" 
                   checked={categories.internal} 
-                  onChange={(c) => setCategories({...categories, internal: c})} 
+                  onChange={(c) => handleCategoryChange('internal', c)} 
                 />
               </div>
               <div className={styles.toggleRow}>

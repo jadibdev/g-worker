@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Sidebar from '../components/Sidebar';
 import StatCard from '../components/StatCard';
 import ActivityItem, { CategoryType } from '../components/ActivityItem';
@@ -9,23 +9,39 @@ import WelcomeCard from '../components/WelcomeCard';
 import styles from '../styles/pages/home.module.css';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
+import { getClientData, updateWorkerStatus } from './actions';
 
 export default function Home() {
   const [workerActive, setWorkerActive] = useState(true);
+  const [clientData, setClientData] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    getClientData().then(data => {
+      setClientData(data);
+      if (data) setWorkerActive(data.workerActive ?? true);
+      setIsLoading(false);
+    });
+  }, []);
+
+  const handleToggleWorker = async (active: boolean) => {
+    setWorkerActive(active);
+    await updateWorkerStatus(active);
+  };
   
-  // Scaffold Data
-  const isAuthenticated = false; // Set to true to see the authenticated state
-  const isFirstVisit = false; 
+  // Real Data
+  const isAuthenticated = !!clientData;
+  const isFirstVisit = isAuthenticated && (clientData.emailsAnalyzed || 0) === 0; 
   
-  const activities = isAuthenticated ? [
-    { id: 1, category: 'LEAD' as CategoryType, description: 'Draft created for "Re: Quote Request from ABC Corp"', timestamp: '2 hours ago' },
-    { id: 2, category: 'SUPPORT' as CategoryType, description: 'Draft created for "Login issues on production"', timestamp: '5 hours ago' },
-    { id: 3, category: 'INQUIRY' as CategoryType, description: 'Draft created for "Question about enterprise pricing"', timestamp: 'Yesterday' }
-  ] : [];
+  const activities = isAuthenticated ? (clientData.activities || []) : [];
+  const emailsAnalyzed = isAuthenticated ? (clientData.emailsAnalyzed || 0) : 0;
+  const draftsCreated = isAuthenticated ? (clientData.draftsCreated || 0) : 0;
+
+  if (isLoading) return <div className={styles.layout}></div>;
 
   return (
     <div className={styles.layout}>
-      <Sidebar agentActive={isAuthenticated ? workerActive : false} onToggleAgent={setWorkerActive} disabled={!isAuthenticated} />
+      <Sidebar agentActive={isAuthenticated ? workerActive : false} onToggleAgent={handleToggleWorker} disabled={!isAuthenticated} />
       
       <main className={styles.main}>
         <header className={styles.header}>
@@ -56,9 +72,9 @@ export default function Home() {
           </div>
         ) : (
           <section className={styles.statsRow}>
-            <StatCard label="EMAILS ANALYZED" number={isAuthenticated ? 23 : 0} period="This week" />
-            <StatCard label="DRAFTS CREATED" number={isAuthenticated ? 8 : 0} period="This week" />
-            <StatCard label="DRAFTS SENT" number={isAuthenticated ? 5 : 0} period="This week" highlight />
+            <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" />
+            <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" />
+            <StatCard label="DRAFTS SENT" number={0} period="Total" highlight />
           </section>
         )}
 

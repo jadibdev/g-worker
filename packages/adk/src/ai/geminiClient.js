@@ -52,10 +52,15 @@ export class GeminiClient {
    * @param {string} body 
    * @param {string} userName The name of the user to draft the reply as
    */
-  async analyzeEmail(sender, subject, body, userName = "The User") {
+  async analyzeEmail(sender, subject, body, userName = "The User", tone = "Professional & Warm", allowedCategories = "") {
+    const categoriesInstruction = allowedCategories 
+      ? `The user has explicitly allowed you to draft replies ONLY for these categories: ${allowedCategories}. If the email belongs to another category, set isActionable to false.`
+      : '';
+
     const prompt = `
       You are an elite AI managing ${userName}'s inbox. 
-      Analyze the following email and categorize it. If a reply is needed, draft it directly as ${userName}.
+      Analyze the following email and categorize it. If a reply is needed, draft it directly as ${userName} with a "${tone}" tone.
+      ${categoriesInstruction}
       
       From: ${sender}
       Subject: ${subject}

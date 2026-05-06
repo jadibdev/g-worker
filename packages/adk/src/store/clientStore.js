@@ -38,7 +38,47 @@ export class ClientStore {
 
   async saveClient(userId, clientData) {
     const data = await this._readData();
-    data[userId] = { ...data[userId], ...clientData, updatedAt: new Date().toISOString() };
+    const existing = data[userId] || {
+      processedMessageIds: [],
+      emailsAnalyzed: 0,
+      draftsCreated: 0,
+      activities: [],
+      workerActive: true,
+      tone: 'Professional & Warm',
+      categories: { lead: true, support: true, newsletter: false, internal: false, spam: false }
+    };
+    data[userId] = { ...existing, ...clientData, updatedAt: new Date().toISOString() };
+    await this._writeData(data);
+  }
+
+  async recordProcessedMessage(userId, messageId) {
+    const data = await this._readData();
+    if (!data[userId]) return;
+    const processed = data[userId].processedMessageIds || [];
+    if (!processed.includes(messageId)) {
+      processed.push(messageId);
+      data[userId].processedMessageIds = processed;
+      await this._writeData(data);
+    }
+  }
+
+  async incrementAnalytics(userId, field) {
+    const data = await this._readData();
+    if (!data[userId]) return;
+    data[userId][field] = (data[userId][field] || 0) + 1;
+    await this._writeData(data);
+  }
+
+  async logActivity(userId, activity) {
+    const data = await this._readData();
+    if (!data[userId]) return;
+    const activities = data[userId].activities || [];
+    activities.unshift({
+      id: Date.now(),
+      timestamp: new Date().toISOString(),
+      ...activity
+    });
+    data[userId].activities = activities.slice(0, 50); // Keep last 50
     await this._writeData(data);
   }
 
