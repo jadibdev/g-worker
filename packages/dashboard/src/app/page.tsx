@@ -21,7 +21,7 @@ export default function Home() {
     { id: 1, category: 'LEAD' as CategoryType, description: 'Draft created for "Re: Quote Request from ABC Corp"', timestamp: '2 hours ago' },
     { id: 2, category: 'SUPPORT' as CategoryType, description: 'Draft created for "Login issues on production"', timestamp: '5 hours ago' },
     { id: 3, category: 'INQUIRY' as CategoryType, description: 'Draft created for "Question about enterprise pricing"', timestamp: 'Yesterday' }
-  ];
+  ] : [];
 
   return (
     <div className={styles.layout}>
