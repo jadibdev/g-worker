@@ -10,9 +10,10 @@ import styles from '../styles/components/sidebar.module.css';
 interface SidebarProps {
   agentActive: boolean;
   onToggleAgent: (active: boolean) => void;
+  disabled?: boolean;
 }
 
-export default function Sidebar({ agentActive, onToggleAgent }: SidebarProps) {
+export default function Sidebar({ agentActive, onToggleAgent, disabled = false }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -32,10 +33,10 @@ export default function Sidebar({ agentActive, onToggleAgent }: SidebarProps) {
       </div>
       <div className={styles.bottom}>
         <div className={styles.statusBox}>
-          <span className={styles.statusLabel}>AGENT STATUS</span>
-          <ToggleSwitch checked={agentActive} onChange={onToggleAgent} />
+          <span className={styles.statusLabel}>WORKER STATUS</span>
+          <ToggleSwitch checked={agentActive} onChange={onToggleAgent} disabled={disabled} />
           <div className={styles.statusIndicator}>
-            <StatusDot status={agentActive ? 'active' : 'paused'} label={agentActive ? 'Active' : 'Paused'} />
+            <StatusDot status={disabled ? 'paused' : (agentActive ? 'active' : 'paused')} label={disabled ? 'Offline' : (agentActive ? 'Active' : 'Paused')} />
           </div>
         </div>
       </div>

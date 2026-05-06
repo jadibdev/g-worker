@@ -6,7 +6,7 @@ export async function GET(request: Request) {
   const code = url.searchParams.get('code');
 
   if (!code) {
-    return NextResponse.redirect(new URL('/onboarding', request.url));
+    return NextResponse.redirect(new URL('/', request.url));
   }
 
   try {
@@ -29,6 +29,6 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL('/', request.url));
   } catch (error) {
     console.error("Auth Callback Error:", error);
-    return NextResponse.redirect(new URL('/onboarding?error=auth_failed', request.url));
+    return NextResponse.redirect(new URL('/?error=auth_failed', request.url));
   }
 }

@@ -15,6 +15,25 @@
   animation: fadeIn var(--duration-med) var(--ease-out);
 }
 
+.previewHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.subtext {
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  color: var(--color-text-secondary);
+  max-width: var(--content-width);
+  margin-bottom: var(--space-md);
+  line-height: var(--lh-body);
+}
+
+.ctaWrapper {
+  max-width: 300px;
+}
+
 .welcome {
   font-family: var(--font-heading);
   font-size: var(--fs-h3);

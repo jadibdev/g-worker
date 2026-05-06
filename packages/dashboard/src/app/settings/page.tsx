@@ -9,7 +9,7 @@ import StatusDot from '../../components/StatusDot';
 import styles from '../../styles/pages/settings.module.css';
 
 export default function Settings() {
-  const [agentActive, setAgentActive] = useState(true);
+  const [workerActive, setWorkerActive] = useState(true);
   const [tone, setTone] = useState('Professional & Warm');
   
   const [categories, setCategories] = useState({
@@ -28,7 +28,7 @@ export default function Settings() {
 
   return (
     <div className={styles.layout}>
-      <Sidebar agentActive={agentActive} onToggleAgent={setAgentActive} />
+      <Sidebar agentActive={workerActive} onToggleAgent={setWorkerActive} />
       
       <main className={styles.main}>
         <h2 className={styles.pageTitle}>Settings</h2>
@@ -60,7 +60,7 @@ export default function Settings() {
           {/* Card 3: Email Categories */}
           <SettingsCard 
             title="EMAIL CATEGORIES" 
-            subText="Choose which types of emails your agent should draft replies for."
+            subText="Choose which types of emails your worker should draft replies for."
           >
             <div className={styles.toggleList}>
               <div className={styles.toggleRow}>
@@ -97,7 +97,7 @@ export default function Settings() {
                   checked={categories.spam} 
                   onChange={() => {}} 
                   disabled 
-                  subLabel="The agent never replies to spam."
+                  subLabel="The worker never replies to spam."
                 />
               </div>
             </div>
