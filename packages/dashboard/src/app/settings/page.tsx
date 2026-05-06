@@ -9,6 +9,8 @@ import StatusDot from '../../components/StatusDot';
 import styles from '../../styles/pages/settings.module.css';
 
 export default function Settings() {
+  const isAuthenticated = false; // Mock state
+
   const [workerActive, setWorkerActive] = useState(true);
   const [tone, setTone] = useState('Professional & Warm');
   
@@ -28,7 +30,7 @@ export default function Settings() {
 
   return (
     <div className={styles.layout}>
-      <Sidebar agentActive={workerActive} onToggleAgent={setWorkerActive} />
+      <Sidebar agentActive={isAuthenticated ? workerActive : false} onToggleAgent={setWorkerActive} disabled={!isAuthenticated} />
       
       <main className={styles.main}>
         <h2 className={styles.pageTitle}>Settings</h2>
@@ -36,16 +38,25 @@ export default function Settings() {
         <div className={styles.cardStack}>
           {/* Card 1: Connection */}
           <SettingsCard title="CONNECTION">
-            <div className={styles.connectionRow}>
-              <StatusDot status="active" label="Gmail connected" />
-              <span className={styles.email}>owner@example.com</span>
-            </div>
-            <div className={styles.disconnectWrapper}>
-              <button className={styles.disconnectBtn} onClick={handleDisconnect}>Disconnect</button>
-              <p className={styles.disconnectText}>
-                Disconnecting removes our access to your Gmail. Your emails and existing drafts are not affected.
-              </p>
-            </div>
+            {isAuthenticated ? (
+              <>
+                <div className={styles.connectionRow}>
+                  <StatusDot status="active" label="Gmail connected" />
+                  <span className={styles.email}>owner@example.com</span>
+                </div>
+                <div className={styles.disconnectWrapper}>
+                  <button className={styles.disconnectBtn} onClick={handleDisconnect}>Disconnect</button>
+                  <p className={styles.disconnectText}>
+                    Disconnecting removes our access to your Gmail. Your emails and existing drafts are not affected.
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className={styles.connectionRow}>
+                <StatusDot status="paused" label="Not connected" />
+                <span className={styles.email}>Sign in to connect your Gmail</span>
+              </div>
+            )}
           </SettingsCard>
 
           {/* Card 2: Reply Tone */}
