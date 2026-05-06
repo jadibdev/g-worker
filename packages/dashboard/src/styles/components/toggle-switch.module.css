@@ -1,0 +1,63 @@
+.wrapper {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.labelGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  color: var(--color-text-primary);
+  font-size: var(--fs-small);
+}
+
+.subLabel {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+  margin-top: 2px;
+}
+
+.toggle {
+  width: 40px;
+  height: 22px;
+  border-radius: var(--radius-lg);
+  position: relative;
+  transition: background-color var(--duration-fast) var(--ease-out);
+  flex-shrink: 0;
+}
+
+.toggle.on {
+  background-color: var(--color-cta);
+}
+
+.toggle.off {
+  background-color: var(--color-bg-elevated);
+}
+
+.knob {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  position: absolute;
+  top: 2px;
+  transition: transform var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.toggle.on .knob {
+  background-color: white;
+  transform: translateX(20px);
+}
+
+.toggle.off .knob {
+  background-color: var(--color-text-tertiary);
+  transform: translateX(2px);
+}

@@ -1,0 +1,83 @@
+/* ================================================
+   DESIGN TOKENS
+   AI Walkthrough — Trust Artifact Website
+   ================================================ */
+
+:root {
+  /* --- Color Palette ---
+     Intelligence (deep navy), calm authority (warm neutrals),
+     precision (sharp accent). No generic blues/greens. */
+
+  --color-bg-primary:     hsl(220, 20%, 7%);
+  --color-bg-secondary:   hsl(220, 15%, 11%);
+  --color-bg-surface:     hsl(220, 12%, 15%);
+  --color-bg-elevated:    hsl(220, 10%, 18%);
+
+  --color-text-primary:   hsl(40, 20%, 92%);
+  --color-text-secondary: hsl(220, 10%, 55%);
+  --color-text-tertiary:  hsl(220, 8%, 40%);
+  --color-text-accent:    hsl(38, 60%, 65%);
+
+  --color-border:         hsl(220, 12%, 18%);
+  --color-border-subtle:  hsl(220, 10%, 13%);
+
+  --color-cta:            hsl(38, 55%, 58%);
+  --color-cta-hover:      hsl(38, 60%, 65%);
+  --color-cta-text:       hsl(220, 20%, 7%);
+
+  --color-google-subtle:  hsl(214, 50%, 55%);
+
+  /* --- Typography --- */
+  /* Fonts injected via next/font/google in layout.tsx */
+
+  --fs-hero:       clamp(2.5rem, 5vw, 4.5rem);
+  --fs-h2:         clamp(1.75rem, 3vw, 2.75rem);
+  --fs-h3:         clamp(1.25rem, 2vw, 1.75rem);
+  --fs-h4:         clamp(1.05rem, 1.5vw, 1.25rem);
+  --fs-body:       clamp(1rem, 1.2vw, 1.125rem);
+  --fs-body-lg:    clamp(1.05rem, 1.4vw, 1.25rem);
+  --fs-small:      0.875rem;
+  --fs-xs:         0.75rem;
+
+  --fw-regular:    400;
+  --fw-medium:     500;
+  --fw-semibold:   600;
+  --fw-bold:       700;
+
+  --lh-heading:    1.15;
+  --lh-body:       1.7;
+  --ls-heading:    -0.02em;
+  --ls-body:       0em;
+  --ls-caps:       0.08em;
+
+  /* --- Spacing --- */
+  --space-2xs:     0.25rem;
+  --space-xs:      0.5rem;
+  --space-sm:      1rem;
+  --space-md:      1.5rem;
+  --space-lg:      2rem;
+  --space-xl:      3rem;
+  --space-2xl:     4rem;
+  --space-3xl:     6rem;
+  --space-4xl:     8rem;
+  --space-section: clamp(5rem, 10vh, 10rem);
+
+  /* --- Borders & Radii --- */
+  --radius-sm:     0.375rem;
+  --radius-md:     0.75rem;
+  --radius-lg:     1rem;
+  --radius-xl:     1.5rem;
+
+  /* --- Motion --- */
+  --ease-out:      cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out:   cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 200ms;
+  --duration-med:  400ms;
+  --duration-slow: 800ms;
+
+  /* --- Layout --- */
+  --max-width:     72rem;
+  --content-width: 52rem;
+  --narrow-width:  40rem;
+  --nav-height:    4.5rem;
+}

@@ -1,0 +1,23 @@
+.container {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  transition: background-color var(--duration-med) var(--ease-out);
+}
+
+.active { background-color: hsl(142, 60%, 50%); }
+.paused { background-color: var(--color-text-tertiary); }
+.error { background-color: hsl(0, 60%, 55%); }
+
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--color-text-secondary);
+}

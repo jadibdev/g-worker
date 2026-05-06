@@ -1,3 +1,4 @@
 export { GoogleOAuthClient } from './src/auth/oauthClient.js';
 export { GoogleDwdClient } from './src/auth/dwdClient.js';
 export { GeminiClient } from './src/ai/geminiClient.js';
+export { ClientStore } from './src/store/clientStore.js';

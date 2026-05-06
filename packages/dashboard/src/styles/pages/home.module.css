@@ -1,0 +1,84 @@
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.main {
+  flex-grow: 1;
+  margin-left: 240px; /* Width of sidebar */
+  padding: var(--space-3xl) var(--space-4xl);
+  max-width: var(--max-width);
+}
+
+.header {
+  margin-bottom: var(--space-2xl);
+  animation: fadeIn var(--duration-med) var(--ease-out);
+}
+
+.welcome {
+  font-family: var(--font-heading);
+  font-size: var(--fs-h3);
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-xs);
+}
+
+.welcomeCardWrapper {
+  margin-bottom: var(--space-2xl);
+  animation: fadeIn var(--duration-med) var(--ease-out);
+}
+
+.statsRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-md);
+  margin-bottom: var(--space-3xl);
+  animation: fadeIn var(--duration-med) var(--ease-out);
+}
+
+.feedSection {
+  animation: fadeIn var(--duration-slow) var(--ease-out);
+}
+
+.feedTitle {
+  font-family: var(--font-heading);
+  font-size: var(--fs-h4);
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-lg);
+}
+
+.feedList {
+  display: flex;
+  flex-direction: column;
+}
+
+.emptyFeed {
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  color: var(--color-text-secondary);
+  text-align: center;
+  padding: var(--space-2xl) 0;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 1024px) {
+  .main {
+    padding: var(--space-2xl) var(--space-xl);
+  }
+}
+
+@media (max-width: 768px) {
+  .layout {
+    flex-direction: column;
+  }
+  .main {
+    margin-left: 0;
+    padding: var(--space-lg) var(--space-md);
+  }
+  .statsRow {
+    grid-template-columns: 1fr;
+  }
+}

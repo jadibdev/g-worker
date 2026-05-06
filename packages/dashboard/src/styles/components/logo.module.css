@@ -1,0 +1,20 @@
+.logo {
+  display: inline-flex;
+  font-family: var(--font-mono);
+  font-size: var(--fs-h3);
+  letter-spacing: -0.02em;
+}
+
+.logo.small {
+  font-size: var(--fs-small);
+}
+
+.plain {
+  color: var(--color-text-primary);
+}
+
+.ops {
+  font-family: var(--font-heading);
+  color: var(--color-text-accent);
+  font-weight: var(--fw-semibold);
+}
