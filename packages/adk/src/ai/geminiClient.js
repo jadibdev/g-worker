@@ -1,4 +1,4 @@
-import { VertexAI, SchemaType } from '@google-cloud/vertexai';
+import { VertexAI } from '@google-cloud/vertexai';
 
 export class GeminiClient {
   constructor() {
@@ -6,30 +6,29 @@ export class GeminiClient {
     const location = process.env.GOOGLE_CLOUD_LOCATION || 'us-central1';
 
     if (!projectId) {
-      throw new Error("Missing GOOGLE_CLOUD_PROJECT in .env. Vertex AI requires a Google Cloud Project ID.");
+      throw new Error("Missing GOOGLE_CLOUD_PROJECT in .env.");
     }
     
-    // Initialize Vertex AI
     this.vertexAI = new VertexAI({ project: projectId, location: location });
     
     // We define a strict JSON schema for our email categorization
     const responseSchema = {
-      type: SchemaType.OBJECT,
+      type: "object",
       properties: {
         category: {
-          type: SchemaType.STRING,
-          description: "Categorize the email. e.g. LEAD, NEWSLETTER, SPAM, INQUIRY, SUPPORT, INTERNAL",
+          type: "string",
+          description: "Categorize the email. Use: LEAD (sales/ops), SUPPORT (help/bugs), INQUIRY (general questions/info needed), NEWSLETTER, INTERNAL, or SPAM.",
         },
         isActionable: {
-          type: SchemaType.BOOLEAN,
-          description: "True if this email requires a human or agent to respond to it.",
+          type: "boolean",
+          description: "True if the email requires a reply or follow-up action from the user.",
         },
         priority: {
-          type: SchemaType.STRING,
+          type: "string",
           description: "HIGH, MEDIUM, or LOW",
         },
         draftResponse: {
-          type: SchemaType.STRING,
+          type: "string",
           description: "If actionable, draft a professional, concise reply written directly from the perspective of the user. Use 'I' and sign off as the user. If not actionable, leave empty.",
         }
       },
@@ -37,7 +36,7 @@ export class GeminiClient {
     };
 
     this.model = this.vertexAI.getGenerativeModel({
-      model: "gemini-2.0-flash", // Vertex supports this exact model name
+      model: "gemini-2.5-flash", 
       generationConfig: {
         responseMimeType: "application/json",
         responseSchema: responseSchema,
@@ -53,9 +52,14 @@ export class GeminiClient {
    * @param {string} userName The name of the user to draft the reply as
    */
   async analyzeEmail(sender, subject, body, userName = "The User", tone = "Professional & Warm", allowedCategories = "") {
-    const categoriesInstruction = allowedCategories 
-      ? `The user has explicitly allowed you to draft replies ONLY for these categories: ${allowedCategories}. If the email belongs to another category, set isActionable to false.`
-      : '';
+    const categoriesInstruction = `
+      The user has enabled these categories for auto-drafting: ${allowedCategories}.
+      - LEAD: Potential sales, partnerships, or business opportunities.
+      - SUPPORT: Technical issues, bug reports, or customer help.
+      - INQUIRY: General questions, information requests, or anything else requiring a reply.
+      
+      If an email is actionable but falls outside the enabled categories, still set isActionable: true, but the system will skip drafting.
+    `;
 
     const prompt = `
       You are an elite AI managing ${userName}'s inbox. 
@@ -70,11 +74,8 @@ export class GeminiClient {
 
     try {
       const result = await this.model.generateContent(prompt);
-      const response = result.response;
-      
-      // Extract text safely from Vertex AI response
-      const text = response.candidates[0].content.parts[0].text;
-      return JSON.parse(text);
+      const response = await result.response;
+      return JSON.parse(response.candidates[0].content.parts[0].text);
       
     } catch (e) {
       console.error("[VertexAI Error] Failed to generate or parse content:", e.message);
