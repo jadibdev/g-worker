@@ -9,6 +9,7 @@ import WelcomeCard from '../components/WelcomeCard';
 import ScanProgressCard from '../components/ScanProgressCard';
 import ContextReviewCard from '../components/ContextReviewCard';
 import ContextRequestCard from '../components/ContextRequestCard';
+import AccessRequestCard from '../components/AccessRequestCard';
 import styles from '../styles/pages/home.module.css';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
@@ -39,7 +40,7 @@ export default function Home() {
   };
   
   // Real Data
-  const isAuthenticated = !!clientData;
+  const isAuthenticated = !!clientData && !!clientData.refreshToken;
   const isScanning = isAuthenticated && clientData.scanStatus === 'scanning';
   const needsReview = isAuthenticated && clientData.scanStatus === 'complete' && clientData.businessContext?.source === 'auto-inferred';
   const isFirstVisit = isAuthenticated && (clientData.emailsAnalyzed || 0) === 0; 
@@ -53,6 +54,11 @@ export default function Home() {
   const handleSaveContext = async (updatedContext: any) => {
     await saveBusinessContext(updatedContext);
   };
+
+  // Access Control
+  const accessStatus = clientData?.status;
+  const isApproved = accessStatus === 'approved';
+  const isPending = accessStatus === 'pending_approval';
 
   return (
     <div className={styles.layout}>
@@ -72,14 +78,32 @@ export default function Home() {
             <div className={styles.previewHeader}>
               <h2 className={styles.welcome}>Gmail Worker</h2>
               <p className={styles.subtext}>
-                This worker securely scans your inbox, categorizes incoming messages, and drafts professional replies for your review. It only acts on the categories you specify.
+                This worker securely monitors your inbox, categorizes incoming messages, and drafts professional replies for your review. It will never send an email without your final human approval.
               </p>
               <div className={styles.ctaWrapper}>
-                 <GoogleSignInButton onClick={() => window.location.href = '/api/auth/google'} />
+                 {isApproved && <p className={styles.approvedBadge}>✓ Access Approved</p>}
+                 <GoogleSignInButton 
+                    disabled={!isApproved} 
+                    onClick={() => {
+                      if (isApproved) window.location.href = '/api/auth/google';
+                    }} 
+                 />
               </div>
             </div>
           )}
         </header>
+
+        {!isAuthenticated && !isApproved && (
+          <div className={styles.welcomeCardWrapper}>
+            <AccessRequestCard 
+              status={accessStatus} 
+              onEmailSubmit={async (email) => {
+                const { submitAccessRequest } = await import('./actions');
+                await submitAccessRequest(email);
+              }}
+            />
+          </div>
+        )}
 
         {isScanning ? (
           <div className={styles.welcomeCardWrapper}>

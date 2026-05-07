@@ -8,9 +8,19 @@ const store = new ClientStore();
 const MOCK_USER_ID = "default-user"; // Single-user mock for MVP
 
 export async function getClientData() {
-  noStore(); // Ensure we always read the fresh JSON from disk
+  noStore();
   const client = await store.getClient(MOCK_USER_ID);
   return client;
+}
+
+export async function submitAccessRequest(email: string) {
+  // For the gatekeeper phase, we use the provided email as a temporary ID
+  // to track their approval status.
+  await store.saveClient(MOCK_USER_ID, { 
+    emailRequest: email,
+    status: 'pending_approval' 
+  });
+  revalidatePath('/');
 }
 
 export async function updateWorkerStatus(active: boolean) {
@@ -30,7 +40,13 @@ export async function updateCategories(categories: Record<string, boolean>) {
 }
 
 export async function disconnectClient() {
-  await store.deleteClient(MOCK_USER_ID);
+  // Soft sign-out: clear auth and status, but PRESERVE context and rules.
+  await store.saveClient(MOCK_USER_ID, { 
+    refreshToken: null, 
+    email: null,
+    agentActive: false,
+    scanStatus: null
+  });
   revalidatePath('/');
   revalidatePath('/settings');
 }

@@ -42,10 +42,19 @@ Body:
 ${email.body}
 
 === INSTRUCTIONS ===
-Tone: ${tone || 'Professional & Warm'}
-The user has enabled these categories: ${allowedCategories}
-
 Draft a reply directly as ${userName}.
+
+TONE INSTRUCTION: 
+Analyze the relationship history and the current email's intent to decide the most appropriate tone. 
+- Use 'Professional & Warm' for leads and new inquiries.
+- Use 'Direct & Brief' for quick logistical questions or established internal contacts.
+- Use 'Friendly & Casual' only if the sender is a known close contact with a casual history.
+Adjust the level of formality dynamically to match the sender while maintaining ${userName}'s elite worker persona.
+
+ACTIONABILITY INSTRUCTION:
+You should only draft a response if the email falls into a category that requires ${userName}'s attention (e.g. Lead, Support, Professional Inquiry).
+If it is a newsletter, automated notification, internal blast, or spam, set confidenceLevel to LOW and indicate why no draft is needed.
+
 
 CRITICAL: If the email asks about specifics (pricing, timelines, project details, technical specs) that are not covered by the business context or learned rules above, set confidenceLevel to LOW and explain exactly what information you need. Do NOT draft vague responses like "I will get back to you on that."
     `;
