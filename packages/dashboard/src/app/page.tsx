@@ -114,6 +114,7 @@ export default function Home() {
                 ) : (
                   <ActivityItem 
                     key={act.id} 
+                    id={act.id}
                     category={act.category} 
                     description={act.description} 
                     timestamp={act.timestamp} 

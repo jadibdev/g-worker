@@ -123,3 +123,27 @@ export async function submitContextRule(activityId: number, ruleText: string) {
 
   revalidatePath('/');
 }
+
+export async function submitPositiveFeedback(activityId: number) {
+  // Positive signals can be logged for future reinforcement training or analytics
+  console.log(`[Phase 4] Positive feedback received for activity ${activityId}`);
+  revalidatePath('/');
+}
+
+export async function submitCorrectionRule(activityId: number, ruleText: string) {
+  const client = await store.getClient(MOCK_USER_ID);
+  
+  // 1. Save the new rule
+  const learnedRules = client.learnedRules || [];
+  const newRule = {
+    id: `correction_${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    rule: ruleText,
+    source: "correction_loop"
+  };
+  learnedRules.push(newRule);
+  await store.saveClient(MOCK_USER_ID, { learnedRules });
+
+  console.log(`[Phase 4] Correction rule saved from activity ${activityId}: ${ruleText}`);
+  revalidatePath('/');
+}
