@@ -1,4 +1,4 @@
-import { GoogleOAuthClient, GeminiClient, ClientStore } from '@plaintextops/adk';
+import { GoogleOAuthClient, GeminiClient, ClientStore, PromptAssembler } from '@plaintextops/adk';
 import { google } from 'googleapis';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -106,7 +106,18 @@ async function runWorker() {
           .join(", ");
 
         console.log(`🤖 Passing to Gemini for analysis (Tone: ${tone})...`);
-        const analysis = await gemini.analyzeEmail(from, subject, bodyText, userId, tone, allowedCategories);
+        
+        const fullPrompt = PromptAssembler.assemble({
+          userName: client.name || "The User",
+          businessContext: client.businessContext,
+          contact: (client.contacts || {})[toEmail],
+          learnedRules: client.learnedRules || [],
+          email: { sender: from, subject, body: bodyText },
+          tone,
+          allowedCategories
+        });
+
+        const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
         console.log(`[Debug] Gemini Analysis for ${msg.id}:`, JSON.stringify(analysis, null, 2));
 
         await store.incrementAnalytics(userId, 'emailsAnalyzed');
@@ -114,9 +125,24 @@ async function runWorker() {
         const catLower = (analysis.category || '').toLowerCase();
         const isCategoryAllowed = client.categories && client.categories[catLower];
         
-        console.log(`[Debug] Category: ${catLower} | Allowed: ${isCategoryAllowed} | Actionable: ${analysis.isActionable}`);
+        console.log(`[Debug] Category: ${catLower} | Allowed: ${isCategoryAllowed} | Confidence: ${analysis.confidenceLevel}`);
 
-        if (analysis.isActionable && analysis.draftResponse && isCategoryAllowed) {
+        if (analysis.confidenceLevel === "LOW" && analysis.isActionable && isCategoryAllowed) {
+          console.log(`⚠️  Low confidence — asking user for context`);
+          
+          await store.logActivity(userId, {
+            category: analysis.category.toUpperCase(),
+            type: "context_needed",
+            description: `Context needed for "${subject}"`,
+            missingContext: analysis.missingContext,
+            emailId: msg.id,
+            threadId: msg.threadId,
+            sender: from,
+            subject: subject,
+            body: bodyText
+          });
+          
+        } else if (analysis.isActionable && analysis.draftResponse && isCategoryAllowed) {
           console.log(`✍️  Creating Draft Response in Gmail...`);
           const rawMessage = makeEmail(toEmail, "me", subject, analysis.draftResponse, rfcMessageId);
           

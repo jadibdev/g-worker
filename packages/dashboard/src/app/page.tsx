@@ -8,6 +8,7 @@ import StatusDot from '../components/StatusDot';
 import WelcomeCard from '../components/WelcomeCard';
 import ScanProgressCard from '../components/ScanProgressCard';
 import ContextReviewCard from '../components/ContextReviewCard';
+import ContextRequestCard from '../components/ContextRequestCard';
 import styles from '../styles/pages/home.module.css';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
@@ -108,12 +109,16 @@ export default function Home() {
           <div className={styles.feedList}>
             {activities.length > 0 ? (
               activities.map(act => (
-                <ActivityItem 
-                  key={act.id} 
-                  category={act.category} 
-                  description={act.description} 
-                  timestamp={act.timestamp} 
-                />
+                act.type === 'context_needed' ? (
+                  <ContextRequestCard key={act.id} activity={act} />
+                ) : (
+                  <ActivityItem 
+                    key={act.id} 
+                    category={act.category} 
+                    description={act.description} 
+                    timestamp={act.timestamp} 
+                  />
+                )
               ))
             ) : (
               <p className={styles.emptyFeed}>

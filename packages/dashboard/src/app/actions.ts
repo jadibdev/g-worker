@@ -38,3 +38,24 @@ export async function saveBusinessContext(businessContext: any) {
   await store.saveClient(MOCK_USER_ID, { businessContext });
   revalidatePath('/');
 }
+
+export async function submitContextRule(activityId: number, rule: string) {
+  const client = await store.getClient(MOCK_USER_ID);
+  const learnedRules = client.learnedRules || [];
+  
+  learnedRules.push({
+    id: `lr_${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    rule: rule,
+    source: "context_request"
+  });
+
+  await store.saveClient(MOCK_USER_ID, { learnedRules });
+  
+  // Also remove the activity or mark it as resolved
+  const activities = client.activities || [];
+  const updatedActivities = activities.filter((a: any) => a.id !== activityId);
+  await store.saveClient(MOCK_USER_ID, { activities: updatedActivities });
+
+  revalidatePath('/');
+}

@@ -30,9 +30,17 @@ export class GeminiClient {
         draftResponse: {
           type: "string",
           description: "If actionable, draft a professional, concise reply written directly from the perspective of the user. Use 'I' and sign off as the user. If not actionable, leave empty.",
+        },
+        confidenceLevel: {
+          type: "string",
+          description: "HIGH if you have enough context to draft a specific, useful reply. LOW if the email references specifics (pricing, timelines, project details, technical specifics) that you don't have context for. Do not draft vague responses — if you would need to write 'I will get back to you' or 'Let me check on that', set this to LOW."
+        },
+        missingContext: {
+          type: "string",
+          description: "If confidenceLevel is LOW, explain exactly what information you would need to draft a confident reply. Be specific: 'I need to know the pricing for residential roofing jobs' not 'I need more information'. If confidenceLevel is HIGH, leave empty."
         }
       },
-      required: ["category", "isActionable", "priority"],
+      required: ["category", "isActionable", "priority", "confidenceLevel"],
     };
 
     this.model = this.vertexAI.getGenerativeModel({
@@ -112,6 +120,28 @@ export class GeminiClient {
         isActionable: false,
         priority: "LOW",
         draftResponse: ""
+      };
+    }
+  }
+
+  /**
+   * Analyzes an email with a pre-assembled prompt
+   * @param {string} prompt 
+   */
+  async analyzeEmailWithContext(prompt) {
+    try {
+      const result = await this.model.generateContent(prompt);
+      const response = await result.response;
+      return JSON.parse(response.candidates[0].content.parts[0].text);
+    } catch (e) {
+      console.error("[VertexAI Error] Context-aware analysis failed:", e.message);
+      return {
+        category: "UNKNOWN",
+        isActionable: false,
+        priority: "LOW",
+        draftResponse: "",
+        confidenceLevel: "LOW",
+        missingContext: "Analysis failed due to a technical error."
       };
     }
   }
