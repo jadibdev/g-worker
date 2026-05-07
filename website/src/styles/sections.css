@@ -476,6 +476,22 @@
   margin-inline: auto;
 }
 
+/* ===== RADICAL HONESTY (SEO) ===== */
+.honesty {
+  background: var(--color-bg-primary);
+  text-align: center;
+  padding-bottom: var(--space-xl);
+}
+
+.honesty__text {
+  font-size: var(--fs-small);
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  max-width: 45ch;
+  margin-inline: auto;
+  line-height: 1.6;
+}
+
 /* ===== FOOTER ===== */
 .footer {
   padding: var(--space-xl) 0;
