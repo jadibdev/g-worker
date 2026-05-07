@@ -33,3 +33,8 @@ export async function disconnectClient() {
   revalidatePath('/');
   revalidatePath('/settings');
 }
+
+export async function saveBusinessContext(businessContext: any) {
+  await store.saveClient(MOCK_USER_ID, { businessContext });
+  revalidatePath('/');
+}

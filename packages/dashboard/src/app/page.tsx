@@ -7,10 +7,11 @@ import ActivityItem, { CategoryType } from '../components/ActivityItem';
 import StatusDot from '../components/StatusDot';
 import WelcomeCard from '../components/WelcomeCard';
 import ScanProgressCard from '../components/ScanProgressCard';
+import ContextReviewCard from '../components/ContextReviewCard';
 import styles from '../styles/pages/home.module.css';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
-import { getClientData, updateWorkerStatus } from './actions';
+import { getClientData, updateWorkerStatus, saveBusinessContext } from './actions';
 
 export default function Home() {
   const [workerActive, setWorkerActive] = useState(true);
@@ -39,6 +40,7 @@ export default function Home() {
   // Real Data
   const isAuthenticated = !!clientData;
   const isScanning = isAuthenticated && clientData.scanStatus === 'scanning';
+  const needsReview = isAuthenticated && clientData.scanStatus === 'complete' && clientData.businessContext?.source === 'auto-inferred';
   const isFirstVisit = isAuthenticated && (clientData.emailsAnalyzed || 0) === 0; 
   
   const activities = isAuthenticated ? (clientData.activities || []) : [];
@@ -46,6 +48,10 @@ export default function Home() {
   const draftsCreated = isAuthenticated ? (clientData.draftsCreated || 0) : 0;
 
   if (isLoading) return <div className={styles.layout}></div>;
+
+  const handleSaveContext = async (updatedContext: any) => {
+    await saveBusinessContext(updatedContext);
+  };
 
   return (
     <div className={styles.layout}>
@@ -77,6 +83,13 @@ export default function Home() {
         {isScanning ? (
           <div className={styles.welcomeCardWrapper}>
             <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus} />
+          </div>
+        ) : needsReview ? (
+          <div className={styles.welcomeCardWrapper}>
+            <ContextReviewCard 
+              businessContext={clientData.businessContext} 
+              onSave={handleSaveContext} 
+            />
           </div>
         ) : isAuthenticated && isFirstVisit ? (
           <div className={styles.welcomeCardWrapper}>
