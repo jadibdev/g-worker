@@ -6,6 +6,7 @@ import StatCard from '../components/StatCard';
 import ActivityItem, { CategoryType } from '../components/ActivityItem';
 import StatusDot from '../components/StatusDot';
 import WelcomeCard from '../components/WelcomeCard';
+import ScanProgressCard from '../components/ScanProgressCard';
 import styles from '../styles/pages/home.module.css';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
@@ -37,6 +38,7 @@ export default function Home() {
   
   // Real Data
   const isAuthenticated = !!clientData;
+  const isScanning = isAuthenticated && clientData.scanStatus === 'scanning';
   const isFirstVisit = isAuthenticated && (clientData.emailsAnalyzed || 0) === 0; 
   
   const activities = isAuthenticated ? (clientData.activities || []) : [];
@@ -72,17 +74,21 @@ export default function Home() {
           )}
         </header>
 
-        {isAuthenticated && isFirstVisit ? (
+        {isScanning ? (
+          <div className={styles.welcomeCardWrapper}>
+            <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus} />
+          </div>
+        ) : isAuthenticated && isFirstVisit ? (
           <div className={styles.welcomeCardWrapper}>
             <WelcomeCard />
           </div>
-        ) : (
+        ) : isAuthenticated ? (
           <section className={styles.statsRow}>
             <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" />
             <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" />
             <StatCard label="DRAFTS SENT" number={0} period="Total" highlight />
           </section>
-        )}
+        ) : null}
 
         <section className={styles.feedSection}>
           <h4 className={styles.feedTitle}>Recent Activity</h4>
