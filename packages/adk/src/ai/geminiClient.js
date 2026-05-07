@@ -77,12 +77,24 @@ export class GeminiClient {
         responseSchema: contextSchema,
       }
     });
-  }
 
-  }
+    // Specialized model for rule generalization
+    const ruleSchema = {
+      type: "object",
+      properties: {
+        generalizedRule: { type: "string" },
+      },
+      required: ["generalizedRule"],
+    };
 
-  /**
-   * Analyzes an email with a pre-assembled prompt
+    this.ruleModel = this.vertexAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: ruleSchema,
+      }
+    });
+  }
 
   /**
    * Analyzes an email with a pre-assembled prompt
@@ -131,6 +143,22 @@ export class GeminiClient {
         role: "Unknown",
         confidenceScore: "LOW"
       };
+    }
+  }
+
+  /**
+   * Generalizes a user's correction into a reusable rule
+   * @param {string} prompt 
+   */
+  async generalizeRule(prompt) {
+    try {
+      const result = await this.ruleModel.generateContent(prompt);
+      const response = await result.response;
+      const parsed = JSON.parse(response.candidates[0].content.parts[0].text);
+      return parsed.generalizedRule;
+    } catch (e) {
+      console.error("[VertexAI Error] Rule generalization failed:", e.message);
+      return null;
     }
   }
 }

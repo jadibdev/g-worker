@@ -133,17 +133,34 @@ export async function submitPositiveFeedback(activityId: number) {
 export async function submitCorrectionRule(activityId: number, ruleText: string) {
   const client = await store.getClient(MOCK_USER_ID);
   
-  // 1. Save the new rule
+  // 1. Fetch the activity to get context
+  const activities = client.activities || [];
+  const activity = activities.find((a: any) => a.id === activityId);
+  
+  // 2. Generalize the rule using Gemini
+  let finalRule = ruleText;
+  try {
+    const { CorrectionProcessor } = await import('@plaintextops/adk');
+    const processor = new CorrectionProcessor();
+    finalRule = await processor.generalize(ruleText, {
+      category: activity?.category,
+      description: activity?.description
+    });
+  } catch (err) {
+    console.error("[submitCorrectionRule] Generalization failed, saving raw text:", err);
+  }
+
+  // 3. Save the new rule
   const learnedRules = client.learnedRules || [];
   const newRule = {
     id: `correction_${Date.now()}`,
     createdAt: new Date().toISOString(),
-    rule: ruleText,
+    rule: finalRule,
     source: "correction_loop"
   };
   learnedRules.push(newRule);
   await store.saveClient(MOCK_USER_ID, { learnedRules });
 
-  console.log(`[Phase 4] Correction rule saved from activity ${activityId}: ${ruleText}`);
+  console.log(`[Phase 4] Correction rule saved (Activity ${activityId}): ${finalRule}`);
   revalidatePath('/');
 }
