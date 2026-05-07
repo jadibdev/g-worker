@@ -42,6 +42,33 @@ export class GeminiClient {
         responseSchema: responseSchema,
       }
     });
+
+    // Specialized model for business context inference
+    const contextSchema = {
+      type: "object",
+      properties: {
+        businessDescription: { type: "string" },
+        role: { type: "string" },
+        signOff: { type: "string" },
+        commonTopics: { type: "array", items: { type: "string" } },
+        keyInstructions: { type: "array", items: { type: "string" } },
+        businessName: { type: "string" },
+        industry: { type: "string" },
+        confidenceScore: { 
+          type: "string", 
+          description: "HIGH if inbox provides clear business context. MEDIUM if partially clear. LOW if inbox is too sparse or personal."
+        }
+      },
+      required: ["businessDescription", "role", "confidenceScore"],
+    };
+
+    this.contextModel = this.vertexAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: contextSchema,
+      }
+    });
   }
 
   /**
@@ -85,6 +112,34 @@ export class GeminiClient {
         isActionable: false,
         priority: "LOW",
         draftResponse: ""
+      };
+    }
+  }
+
+  /**
+   * Infers business context from a set of sample emails
+   * @param {string[]} messages Array of email message bodies
+   */
+  async inferBusinessContext(messages) {
+    const prompt = `
+      Based on these ${messages.length} email samples from this user's inbox, infer their business context.
+      
+      Emails:
+      ${messages.map((m, i) => `--- EMAIL ${i+1} ---\n${m}`).join('\n\n')}
+      
+      Be concise and accurate. If you can't infer something, leave it empty or use "unknown".
+    `;
+
+    try {
+      const result = await this.contextModel.generateContent(prompt);
+      const response = await result.response;
+      return JSON.parse(response.candidates[0].content.parts[0].text);
+    } catch (e) {
+      console.error("[VertexAI Error] Business inference failed:", e.message);
+      return {
+        businessDescription: "Unknown",
+        role: "Unknown",
+        confidenceScore: "LOW"
       };
     }
   }

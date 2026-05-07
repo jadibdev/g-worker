@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { GoogleOAuthClient, ClientStore } from '@plaintextops/adk';
+import { GoogleOAuthClient, ClientStore, InboxScanner, GeminiClient } from '@plaintextops/adk';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -37,6 +37,10 @@ export async function GET(request: Request) {
       name: name,
       tone: 'Professional & Warm',
     });
+
+    // Trigger background scan (Phase 1A) - do not await
+    const scanner = new InboxScanner(authClient, new GeminiClient(), store, userId);
+    scanner.runFullScan().catch(err => console.error(`[Background Scan Error] for ${userId}:`, err));
 
     return NextResponse.redirect(new URL('/', request.url));
   } catch (error) {
