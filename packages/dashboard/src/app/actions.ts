@@ -1,7 +1,8 @@
 'use server';
 
-import { ClientStore } from '@plaintextops/adk';
+import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils } from '@plaintextops/adk';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
+import { google } from 'googleapis';
 
 const store = new ClientStore();
 const MOCK_USER_ID = "default-user"; // Single-user mock for MVP
@@ -39,21 +40,84 @@ export async function saveBusinessContext(businessContext: any) {
   revalidatePath('/');
 }
 
-export async function submitContextRule(activityId: number, rule: string) {
+export async function submitContextRule(activityId: number, ruleText: string) {
   const client = await store.getClient(MOCK_USER_ID);
-  const learnedRules = client.learnedRules || [];
   
-  learnedRules.push({
+  // 1. Save the new rule
+  const learnedRules = client.learnedRules || [];
+  const newRule = {
     id: `lr_${Date.now()}`,
     createdAt: new Date().toISOString(),
-    rule: rule,
+    rule: ruleText,
     source: "context_request"
-  });
-
+  };
+  learnedRules.push(newRule);
   await store.saveClient(MOCK_USER_ID, { learnedRules });
-  
-  // Also remove the activity or mark it as resolved
+
+  // 2. Find the activity and the email data
   const activities = client.activities || [];
+  const activity = activities.find((a: any) => a.id === activityId);
+  
+  if (activity && activity.type === 'context_needed') {
+    try {
+      // 3. Re-draft the email
+      const authClient = new GoogleOAuthClient();
+      authClient.setRefreshToken(client.refreshToken);
+      const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() });
+      const gemini = new GeminiClient();
+
+      const fullPrompt = PromptAssembler.assemble({
+        userName: client.name || "The User",
+        businessContext: client.businessContext,
+        contact: (client.contacts || {})[GmailUtils.extractEmail(activity.sender)],
+        learnedRules: learnedRules, // Use the updated rules including the new one
+        email: { 
+          sender: activity.sender, 
+          subject: activity.subject, 
+          body: activity.body 
+        },
+        tone: client.tone || "Professional & Warm",
+        allowedCategories: Object.entries(client.categories || {})
+          .filter(([_, enabled]) => enabled)
+          .map(([key]) => key)
+          .join(", ")
+      });
+
+      const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
+
+      if (analysis.isActionable && analysis.draftResponse) {
+        // 4. Create Gmail Draft
+        const rawMessage = GmailUtils.makeEmail(
+          GmailUtils.extractEmail(activity.sender), 
+          "me", 
+          activity.subject, 
+          analysis.draftResponse, 
+          activity.rfcMessageId || ""
+        );
+
+        await gmail.users.drafts.create({
+          userId: 'me',
+          requestBody: {
+            message: {
+              raw: rawMessage,
+              threadId: activity.threadId
+            }
+          }
+        });
+
+        // 5. Log success activity
+        await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
+        await store.logActivity(MOCK_USER_ID, {
+          category: activity.category,
+          description: `Draft created for "${activity.subject}" (Context applied)`
+        });
+      }
+    } catch (err) {
+      console.error("[submitContextRule] Re-draft failed:", err);
+    }
+  }
+
+  // 6. Remove the context request activity
   const updatedActivities = activities.filter((a: any) => a.id !== activityId);
   await store.saveClient(MOCK_USER_ID, { activities: updatedActivities });
 

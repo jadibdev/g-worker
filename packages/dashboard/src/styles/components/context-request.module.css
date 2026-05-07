@@ -1,7 +1,7 @@
 .card {
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border);
-  border-left: 3px solid #f59e0b; /* Amber */
+  border-left: 3px solid var(--color-amber);
   border-radius: var(--radius-md);
   padding: var(--space-lg);
   margin-bottom: var(--space-md);
@@ -20,7 +20,7 @@
   gap: var(--space-xs);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
-  color: #f59e0b;
+  color: var(--color-amber);
   text-transform: uppercase;
   letter-spacing: var(--ls-caps);
 }
@@ -79,11 +79,11 @@
 }
 
 .input:focus {
-  border-color: #f59e0b;
+  border-color: var(--color-amber);
 }
 
 .btnSubmit {
-  background: #f59e0b;
+  background: var(--color-amber);
   color: white;
   border: none;
   font-family: var(--font-mono);
@@ -98,7 +98,7 @@
 }
 
 .btnSubmit:hover {
-  background: #d97706;
+  background: var(--color-google-subtle);
   transform: translateY(-1px);
 }
 

@@ -26,6 +26,7 @@
   --color-cta-text:       hsl(220, 20%, 7%);
 
   --color-google-subtle:  hsl(214, 50%, 55%);
+  --color-amber:          hsl(38, 92%, 50%);
 
   /* --- Typography --- */
   /* Fonts injected via next/font/google in layout.tsx */

@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import * as GmailUtils from '../utils/gmailUtils.js';
 
 export class InboxScanner {
   constructor(authClient, geminiClient, store, userId) {
@@ -16,17 +17,22 @@ export class InboxScanner {
       console.log(`[InboxScanner] Starting full scan for ${this.userId}...`);
       await this.store.saveClient(this.userId, { scanStatus: "scanning", scanProgress: 0 });
 
-      // Step 1: Fetch last 200 message headers
+      // Get user's own email for sent/received tracking
+      const profile = await this.gmail.users.getProfile({ userId: 'me' });
+      this.userEmail = profile.data.emailAddress.toLowerCase();
+      this.userDomain = this.userEmail.split('@')[1];
+
+      // Step 1: Fetch last 200 message headers (Batched)
       const headers = await this.fetchMessageHeaders(200);
-      await this.store.saveClient(this.userId, { scanProgress: 20 });
+      await this.store.saveClient(this.userId, { scanProgress: 30 });
 
       // Step 2: Build contact map from headers
       const contacts = this.buildContactMap(headers);
-      await this.store.saveClient(this.userId, { contacts, scanProgress: 50 });
+      await this.store.saveClient(this.userId, { contacts, scanProgress: 60 });
 
-      // Step 3: Fetch bodies for 30 sampled messages for business context
+      // Step 3: Fetch bodies for 30 sampled messages (Full bodies)
       const sampleMessages = await this.fetchSampleMessages(headers, 30);
-      await this.store.saveClient(this.userId, { scanProgress: 80 });
+      await this.store.saveClient(this.userId, { scanProgress: 85 });
 
       // Step 4: Infer Business Context
       const businessContext = await this.geminiClient.inferBusinessContext(sampleMessages);
@@ -60,23 +66,29 @@ export class InboxScanner {
     const messages = res.data.messages || [];
     const headersList = [];
 
-    for (const msg of messages) {
-      const msgData = await this.gmail.users.messages.get({
-        userId: 'me',
-        id: msg.id,
-        format: 'metadata',
-        metadataHeaders: ['From', 'To', 'Subject', 'Date']
-      });
-      
-      const headers = msgData.data.payload.headers;
-      headersList.push({
-        id: msg.id,
-        threadId: msg.threadId,
-        from: headers.find(h => h.name === 'From')?.value,
-        to: headers.find(h => h.name === 'To')?.value,
-        subject: headers.find(h => h.name === 'Subject')?.value,
-        date: headers.find(h => h.name === 'Date')?.value,
-      });
+    // Process in chunks of 20 to stay within rate limits and improve speed
+    for (let i = 0; i < messages.length; i += 20) {
+      const chunk = messages.slice(i, i + 20);
+      const results = await Promise.all(chunk.map(msg =>
+        this.gmail.users.messages.get({
+          userId: 'me',
+          id: msg.id,
+          format: 'metadata',
+          metadataHeaders: ['From', 'To', 'Subject', 'Date']
+        })
+      ));
+
+      headersList.push(...results.map(r => {
+        const headers = r.data.payload.headers;
+        return {
+          id: r.data.id,
+          threadId: r.data.threadId,
+          from: headers.find(h => h.name === 'From')?.value,
+          to: headers.find(h => h.name === 'To')?.value,
+          subject: headers.find(h => h.name === 'Subject')?.value,
+          date: headers.find(h => h.name === 'Date')?.value,
+        };
+      }));
     }
 
     return headersList;
@@ -86,15 +98,21 @@ export class InboxScanner {
     const contacts = {};
 
     headers.forEach(h => {
-      const from = h.from || "Unknown";
-      const emailMatch = from.match(/<(.+)>/) || [null, from];
-      const email = emailMatch[1].toLowerCase();
-      const name = from.replace(/<.+>/, '').trim() || email;
+      const fromEmail = GmailUtils.extractEmail(h.from || "");
+      const toEmail = GmailUtils.extractEmail(h.to || "");
+      const isSent = fromEmail === this.userEmail;
+      
+      // Determine which email in this header is the "contact"
+      const contactEmail = isSent ? toEmail : fromEmail;
+      const contactName = isSent ? contactEmail : GmailUtils.extractName(h.from);
 
-      if (!contacts[email]) {
-        contacts[email] = {
-          name,
-          messageCount: 0,
+      if (!contactEmail || contactEmail === this.userEmail) return;
+
+      if (!contacts[contactEmail]) {
+        contacts[contactEmail] = {
+          name: contactName,
+          sentCount: 0,
+          receivedCount: 0,
           firstSeen: h.date,
           lastSeen: h.date,
           lastSubject: h.subject,
@@ -102,39 +120,69 @@ export class InboxScanner {
         };
       }
 
-      contacts[email].messageCount++;
-      if (new Date(h.date) > new Date(contacts[email].lastSeen)) {
-        contacts[email].lastSeen = h.date;
-        contacts[email].lastSubject = h.subject;
+      const c = contacts[contactEmail];
+      if (isSent) c.sentCount++;
+      else c.receivedCount++;
+
+      if (new Date(h.date) > new Date(c.lastSeen)) {
+        c.lastSeen = h.date;
+        c.lastSubject = h.subject;
       }
-      if (new Date(h.date) < new Date(contacts[email].firstSeen)) {
-        contacts[email].firstSeen = h.date;
+      if (new Date(h.date) < new Date(c.firstSeen)) {
+        c.firstSeen = h.date;
       }
     });
 
-    // Simple heuristic for relationship
+    // Relationship heuristics
     Object.keys(contacts).forEach(email => {
       const c = contacts[email];
-      if (c.messageCount > 10) c.inferredRelationship = "frequent";
-      else if (c.messageCount > 3) c.inferredRelationship = "collaborator";
-      else c.inferredRelationship = "acquaintance";
+      const total = c.sentCount + c.receivedCount;
+      const domain = email.split('@')[1];
+
+      if (domain === this.userDomain) {
+        c.inferredRelationship = "internal";
+      } else if (c.sentCount === 0 && c.receivedCount > 5) {
+        c.inferredRelationship = "newsletter";
+      } else if (c.sentCount > 3 && c.receivedCount > 3) {
+        c.inferredRelationship = "client";
+      } else if (total > 1) {
+        c.inferredRelationship = "lead";
+      } else {
+        c.inferredRelationship = "unknown";
+      }
+      
+      c.messageCount = total; // Compatibility
     });
 
     return contacts;
   }
 
   async fetchSampleMessages(headers, count = 30) {
-    // Take a mix of recent and some older if possible, but for simplicity just take first 30
-    const sampleIds = headers.slice(0, count).map(h => h.id);
+    // Focus on SENT messages if possible as they contain the user's voice
+    const sentMessages = headers.filter(h => GmailUtils.extractEmail(h.from) === this.userEmail);
+    const otherMessages = headers.filter(h => GmailUtils.extractEmail(h.from) !== this.userEmail);
+    
+    // Mix: 20 sent, 10 received
+    const sampleIds = [
+      ...sentMessages.slice(0, 20).map(h => h.id),
+      ...otherMessages.slice(0, count - Math.min(20, sentMessages.length)).map(h => h.id)
+    ];
+
     const bodies = [];
 
+    // Sequential here is fine since it's only 30 and we want to avoid hitting body size limits in batch
     for (const id of sampleIds) {
-      const msg = await this.gmail.users.messages.get({
-        userId: 'me',
-        id: id,
-        format: 'snippet' // snippet is often enough for context and much faster/cheaper
-      });
-      bodies.push(msg.data.snippet);
+      try {
+        const msg = await this.gmail.users.messages.get({
+          userId: 'me',
+          id: id,
+          format: 'full'
+        });
+        const text = GmailUtils.getBodyText(msg.data.payload);
+        if (text) bodies.push(text.slice(0, 5000)); // Limit per email to stay in context window
+      } catch (e) {
+        console.warn(`[InboxScanner] Failed to fetch full body for ${id}:`, e.message);
+      }
     }
 
     return bodies;

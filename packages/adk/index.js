@@ -4,3 +4,4 @@ export { GeminiClient } from './src/ai/geminiClient.js';
 export { ClientStore } from './src/store/clientStore.js';
 export { InboxScanner } from './src/context/inboxScanner.js';
 export { PromptAssembler } from './src/context/promptAssembler.js';
+export * as GmailUtils from './src/utils/gmailUtils.js';

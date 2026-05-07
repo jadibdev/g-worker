@@ -1,25 +1,9 @@
-import { GoogleOAuthClient, GeminiClient, ClientStore, PromptAssembler } from '@plaintextops/adk';
+import { GoogleOAuthClient, GeminiClient, ClientStore, PromptAssembler, GmailUtils } from '@plaintextops/adk';
 import { google } from 'googleapis';
 import dotenv from 'dotenv';
 import path from 'path';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
-
-// Helper to construct a raw RFC 2822 email for the Draft
-function makeEmail(to, from, subject, message, messageId) {
-  const str = [
-    `To: ${to}`,
-    `From: ${from}`,
-    `Subject: Re: ${subject}`,
-    `In-Reply-To: ${messageId}`,
-    `References: ${messageId}`,
-    `MIME-Version: 1.0`,
-    `Content-Type: text/plain; charset="UTF-8"`,
-    '',
-    message,
-  ].join('\n');
-  return Buffer.from(str).toString('base64url');
-}
 
 async function runWorker() {
   console.log("=== Phase 2: Multi-Tenant Worker Loop ===");
@@ -81,23 +65,12 @@ async function runWorker() {
         const from = headers.find(h => h.name === 'From')?.value || 'Unknown Sender';
         const rfcMessageId = headers.find(h => h.name === 'Message-ID')?.value || '';
         
-        const toEmailMatch = from.match(/<(.+)>/);
-        const toEmail = toEmailMatch ? toEmailMatch[1] : from;
+        const toEmail = GmailUtils.extractEmail(from);
         
         console.log(`--------------------------------------------------`);
         console.log(`📧 Reading: "${subject}"`);
         
-        let bodyText = "";
-        if (payload.parts && payload.parts.length > 0) {
-          const part = payload.parts.find(p => p.mimeType === 'text/plain') || payload.parts[0];
-          if (part && part.body && part.body.data) {
-             bodyText = Buffer.from(part.body.data, 'base64').toString('utf-8');
-          }
-        } else if (payload.body && payload.body.data) {
-          bodyText = Buffer.from(payload.body.data, 'base64').toString('utf-8');
-        } else {
-          bodyText = msgData.data.snippet || "No body content available.";
-        }
+        const bodyText = GmailUtils.getBodyText(payload) || msgData.data.snippet || "No body content available.";
 
         const tone = client.tone || "Professional & Warm";
         const allowedCategories = Object.entries(client.categories || {})
@@ -144,7 +117,7 @@ async function runWorker() {
           
         } else if (analysis.isActionable && analysis.draftResponse && isCategoryAllowed) {
           console.log(`✍️  Creating Draft Response in Gmail...`);
-          const rawMessage = makeEmail(toEmail, "me", subject, analysis.draftResponse, rfcMessageId);
+          const rawMessage = GmailUtils.makeEmail(toEmail, "me", subject, analysis.draftResponse, rfcMessageId);
           
           await gmail.users.drafts.create({
             userId: 'me',
