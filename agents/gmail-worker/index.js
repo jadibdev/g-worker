@@ -149,7 +149,7 @@ async function runWorker() {
       }
 
       // Heartbeat: Update the client's timestamp even if no work was done
-      await store.saveClient(userId, {});
+      await store.updateHeartbeat(userId);
       console.log(`✅ Finished processing for ${userId}`);
     } catch (error) {
       console.error(`❌ Failed for ${userId}:`, error.message);

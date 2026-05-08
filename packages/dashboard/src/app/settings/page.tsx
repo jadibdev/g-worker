@@ -24,6 +24,7 @@ export default function Settings() {
     spam: false
   });
 
+  const [isWorkerLive, setIsWorkerLive] = useState(false);
   const [email, setEmail] = useState('');
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export default function Settings() {
         if (data && data.refreshToken) {
           setIsAuthenticated(true);
           setWorkerActive(data.workerActive ?? true);
+          setIsWorkerLive(data.isWorkerLive ?? false);
           setTone(data.tone || 'Professional & Warm');
           setEmail(data.email || 'user@example.com');
           if (data.categories) setCategories(data.categories);
@@ -78,7 +80,12 @@ export default function Settings() {
 
   return (
     <div className={styles.layout}>
-      <Sidebar agentActive={isAuthenticated ? workerActive : false} onToggleAgent={handleToggleWorker} disabled={!isAuthenticated} />
+      <Sidebar 
+        agentActive={isAuthenticated ? workerActive : false} 
+        onToggleAgent={handleToggleWorker} 
+        disabled={!isAuthenticated} 
+        isWorkerLive={isWorkerLive}
+      />
       
       <main className={styles.main}>
         <h2 className={styles.pageTitle}>Settings</h2>

@@ -62,7 +62,12 @@ export default function Home() {
 
   return (
     <div className={styles.layout}>
-      <Sidebar agentActive={isAuthenticated ? workerActive : false} onToggleAgent={handleToggleWorker} disabled={!isAuthenticated} />
+      <Sidebar 
+        agentActive={isAuthenticated ? workerActive : false} 
+        onToggleAgent={handleToggleWorker} 
+        disabled={!isAuthenticated} 
+        isWorkerLive={clientData?.isWorkerLive}
+      />
       
       <main className={styles.main}>
         <header className={styles.header}>

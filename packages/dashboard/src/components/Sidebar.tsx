@@ -11,9 +11,10 @@ interface SidebarProps {
   agentActive: boolean;
   onToggleAgent: (active: boolean) => void;
   disabled?: boolean;
+  isWorkerLive?: boolean;
 }
 
-export default function Sidebar({ agentActive, onToggleAgent, disabled = false }: SidebarProps) {
+export default function Sidebar({ agentActive, onToggleAgent, disabled = false, isWorkerLive = false }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -36,7 +37,10 @@ export default function Sidebar({ agentActive, onToggleAgent, disabled = false }
           <span className={styles.statusLabel}>WORKER STATUS</span>
           <ToggleSwitch checked={agentActive} onChange={onToggleAgent} disabled={disabled} />
           <div className={styles.statusIndicator}>
-            <StatusDot status={disabled ? 'paused' : (agentActive ? 'active' : 'paused')} label={disabled ? 'Offline' : (agentActive ? 'Active' : 'Paused')} />
+            <StatusDot 
+              status={disabled ? 'paused' : (!isWorkerLive ? 'paused' : (agentActive ? 'active' : 'paused'))} 
+              label={disabled ? 'Locked' : (!isWorkerLive ? 'Offline' : (agentActive ? 'Live' : 'Paused'))} 
+            />
           </div>
         </div>
       </div>

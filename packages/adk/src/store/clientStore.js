@@ -90,6 +90,13 @@ export class ClientStore {
     }
   }
 
+  async updateHeartbeat(userId) {
+    const data = await this._readData();
+    if (!data[userId]) return;
+    data[userId].lastHeartbeat = new Date().toISOString();
+    await this._writeData(data);
+  }
+
   async listClients() {
     const data = await this._readData();
     return Object.values(data);

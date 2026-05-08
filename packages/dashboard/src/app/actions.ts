@@ -1,6 +1,6 @@
 'use server';
 
-import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils } from '@plaintextops/adk';
+import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher } from '@plaintextops/adk';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
 
@@ -10,16 +10,37 @@ const MOCK_USER_ID = "default-user"; // Single-user mock for MVP
 export async function getClientData() {
   noStore();
   const client = await store.getClient(MOCK_USER_ID);
+  
+  if (client && client.lastHeartbeat) {
+    const lastHeartbeat = new Date(client.lastHeartbeat).getTime();
+    const now = Date.now();
+    // Consider worker live if we've seen a heartbeat in the last 60 seconds
+    client.isWorkerLive = (now - lastHeartbeat) < 60000;
+  } else if (client) {
+    client.isWorkerLive = false;
+  }
+
   return client;
 }
 
+
 export async function submitAccessRequest(email: string) {
-  // For the gatekeeper phase, we use the provided email as a temporary ID
-  // to track their approval status.
+  // 1. Enrich the lead using AI
+  const enricher = new LeadEnricher();
+  const enrichment = await enricher.enrich(email);
+
+  // 2. Save the request and enrichment data
   await store.saveClient(MOCK_USER_ID, { 
     emailRequest: email,
-    status: 'pending_approval' 
+    status: 'pending_approval',
+    businessContext: enrichment ? {
+      businessName: enrichment.businessName,
+      businessDescription: enrichment.businessDescription,
+      industry: enrichment.industry,
+      source: 'ai-enriched'
+    } : null
   });
+  
   revalidatePath('/');
 }
 
@@ -179,4 +200,36 @@ export async function submitCorrectionRule(activityId: number, ruleText: string)
 
   console.log(`[Phase 4] Correction rule saved (Activity ${activityId}): ${finalRule}`);
   revalidatePath('/');
+}
+
+export async function approveClient(userId: string, initialRules: string[]) {
+  const client = await store.getClient(userId);
+  if (!client) return;
+
+  const learnedRules = client.learnedRules || [];
+  initialRules.forEach(rule => {
+    if (rule.trim()) {
+      learnedRules.push({
+        id: 'seed_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+        createdAt: new Date().toISOString(),
+        rule: rule.trim(),
+        source: 'admin-seed'
+      });
+    }
+  });
+
+  await store.saveClient(userId, { 
+    status: 'approved',
+    learnedRules
+  });
+  
+  revalidatePath('/');
+  revalidatePath('/admin');
+}
+
+export async function getPendingRequests() {
+  const data = await store._readData();
+  return Object.entries(data)
+    .filter(([_, client]: [string, any]) => client.status === 'pending_approval')
+    .map(([id, client]) => ({ id, ...client as any }));
 }
