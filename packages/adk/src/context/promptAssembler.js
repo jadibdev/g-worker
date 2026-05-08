@@ -57,6 +57,8 @@ If it is a newsletter, automated notification, internal blast, or spam, set conf
 
 
 CRITICAL: If the email asks about specifics (pricing, timelines, project details, technical specs) that are not covered by the business context or learned rules above, set confidenceLevel to LOW and explain exactly what information you need. Do NOT draft vague responses like "I will get back to you on that."
+
+FORMATTING: Use professional email formatting with double newlines between the greeting, the body, and the sign-off.
     `;
   }
 }

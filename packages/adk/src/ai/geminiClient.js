@@ -29,7 +29,7 @@ export class GeminiClient {
         },
         draftResponse: {
           type: "string",
-          description: "If actionable, draft a professional, concise reply written directly from the perspective of the user. Use 'I' and sign off as the user. If not actionable, leave empty.",
+          description: "If actionable, draft a professional, concise reply. IMPORTANT: Use professional email formatting with double newlines between the greeting, the body, and the sign-off. Use 'I' and sign off exactly as requested in the user's business context/rules.",
         },
         confidenceLevel: {
           type: "string",

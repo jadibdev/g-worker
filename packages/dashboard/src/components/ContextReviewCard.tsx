@@ -8,9 +8,12 @@ interface ContextReviewCardProps {
 
 export default function ContextReviewCard({ businessContext, onSave }: ContextReviewCardProps) {
   const [context, setContext] = useState({
+    businessName: businessContext.businessName || '',
+    industry: businessContext.industry || '',
     businessDescription: businessContext.businessDescription || '',
     signOff: businessContext.signOff || '',
-    keyInstructions: (businessContext.keyInstructions || []).join(', ')
+    keyInstructions: (businessContext.keyInstructions || []).join(', '),
+    commonTopics: (businessContext.commonTopics || []).join(', ')
   });
 
   const [editing, setEditing] = useState<Record<string, boolean>>({});
@@ -18,9 +21,6 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
 
   const handleToggleEdit = (field: string) => {
     setEditing(prev => ({ ...prev, [field]: !prev[field] }));
-    if (!editing[field]) {
-      setConfirmed(prev => ({ ...prev, [field]: false }));
-    }
   };
 
   const handleConfirm = (field: string) => {
@@ -38,6 +38,7 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
       ...businessContext,
       ...context,
       keyInstructions: context.keyInstructions.split(',').map(s => s.trim()).filter(Boolean),
+      commonTopics: context.commonTopics.split(',').map(s => s.trim()).filter(Boolean),
       source: 'user-confirmed'
     });
   };
@@ -45,8 +46,9 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
   const renderField = (id: string, label: string, icon: string, value: string, isMultiline = false) => (
     <div className={styles.section}>
       <div className={styles.label}>
-        {icon} {label}
-        {confirmed[id] && <span className={styles.confirmedBadge}>✓ Verified</span>}
+        <span className={styles.icon}>{icon}</span>
+        {label}
+        {confirmed[id] && <span className={styles.confirmedBadge}>Verified</span>}
       </div>
       {editing[id] ? (
         isMultiline ? (
@@ -71,11 +73,11 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
       <div className={styles.actions}>
         {!editing[id] && !confirmed[id] && (
           <button className={styles.btnCorrect} onClick={() => handleConfirm(id)}>
-            ✓ Correct
+            Confirm
           </button>
         )}
         <button className={styles.btn} onClick={() => handleToggleEdit(id)}>
-          {editing[id] ? 'Done' : '✏️ Edit'}
+          {editing[id] ? 'Done' : 'Edit'}
         </button>
       </div>
     </div>
@@ -83,17 +85,32 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
 
   return (
     <div className={styles.card}>
-      <p className={styles.intro}>
-        Your worker has been learning about your business history. Here's what it picked up — please confirm or refine these details.
-      </p>
+      <div className={styles.header}>
+        <h2 className={styles.title}>Strategic Briefing</h2>
+        <p className={styles.intro}>
+          Your worker has completed a deep audit of your inbox. Here is the foundation it has built—please confirm these details to begin drafting.
+        </p>
+      </div>
 
-      {renderField('businessDescription', 'Business Description', '📋', context.businessDescription, true)}
-      {renderField('signOff', 'Typical Sign-off', '✍️', context.signOff)}
-      {renderField('keyInstructions', 'Key Rules / Patterns', '❓', context.keyInstructions, true)}
+      <div className={styles.grid}>
+        <div className={styles.column}>
+          <h4 className={styles.groupTitle}>Identity</h4>
+          {renderField('businessName', 'Business Name', '🏢', context.businessName)}
+          {renderField('industry', 'Industry', '🏷️', context.industry)}
+          {renderField('businessDescription', 'Detailed Profile', '📝', context.businessDescription, true)}
+        </div>
+        
+        <div className={styles.column}>
+          <h4 className={styles.groupTitle}>Intelligence</h4>
+          {renderField('keyInstructions', 'Rules & Patterns', '🧠', context.keyInstructions, true)}
+          {renderField('commonTopics', 'Common Topics', '💬', context.commonTopics, true)}
+          {renderField('signOff', 'Signature Style', '✍️', context.signOff)}
+        </div>
+      </div>
 
       <div className={styles.footer}>
         <button className={styles.btnSubmit} onClick={handleSave}>
-          Confirm & Start Drafting
+          Confirm Foundation & Start Worker
         </button>
       </div>
     </div>

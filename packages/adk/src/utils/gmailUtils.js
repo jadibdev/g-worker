@@ -31,15 +31,15 @@ export function extractName(from) {
 
 export function makeEmail(to, from, subject, message, messageId) {
   const str = [
-    `To: ${to}`,
-    `From: ${from}`,
-    `Subject: Re: ${subject}`,
-    `In-Reply-To: ${messageId}`,
-    `References: ${messageId}`,
+    `To: ${to.trim()}`,
+    `From: ${from.trim()}`,
+    `Subject: Re: ${subject.trim()}`,
+    `In-Reply-To: ${messageId.trim()}`,
+    `References: ${messageId.trim()}`,
     `MIME-Version: 1.0`,
     `Content-Type: text/plain; charset="UTF-8"`,
     '',
     message,
-  ].join('\n');
+  ].join('\r\n');
   return Buffer.from(str).toString('base64url');
 }

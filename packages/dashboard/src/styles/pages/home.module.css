@@ -39,6 +39,8 @@
   font-size: var(--fs-h3);
   color: var(--color-text-primary);
   margin-bottom: var(--space-xs);
+  letter-spacing: 0.04em;
+  word-spacing: 0.15em;
 }
 
 .welcomeCardWrapper {

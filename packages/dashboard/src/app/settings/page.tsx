@@ -109,7 +109,7 @@ export default function Settings() {
             ) : (
               <div className={styles.connectionRow}>
                 <StatusDot status="paused" label="Not connected" />
-                <span className={styles.email}>Sign in to connect your Gmail</span>
+                <span className={styles.email}>Sign in to connect to your worker</span>
               </div>
             )}
           </SettingsCard>

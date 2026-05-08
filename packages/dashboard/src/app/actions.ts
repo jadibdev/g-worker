@@ -25,11 +25,17 @@ export async function getClientData() {
 
 
 export async function submitAccessRequest(email: string) {
-  // 1. Enrich the lead using AI
-  const enricher = new LeadEnricher();
-  const enrichment = await enricher.enrich(email);
+  let enrichment = null;
+  
+  try {
+    // 1. Enrich the lead using AI
+    const enricher = new LeadEnricher();
+    enrichment = await enricher.enrich(email);
+  } catch (err) {
+    console.error("⚠️ Lead enrichment failed (skipping):", err.message);
+  }
 
-  // 2. Save the request and enrichment data
+  // 2. Save the request (with or without enrichment)
   await store.saveClient(MOCK_USER_ID, { 
     emailRequest: email,
     status: 'pending_approval',

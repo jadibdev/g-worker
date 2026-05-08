@@ -43,7 +43,7 @@ export default function Home() {
   const isAuthenticated = !!clientData && !!clientData.refreshToken;
   const isScanning = isAuthenticated && clientData.scanStatus === 'scanning';
   const needsReview = isAuthenticated && clientData.scanStatus === 'complete' && clientData.businessContext?.source === 'auto-inferred';
-  const isFirstVisit = isAuthenticated && (clientData.emailsAnalyzed || 0) === 0; 
+  const isFirstVisit = isAuthenticated && !clientData.scanStatus && (clientData.emailsAnalyzed || 0) === 0; 
   
   const activities = isAuthenticated ? (clientData.activities || []) : [];
   const emailsAnalyzed = isAuthenticated ? (clientData.emailsAnalyzed || 0) : 0;
@@ -73,17 +73,19 @@ export default function Home() {
         <header className={styles.header}>
           {isAuthenticated ? (
             <>
-              <h2 className={styles.welcome}>Welcome back, {clientData?.name || 'User'}.</h2>
+              <h2 className={styles.welcome}>Welcome back, {clientData?.name || 'jadibdev'}.</h2>
               <StatusDot 
-                status={workerActive ? 'active' : 'paused'} 
-                label={workerActive ? `Your worker is active • Last checked ${clientData?.updatedAt ? new Date(clientData.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'recently'}` : 'Your worker is paused'} 
+                status={clientData?.isWorkerLive ? 'active' : 'paused'} 
+                label={clientData?.isWorkerLive 
+                  ? `Your worker is online • Last checked ${clientData?.updatedAt ? new Date(clientData.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'recently'}` 
+                  : 'Your worker is offline'} 
               />
             </>
           ) : (
             <div className={styles.previewHeader}>
-              <h2 className={styles.welcome}>Gmail Worker</h2>
+              <h2 className={styles.welcome}>The Foundational Worker</h2>
               <p className={styles.subtext}>
-                This worker securely monitors your inbox, categorizes incoming messages, and drafts professional replies for your review. It will never send an email without your final human approval.
+                Email is the center of your business operations, where every opportunity begins. The Foundational Worker is the first of many specialized agents, serving as the essential starting point for your autonomous team. It securely monitors your Gmail to categorize incoming requests and draft replies—forming the critical bedrock that all future workers will build upon.
               </p>
               <div className={styles.ctaWrapper}>
                  {isApproved && <p className={styles.approvedBadge}>✓ Access Approved</p>}
@@ -123,7 +125,7 @@ export default function Home() {
           </div>
         ) : isAuthenticated && isFirstVisit ? (
           <div className={styles.welcomeCardWrapper}>
-            <WelcomeCard />
+            <WelcomeCard isWorkerLive={clientData?.isWorkerLive} />
           </div>
         ) : isAuthenticated ? (
           <section className={styles.statsRow}>
@@ -153,10 +155,10 @@ export default function Home() {
             ) : (
               <p className={styles.emptyFeed}>
                 {!isAuthenticated 
-                  ? "Sign in to hire this worker and start automating your inbox."
+                  ? "Sign in to hire this worker on an internship basis for 7 to 10 days at $0 and evaluate if they are a good fit for your business."
                   : emailsAnalyzed > 0
                     ? "Your worker checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
-                    : "Your worker is scanning your inbox. Drafts will appear here as they are created."}
+                    : "Drafts will appear here as they are created."}
               </p>
             )}
           </div>

@@ -104,10 +104,44 @@
   border-color: var(--color-text-accent);
 }
 
-.footer {
+.header {
+  margin-bottom: var(--space-xl);
+}
+
+.title {
+  font-family: var(--font-heading);
+  font-size: var(--fs-h3);
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-xs);
+  letter-spacing: 0.02em;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2xl);
+  margin-bottom: var(--space-xl);
+}
+
+.column {
   display: flex;
-  justify-content: center;
-  margin-top: var(--space-xl);
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.groupTitle {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: var(--space-xs);
+}
+
+.icon {
+  margin-right: var(--space-xs);
 }
 
 .btnSubmit {
@@ -117,9 +151,19 @@
   font-weight: var(--fw-bold);
   padding: var(--space-md) var(--space-xl);
   border-radius: var(--radius-md);
+  font-size: var(--fs-body);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .btnSubmit:hover {
   background: var(--color-cta-hover);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 768px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
 }
