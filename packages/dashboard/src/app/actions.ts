@@ -86,18 +86,31 @@ export async function saveBusinessContext(businessContext: any) {
 export async function submitContextRule(activityId: number, ruleText: string) {
   const client = await store.getClient(MOCK_USER_ID);
   
-  // 1. Save the new rule
+  // 1. Generalize the new rule using Gemini
+  let finalRule = ruleText;
+  try {
+    const { CorrectionProcessor } = await import('@plaintextops/adk');
+    const processor = new CorrectionProcessor();
+    finalRule = await processor.generalize(ruleText, {
+      type: 'context_provision',
+      description: `User provided missing context for activity ${activityId}`
+    });
+  } catch (err) {
+    console.error("[submitContextRule] Generalization failed, saving raw text:", err);
+  }
+
+  // 2. Save the generalized rule
   const learnedRules = client.learnedRules || [];
   const newRule = {
     id: `lr_${Date.now()}`,
     createdAt: new Date().toISOString(),
-    rule: ruleText,
+    rule: finalRule,
     source: "context_request"
   };
   learnedRules.push(newRule);
   await store.saveClient(MOCK_USER_ID, { learnedRules });
 
-  // 2. Find the activity and the email data
+  // 3. Find the activity and the email data
   const activities = client.activities || [];
   const activity = activities.find((a: any) => a.id === activityId);
   
@@ -128,7 +141,7 @@ export async function submitContextRule(activityId: number, ruleText: string) {
 
       const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
 
-      if (analysis.isActionable && analysis.draftResponse) {
+      if (analysis.isActionable && analysis.draftResponse && analysis.confidenceLevel !== 'LOW') {
         // 4. Create Gmail Draft
         const rawMessage = GmailUtils.makeEmail(
           GmailUtils.extractEmail(activity.sender), 
@@ -154,15 +167,25 @@ export async function submitContextRule(activityId: number, ruleText: string) {
           category: activity.category,
           description: `Draft created for "${activity.subject}" (Context applied)`
         });
+
+        // 6. Remove the context request activity since it's resolved
+        const updatedActivities = activities.filter((a: any) => a.id !== activityId);
+        await store.saveClient(MOCK_USER_ID, { activities: updatedActivities });
+      } else if (analysis.confidenceLevel === 'LOW') {
+        // 7. If STILL low confidence, update the existing activity with new missing context
+        console.log(`⚠️ Still low confidence after user input. Remaining: ${analysis.missingContext}`);
+        const updatedActivities = activities.map((a: any) => {
+          if (a.id === activityId) {
+            return { ...a, missingContext: analysis.missingContext };
+          }
+          return a;
+        });
+        await store.saveClient(MOCK_USER_ID, { activities: updatedActivities });
       }
     } catch (err) {
       console.error("[submitContextRule] Re-draft failed:", err);
     }
   }
-
-  // 6. Remove the context request activity
-  const updatedActivities = activities.filter((a: any) => a.id !== activityId);
-  await store.saveClient(MOCK_USER_ID, { activities: updatedActivities });
 
   revalidatePath('/');
 }

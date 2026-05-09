@@ -29,7 +29,7 @@ export class GeminiClient {
         },
         draftResponse: {
           type: "string",
-          description: "If actionable, draft a professional, concise reply. IMPORTANT: Use professional email formatting with double newlines between the greeting, the body, and the sign-off. Use 'I' and sign off exactly as requested in the user's business context/rules.",
+          description: "If actionable, draft a professional, concise reply. IMPORTANT: Use professional email formatting with double newlines between the greeting, the body, and the sign-off. If the sign-off rule contains a name, always put that name on a NEW line. Use 'I' and sign off exactly as requested in the user's business context/rules.",
         },
         confidenceLevel: {
           type: "string",
@@ -37,7 +37,7 @@ export class GeminiClient {
         },
         missingContext: {
           type: "string",
-          description: "If confidenceLevel is LOW, explain exactly what information you would need to draft a confident reply. Be specific: 'I need to know the pricing for residential roofing jobs' not 'I need more information'. If confidenceLevel is HIGH, leave empty."
+          description: "If confidenceLevel is LOW, explain exactly what information you would need to draft a confident reply. ADDRESS THE USER DIRECTLY using 'you' and 'your'. Be specific: 'I need to know your pricing for residential roofing jobs' not 'I need more information'. Do not refer to the user in the third person."
         }
       },
       required: ["category", "isActionable", "priority", "confidenceLevel"],

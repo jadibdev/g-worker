@@ -50,7 +50,6 @@ export default function ContextRequestCard({ activity }: ContextRequestCardProps
       <h4 className={styles.subject}>Context needed for "{activity.subject}"</h4>
 
       <div className={styles.missingInfo}>
-        <span className={styles.missingInfoLabel}>Your worker needs to know:</span>
         <p className={styles.missingInfoText}>"{activity.missingContext}"</p>
       </div>
 

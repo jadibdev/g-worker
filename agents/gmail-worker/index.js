@@ -135,6 +135,13 @@ async function runWorker() {
             category: analysis.category.toUpperCase(),
             description: `Draft created for "${subject}"`
           });
+
+          // CLEANUP: Remove any pending context requests for this thread/message
+          const currentClient = await store.getClient(userId);
+          const cleanedActivities = (currentClient.activities || []).filter(a => 
+            !(a.type === 'context_needed' && (a.threadId === msg.threadId || a.emailId === msg.id))
+          );
+          await store.saveClient(userId, { activities: cleanedActivities });
         } else {
           if (!analysis.isActionable) {
             console.log(`ℹ️  Skipping: Gemini determined this email is not actionable.`);

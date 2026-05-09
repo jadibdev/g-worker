@@ -45,14 +45,6 @@
   margin-bottom: var(--space-md);
 }
 
-.missingInfoLabel {
-  display: block;
-  font-size: var(--fs-xs);
-  color: var(--color-text-tertiary);
-  margin-bottom: var(--space-xs);
-  text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
-}
 
 .missingInfoText {
   font-size: var(--fs-body);
