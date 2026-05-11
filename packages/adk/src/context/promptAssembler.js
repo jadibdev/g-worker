@@ -7,11 +7,13 @@ export class PromptAssembler {
       learnedRules,
       email,
       tone,
-      allowedCategories
+      allowedCategories,
+      cabinet
     } = params;
 
     const biz = businessContext || {};
     const rules = learnedRules || [];
+    const files = cabinet || [];
 
     return `
 === SYSTEM CONTEXT ===
@@ -36,6 +38,10 @@ Last topic: ${contact?.lastSubject || 'N/A'}
 === LEARNED RULES ===
 From past corrections and feedback:
 ${rules.length > 0 ? rules.map(r => `- ${r.rule}`).join('\n') : "No specific rules learned yet."}
+
+=== THE CABINET ===
+The following documents are available in ${userName}'s vault to be attached to emails:
+${files.length > 0 ? files.map(f => `- ${f.name} (Type: ${f.type}, Description: ${f.description})`).join('\n') : "The cabinet is currently empty."}
 
 === CURRENT EMAIL ===
 From: ${email.sender}
@@ -65,7 +71,13 @@ If it is a newsletter, automated notification, internal blast, or spam, set conf
 4. Double newlines between the last body paragraph and the sign-off phrase (e.g., "Best Regards,").
 5. IMPORTANT: If the sign-off includes a name (e.g., "Best Regards, MJ"), the name must go on its own NEW line below the valediction.
 
-CRITICAL: If the email asks about specifics (pricing, timelines, project details, technical specs) that are not covered by the business context or learned rules above, set confidenceLevel to LOW and explain exactly what information you need. Do NOT draft vague responses like "I will get back to you on that."
+=== DISCRETION & COMMON SENSE RULES ===
+1. LEARNED RULES ARE OPTIONAL TOOLS, NOT MANDATES: Use the "Learned Rules" section for context, but ONLY include details (like availability or pricing) if they are DIRECTLY requested or strictly necessary to answer the sender. 
+2. NO UNREQUESTED MEETING TALK: Never offer calendar availability or meeting times unless the sender explicitly asks to "meet", "talk", "chat", "connect", or "hop on a call."
+3. NO FILE HALLUCINATIONS: If the sender asks for a specific file (e.g., Resume, MSA) that is NOT explicitly listed in THE CABINET, you MUST set confidenceLevel to LOW and explain to your boss what file you are missing. Never claim to have attached a missing file.
+
+=== CRITICAL SAFETY RULES ===
+1. CONTEXT GAPS: If the email asks about specifics not covered above, set confidenceLevel to LOW and explain exactly what you need from your boss.
     `;
   }
 }

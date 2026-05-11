@@ -3,7 +3,7 @@ import { VertexAI } from '@google-cloud/vertexai';
 export class GeminiClient {
   constructor() {
     const projectId = process.env.GOOGLE_CLOUD_PROJECT;
-    const location = process.env.GOOGLE_CLOUD_LOCATION || 'us-central1';
+    const location = process.env.GOOGLE_CLOUD_LOCATION || 'global';
 
     if (!projectId) {
       throw new Error("Missing GOOGLE_CLOUD_PROJECT in .env.");
@@ -29,15 +29,20 @@ export class GeminiClient {
         },
         draftResponse: {
           type: "string",
-          description: "If actionable, draft a professional, concise reply. IMPORTANT: Use professional email formatting with double newlines between the greeting, the body, and the sign-off. If the sign-off rule contains a name, always put that name on a NEW line. Use 'I' and sign off exactly as requested in the user's business context/rules.",
+          description: "If actionable, draft a professional, concise reply. IMPORTANT: Never state 'I have attached my resume' or similar if the file is missing from THE CABINET. NEVER offer calendar availability unless the sender explicitly asks to meet or chat. Use professional formatting with double newlines.",
         },
         confidenceLevel: {
           type: "string",
-          description: "HIGH if you have enough context to draft a specific, useful reply. LOW if the email references specifics (pricing, timelines, project details, technical specifics) that you don't have context for. Do not draft vague responses — if you would need to write 'I will get back to you' or 'Let me check on that', set this to LOW."
+          description: "LOW if the email asks for a specific file (Resume, MSA, etc.) that is NOT in THE CABINET list. LOW if it asks for specifics (pricing, technicals) you lack. HIGH only if you have all necessary data and files to reply fully."
         },
         missingContext: {
           type: "string",
-          description: "If confidenceLevel is LOW, explain exactly what information you would need to draft a confident reply. ADDRESS THE USER DIRECTLY using 'you' and 'your'. Be specific: 'I need to know your pricing for residential roofing jobs' not 'I need more information'. Do not refer to the user in the third person."
+          description: "If confidenceLevel is LOW, explain exactly what info or FILE you need from the user. Address them directly as 'you'."
+        },
+        attachments: {
+          type: "array",
+          items: { type: "string" },
+          description: "An array of exact filenames (e.g. 'RESUME.pdf') from THE CABINET that must be attached to this email response."
         }
       },
       required: ["category", "isActionable", "priority", "confidenceLevel"],

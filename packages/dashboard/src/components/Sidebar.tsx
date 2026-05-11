@@ -12,9 +12,18 @@ interface SidebarProps {
   onToggleAgent: (active: boolean) => void;
   disabled?: boolean;
   isWorkerLive?: boolean;
+  activeTab?: string;
+  onTabChange?: (tab: string) => void;
 }
 
-export default function Sidebar({ agentActive, onToggleAgent, disabled = false, isWorkerLive = false }: SidebarProps) {
+export default function Sidebar({ 
+  agentActive, 
+  onToggleAgent, 
+  disabled = false, 
+  isWorkerLive = false,
+  activeTab = 'home',
+  onTabChange
+}: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -24,10 +33,23 @@ export default function Sidebar({ agentActive, onToggleAgent, disabled = false, 
           <Logo small />
         </div>
         <nav className={styles.nav}>
-          <Link href="/" className={`${styles.link} ${pathname === '/' ? styles.active : ''}`}>
+          <Link 
+            href="/"
+            onClick={() => onTabChange?.('home')} 
+            className={`${styles.link} ${(pathname === '/' && activeTab === 'home') ? styles.active : ''}`}
+          >
             Home
           </Link>
-          <Link href="/settings" className={`${styles.link} ${pathname === '/settings' ? styles.active : ''}`}>
+          <Link 
+            href="/cabinet"
+            className={`${styles.link} ${pathname === '/cabinet' ? styles.active : ''}`}
+          >
+            Cabinet
+          </Link>
+          <Link 
+            href="/settings"
+            className={`${styles.link} ${pathname === '/settings' ? styles.active : ''}`}
+          >
             Settings
           </Link>
         </nav>

@@ -29,17 +29,54 @@ export function extractName(from) {
   return from.replace(/<.+>/, '').trim() || email;
 }
 
-export function makeEmail(to, from, subject, message, messageId) {
-  const str = [
+export function makeEmail(to, from, subject, message, messageId, attachments = []) {
+  const isReply = messageId && messageId.trim().length > 0;
+  const subjectLine = isReply && !subject.toLowerCase().startsWith('re:') ? `Re: ${subject.trim()}` : subject.trim();
+  
+  if (attachments.length === 0) {
+    const str = [
+      `To: ${to.trim()}`,
+      `From: ${from.trim()}`,
+      `Subject: ${subjectLine}`,
+      isReply ? `In-Reply-To: ${messageId.trim()}` : '',
+      isReply ? `References: ${messageId.trim()}` : '',
+      `MIME-Version: 1.0`,
+      `Content-Type: text/plain; charset="UTF-8"`,
+      '',
+      message,
+    ].filter(line => line !== null && line !== undefined).join('\r\n');
+    return Buffer.from(str).toString('base64url');
+  }
+
+  // Multipart MIME
+  const boundary = `----=_Part_${Date.now()}`;
+  const lines = [
     `To: ${to.trim()}`,
     `From: ${from.trim()}`,
-    `Subject: Re: ${subject.trim()}`,
-    `In-Reply-To: ${messageId.trim()}`,
-    `References: ${messageId.trim()}`,
+    `Subject: ${subjectLine}`,
+    isReply ? `In-Reply-To: ${messageId.trim()}` : '',
+    isReply ? `References: ${messageId.trim()}` : '',
     `MIME-Version: 1.0`,
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
     `Content-Type: text/plain; charset="UTF-8"`,
     '',
     message,
-  ].join('\r\n');
-  return Buffer.from(str).toString('base64url');
+  ];
+
+  for (const attachment of attachments) {
+    // attachment = { filename, contentType, base64Data }
+    lines.push(`--${boundary}`);
+    lines.push(`Content-Type: ${attachment.contentType}; name="${attachment.filename}"`);
+    lines.push(`Content-Disposition: attachment; filename="${attachment.filename}"`);
+    lines.push(`Content-Transfer-Encoding: base64`);
+    lines.push('');
+    lines.push(attachment.base64Data);
+  }
+
+  lines.push(`--${boundary}--`);
+
+  const rawMime = lines.filter(line => line !== null && line !== undefined).join('\r\n');
+  return Buffer.from(rawMime).toString('base64url');
 }

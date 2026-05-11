@@ -11,21 +11,50 @@ interface ContextRequestCardProps {
     timestamp: string;
     subject: string;
   };
+  cabinetItems?: any[];
 }
 
-export default function ContextRequestCard({ activity }: ContextRequestCardProps) {
+export default function ContextRequestCard({ activity, cabinetItems = [] }: ContextRequestCardProps) {
   const [answer, setAnswer] = useState('');
+  const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [showCabinetList, setShowCabinetList] = useState(false);
 
   const handleSubmit = async () => {
-    if (!answer.trim()) return;
+    if (!answer.trim() && selectedFileIds.length === 0) return;
     setIsSubmitting(true);
     try {
-      await submitContextRule(activity.id, answer);
+      await submitContextRule(activity.id, answer, selectedFileIds);
     } catch (err) {
       console.error("Failed to submit context:", err);
+    } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleDirectUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('description', `Direct upload for context: ${activity.subject}`);
+    
+    const { uploadToCabinet } = await import('../app/cabinetActions');
+    const res = await uploadToCabinet(formData);
+    setIsUploading(false);
+
+    if (res.success && res.item) {
+      setSelectedFileIds(prev => [...prev, res.item.id]);
+    }
+  };
+
+  const toggleFile = (id: string) => {
+    setSelectedFileIds(prev => 
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
   };
 
   const timeAgo = (dateStr: string) => {
@@ -53,6 +82,20 @@ export default function ContextRequestCard({ activity }: ContextRequestCardProps
         <p className={styles.missingInfoText}>"{activity.missingContext}"</p>
       </div>
 
+      {selectedFileIds.length > 0 && (
+        <div className={styles.attachmentStrip}>
+          {selectedFileIds.map(fId => {
+            const item = cabinetItems.find(i => i.id === fId);
+            return item ? (
+              <div key={fId} className={styles.attachmentPill}>
+                <span>📄 {item.name}</span>
+                <button onClick={() => toggleFile(fId)}>✕</button>
+              </div>
+            ) : null;
+          })}
+        </div>
+      )}
+
       <div className={styles.inputGroup}>
         <input 
           className={styles.input} 
@@ -61,14 +104,52 @@ export default function ContextRequestCard({ activity }: ContextRequestCardProps
           onChange={e => setAnswer(e.target.value)}
           disabled={isSubmitting}
         />
-        <button 
-          className={styles.btnSubmit} 
-          onClick={handleSubmit}
-          disabled={isSubmitting || !answer.trim()}
-        >
-          {isSubmitting ? 'Submitting...' : 'Submit & Draft'}
-        </button>
+        
+        <div className={styles.actions}>
+          <div className={styles.secondaryActions}>
+            <button 
+              className={styles.btnSecondary}
+              onClick={() => setShowCabinetList(!showCabinetList)}
+            >
+              📂 Cabinet
+            </button>
+            <label className={`${styles.btnSecondary} ${isUploading ? styles.disabled : ''}`}>
+              {isUploading ? '...' : '📎 Upload'}
+              <input type="file" onChange={handleDirectUpload} style={{ display: 'none' }} disabled={isUploading} />
+            </label>
+          </div>
+
+          <button 
+            className={styles.btnSubmit} 
+            onClick={handleSubmit}
+            disabled={isSubmitting || (!answer.trim() && selectedFileIds.length === 0)}
+          >
+            {isSubmitting ? 'Submitting...' : 'Submit & Draft'}
+          </button>
+        </div>
       </div>
+
+      {showCabinetList && (
+        <div className={styles.cabinetSelector}>
+          <p className={styles.selectorTitle}>Select from Cabinet</p>
+          <div className={styles.selectorList}>
+            {cabinetItems.length > 0 ? (
+              cabinetItems.map(item => (
+                <div 
+                  key={item.id} 
+                  className={`${styles.selectorItem} ${selectedFileIds.includes(item.id) ? styles.selected : ''}`}
+                  onClick={() => toggleFile(item.id)}
+                >
+                  <span>{item.name}</span>
+                  {selectedFileIds.includes(item.id) && <span>✓</span>}
+                </div>
+              ))
+            ) : (
+              <p className={styles.emptySelector}>No documents in Cabinet.</p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

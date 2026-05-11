@@ -5,9 +5,15 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// ADK is in packages/adk/src/store/clientStore.js
-// Monorepo root is 4 levels up: __dirname/../../../../
-const DATA_DIR = path.resolve(__dirname, '../../../../packages/dashboard/data');
+// Robustly find the monorepo root to ensure Dashboard and Worker share the same clients.json
+function findDataDir() {
+  // Use the absolute path to the data folder to prevent split-brain issues in monorepos
+  // This is the absolute path on the user's system
+  const ABSOLUTE_ROOT = 'C:\\Projects\\ai-service';
+  return path.join(ABSOLUTE_ROOT, 'packages', 'dashboard', 'data');
+}
+
+const DATA_DIR = findDataDir();
 const DATA_FILE = path.join(DATA_DIR, 'clients.json');
 
 export class ClientStore {
@@ -42,7 +48,10 @@ export class ClientStore {
       processedMessageIds: [],
       emailsAnalyzed: 0,
       draftsCreated: 0,
+      draftsSent: 0,
+      pendingDrafts: [], 
       activities: [],
+      cabinet: [],
       workerActive: true,
       tone: 'Professional & Warm',
       categories: { lead: true, support: true, inquiry: true, newsletter: false, internal: false, spam: false }
@@ -78,7 +87,7 @@ export class ClientStore {
       timestamp: new Date().toISOString(),
       ...activity
     });
-    data[userId].activities = activities.slice(0, 50); // Keep last 50
+    data[userId].activities = activities.slice(0, 50); 
     await this._writeData(data);
   }
 

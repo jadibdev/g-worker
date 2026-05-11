@@ -3,6 +3,8 @@
 import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher } from '@plaintextops/adk';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
+import path from 'path';
+import fs from 'fs/promises';
 
 const store = new ClientStore();
 const MOCK_USER_ID = "default-user"; // Single-user mock for MVP
@@ -11,13 +13,22 @@ export async function getClientData() {
   noStore();
   const client = await store.getClient(MOCK_USER_ID);
   
-  if (client && client.lastHeartbeat) {
-    const lastHeartbeat = new Date(client.lastHeartbeat).getTime();
-    const now = Date.now();
-    // Consider worker live if we've seen a heartbeat in the last 60 seconds
-    client.isWorkerLive = (now - lastHeartbeat) < 60000;
-  } else if (client) {
-    client.isWorkerLive = false;
+  if (client) {
+    if (client.lastHeartbeat) {
+      const lastHeartbeat = new Date(client.lastHeartbeat).getTime();
+      const now = Date.now();
+      
+      // Strict 60-second window for 'Live' status
+      const diff = now - lastHeartbeat;
+      client.isWorkerLive = diff >= 0 && diff < 60000;
+      
+      // Debug log to terminal to verify what's happening on the server
+      if (client.isWorkerLive) {
+        console.log(`[Heartbeat] Worker is LIVE. Last check-in: ${diff}ms ago`);
+      }
+    } else {
+      client.isWorkerLive = false;
+    }
   }
 
   return client;
@@ -83,20 +94,22 @@ export async function saveBusinessContext(businessContext: any) {
   revalidatePath('/');
 }
 
-export async function submitContextRule(activityId: number, ruleText: string) {
+export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
   const client = await store.getClient(MOCK_USER_ID);
   
-  // 1. Generalize the new rule using Gemini
+  // 1. Generalize the new rule using Gemini (Skip if empty)
   let finalRule = ruleText;
-  try {
-    const { CorrectionProcessor } = await import('@plaintextops/adk');
-    const processor = new CorrectionProcessor();
-    finalRule = await processor.generalize(ruleText, {
-      type: 'context_provision',
-      description: `User provided missing context for activity ${activityId}`
-    });
-  } catch (err) {
-    console.error("[submitContextRule] Generalization failed, saving raw text:", err);
+  if (ruleText.trim()) {
+    try {
+      const { CorrectionProcessor } = await import('@plaintextops/adk');
+      const processor = new CorrectionProcessor();
+      finalRule = await processor.generalize(ruleText, {
+        type: 'context_provision',
+        description: `User provided missing context for activity ${activityId}`
+      });
+    } catch (err) {
+      console.error("[submitContextRule] Generalization failed, saving raw text:", err);
+    }
   }
 
   // 2. Save the generalized rule
@@ -142,16 +155,39 @@ export async function submitContextRule(activityId: number, ruleText: string) {
       const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
 
       if (analysis.isActionable && analysis.draftResponse && analysis.confidenceLevel !== 'LOW') {
-        // 4. Create Gmail Draft
+        // 4. Prepare Attachments if any
+        const attachments = [];
+        const CABINET_ROOT = path.resolve(process.cwd(), 'data/cabinet');
+
+        for (const fId of fileIds) {
+          const fileItem = (client.cabinet || []).find((i: any) => i.id === fId);
+          if (fileItem) {
+            try {
+              const filePath = path.join(CABINET_ROOT, MOCK_USER_ID, fileItem.storageName);
+              const fileBuffer = await fs.readFile(filePath);
+              console.log(`[submitContextRule] Attaching file: ${fileItem.name} (${fileBuffer.length} bytes)`);
+              attachments.push({
+                filename: fileItem.name,
+                contentType: 'application/pdf', 
+                base64Data: fileBuffer.toString('base64')
+              });
+            } catch (err) {
+              console.error(`[submitContextRule] Failed to read attachment ${fId} at ${pathMod.join(CABINET_ROOT, MOCK_USER_ID, fileItem.storageName)}:`, err);
+            }
+          }
+        }
+
+        // 5. Create Gmail Draft
         const rawMessage = GmailUtils.makeEmail(
           GmailUtils.extractEmail(activity.sender), 
           "me", 
           activity.subject, 
           analysis.draftResponse, 
-          activity.rfcMessageId || ""
+          activity.rfcMessageId || "",
+          attachments
         );
 
-        await gmail.users.drafts.create({
+        const draftRes = await gmail.users.drafts.create({
           userId: 'me',
           requestBody: {
             message: {
@@ -161,27 +197,27 @@ export async function submitContextRule(activityId: number, ruleText: string) {
           }
         });
 
-        // 5. Log success activity
+        // 6. Register for reconciliation (so worker can track when it's sent)
+        const pending = client.pendingDrafts || [];
+        pending.push({
+          draftId: draftRes.data.id,
+          threadId: activity.threadId,
+          subject: activity.subject
+        });
+
         await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
+        await store.saveClient(MOCK_USER_ID, { pendingDrafts: pending });
+
         await store.logActivity(MOCK_USER_ID, {
           category: activity.category,
           description: `Draft created for "${activity.subject}" (Context applied)`
         });
-
-        // 6. Remove the context request activity since it's resolved
-        const updatedActivities = activities.filter((a: any) => a.id !== activityId);
-        await store.saveClient(MOCK_USER_ID, { activities: updatedActivities });
-      } else if (analysis.confidenceLevel === 'LOW') {
-        // 7. If STILL low confidence, update the existing activity with new missing context
-        console.log(`⚠️ Still low confidence after user input. Remaining: ${analysis.missingContext}`);
-        const updatedActivities = activities.map((a: any) => {
-          if (a.id === activityId) {
-            return { ...a, missingContext: analysis.missingContext };
-          }
-          return a;
-        });
-        await store.saveClient(MOCK_USER_ID, { activities: updatedActivities });
       }
+
+      // 7. ALWAYS remove the context request activity once we've processed it
+      const updatedActivities = (client.activities || []).filter((a: any) => a.id !== activityId);
+      await store.saveClient(MOCK_USER_ID, { activities: updatedActivities });
+      
     } catch (err) {
       console.error("[submitContextRule] Re-draft failed:", err);
     }

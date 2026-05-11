@@ -11,6 +11,8 @@ import ContextReviewCard from '../components/ContextReviewCard';
 import ContextRequestCard from '../components/ContextRequestCard';
 import AccessRequestCard from '../components/AccessRequestCard';
 import styles from '../styles/pages/home.module.css';
+import Cabinet from '../components/Cabinet';
+import { uploadToCabinet } from './cabinetActions';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import { getClientData, updateWorkerStatus, saveBusinessContext } from './actions';
@@ -20,15 +22,15 @@ export default function Home() {
   const [clientData, setClientData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const fetchData = () => {
+    getClientData().then(data => {
+      setClientData(data);
+      if (data) setWorkerActive(data.workerActive ?? true);
+      setIsLoading(false);
+    });
+  };
+
   useEffect(() => {
-    const fetchData = () => {
-      getClientData().then(data => {
-        setClientData(data);
-        if (data) setWorkerActive(data.workerActive ?? true);
-        setIsLoading(false);
-      });
-    };
-    
     fetchData();
     const interval = setInterval(fetchData, 5000); // Poll every 5s for real-time feel
     return () => clearInterval(interval);
@@ -48,6 +50,8 @@ export default function Home() {
   const activities = isAuthenticated ? (clientData.activities || []) : [];
   const emailsAnalyzed = isAuthenticated ? (clientData.emailsAnalyzed || 0) : 0;
   const draftsCreated = isAuthenticated ? (clientData.draftsCreated || 0) : 0;
+  const draftsSent = isAuthenticated ? (clientData.draftsSent || 0) : 0;
+  const cabinetItems = isAuthenticated ? (clientData.cabinet || []) : [];
 
   if (isLoading) return <div className={styles.layout}></div>;
 
@@ -73,11 +77,13 @@ export default function Home() {
         <header className={styles.header}>
           {isAuthenticated ? (
             <>
-              <h2 className={styles.welcome}>Welcome back, {clientData?.name || 'jadibdev'}.</h2>
+              <h2 className={styles.welcome}>
+                {`Welcome back, ${clientData?.name || 'jadibdev'}.`}
+              </h2>
               <StatusDot 
                 status={clientData?.isWorkerLive ? 'active' : 'paused'} 
                 label={clientData?.isWorkerLive 
-                  ? `Your worker is online • Last checked ${clientData?.updatedAt ? new Date(clientData.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'recently'}` 
+                  ? `Your worker is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
                   : 'Your worker is offline'} 
               />
             </>
@@ -100,69 +106,71 @@ export default function Home() {
           )}
         </header>
 
-        {!isAuthenticated && !isApproved && (
-          <div className={styles.welcomeCardWrapper}>
-            <AccessRequestCard 
-              status={accessStatus} 
-              onEmailSubmit={async (email) => {
-                const { submitAccessRequest } = await import('./actions');
-                await submitAccessRequest(email);
-              }}
-            />
-          </div>
-        )}
+        <>
+          {!isAuthenticated && !isApproved && (
+            <div className={styles.welcomeCardWrapper}>
+              <AccessRequestCard 
+                status={accessStatus} 
+                onEmailSubmit={async (email) => {
+                  const { submitAccessRequest } = await import('./actions');
+                  await submitAccessRequest(email);
+                }}
+              />
+            </div>
+          )}
 
-        {isScanning ? (
-          <div className={styles.welcomeCardWrapper}>
-            <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus} />
-          </div>
-        ) : needsReview ? (
-          <div className={styles.welcomeCardWrapper}>
-            <ContextReviewCard 
-              businessContext={clientData.businessContext} 
-              onSave={handleSaveContext} 
-            />
-          </div>
-        ) : isAuthenticated && isFirstVisit ? (
-          <div className={styles.welcomeCardWrapper}>
-            <WelcomeCard isWorkerLive={clientData?.isWorkerLive} />
-          </div>
-        ) : isAuthenticated ? (
-          <section className={styles.statsRow}>
-            <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" />
-            <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" />
-            <StatCard label="DRAFTS SENT" number={0} period="Total" highlight />
+          {isScanning ? (
+            <div className={styles.welcomeCardWrapper}>
+              <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus} />
+            </div>
+          ) : needsReview ? (
+            <div className={styles.welcomeCardWrapper}>
+              <ContextReviewCard 
+                businessContext={clientData.businessContext} 
+                onSave={handleSaveContext} 
+              />
+            </div>
+          ) : isAuthenticated && isFirstVisit ? (
+            <div className={styles.welcomeCardWrapper}>
+              <WelcomeCard isWorkerLive={clientData?.isWorkerLive} />
+            </div>
+          ) : isAuthenticated ? (
+            <section className={styles.statsRow}>
+              <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" />
+              <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" />
+              <StatCard label="DRAFTS SENT" number={draftsSent} period="Total" highlight />
+            </section>
+          ) : null}
+
+          <section className={styles.feedSection}>
+            <h4 className={styles.feedTitle}>Recent Activity</h4>
+            <div className={styles.feedList}>
+              {activities.length > 0 ? (
+                activities.map((act: any) => (
+                  act.type === 'context_needed' ? (
+                    <ContextRequestCard key={act.id} activity={act} cabinetItems={cabinetItems} />
+                  ) : (
+                    <ActivityItem 
+                      key={act.id} 
+                      id={act.id}
+                      category={act.category} 
+                      description={act.description} 
+                      timestamp={act.timestamp} 
+                    />
+                  )
+                ))
+              ) : (
+                <p className={styles.emptyFeed}>
+                  {!isAuthenticated 
+                    ? "Sign in to hire this worker on an internship basis for 7 to 10 days at $0 and evaluate if they are a good fit for your business."
+                    : emailsAnalyzed > 0
+                      ? "Your worker checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
+                      : "Drafts will appear here as they are created."}
+                </p>
+              )}
+            </div>
           </section>
-        ) : null}
-
-        <section className={styles.feedSection}>
-          <h4 className={styles.feedTitle}>Recent Activity</h4>
-          <div className={styles.feedList}>
-            {activities.length > 0 ? (
-              activities.map(act => (
-                act.type === 'context_needed' ? (
-                  <ContextRequestCard key={act.id} activity={act} />
-                ) : (
-                  <ActivityItem 
-                    key={act.id} 
-                    id={act.id}
-                    category={act.category} 
-                    description={act.description} 
-                    timestamp={act.timestamp} 
-                  />
-                )
-              ))
-            ) : (
-              <p className={styles.emptyFeed}>
-                {!isAuthenticated 
-                  ? "Sign in to hire this worker on an internship basis for 7 to 10 days at $0 and evaluate if they are a good fit for your business."
-                  : emailsAnalyzed > 0
-                    ? "Your worker checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
-                    : "Drafts will appear here as they are created."}
-              </p>
-            )}
-          </div>
-        </section>
+        </>
       </main>
     </div>
   );

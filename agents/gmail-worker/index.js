@@ -2,15 +2,68 @@ import { GoogleOAuthClient, GeminiClient, ClientStore, PromptAssembler, GmailUti
 import { google } from 'googleapis';
 import dotenv from 'dotenv';
 import path from 'path';
+import fs from 'fs';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+
+async function reconcileDrafts(gmail, store, userId, client) {
+  const pending = client.pendingDrafts || [];
+  if (pending.length === 0) return;
+
+  console.log(`🔍 Reconciling ${pending.length} pending drafts for ${userId}...`);
+  const stillPending = [];
+  let sentCount = 0;
+
+  for (const p of pending) {
+    try {
+      // 1. Check the thread first - this is more reliable
+      const threadRes = await gmail.users.threads.get({ userId: 'me', id: p.threadId });
+      const messages = threadRes.data.messages || [];
+      const sentMsg = messages.find(m => m.labelIds && m.labelIds.includes('SENT'));
+      
+      if (sentMsg) {
+        console.log(`✅ SUCCESS: Worker draft for "${p.subject}" has been fulfilled/sent.`);
+        sentCount++;
+        await store.incrementAnalytics(userId, 'draftsSent');
+        await store.logActivity(userId, {
+          category: "SUCCESS",
+          description: `Draft sent for "${p.subject}"`
+        });
+        
+        try {
+          await gmail.users.drafts.delete({ userId: 'me', id: p.draftId });
+        } catch (e) {}
+        continue;
+      }
+
+      // 2. If no SENT message, check if draft still exists
+      try {
+        await gmail.users.drafts.get({ userId: 'me', id: p.draftId });
+        stillPending.push(p);
+      } catch (err) {
+        const statusCode = err.code || err.status || (err.response && err.response.status);
+        if (statusCode === 404) {
+          console.log(`🗑️ INFO: Draft for "${p.subject}" disappeared.`);
+        } else {
+          stillPending.push(p);
+        }
+      }
+    } catch (err) {
+      console.error(`⚠️ Failed to check thread ${p.threadId}:`, err.message);
+      stillPending.push(p);
+    }
+  }
+  
+  if (sentCount > 0 || stillPending.length !== pending.length) {
+    await store.saveClient(userId, { pendingDrafts: stillPending });
+  }
+}
 
 async function runWorker() {
   console.log("=== Phase 2: Multi-Tenant Worker Loop ===");
   
   const store = new ClientStore();
-  const clients = await store.listClients();
-  const clientEntries = Object.entries(await store._readData()); // To get userIds
+  const clientEntries = Object.entries(await store._readData());
 
   if (clientEntries.length === 0) {
     console.log("No clients found in store. Waiting...");
@@ -33,10 +86,16 @@ async function runWorker() {
       const auth = authClient.getClient();
       
       const gmail = google.gmail({ version: 'v1', auth });
+      
+      // NEW: Reconcile any drafts that were created in previous loops
+      await reconcileDrafts(gmail, store, userId, client);
+      
       const gemini = new GeminiClient();
 
+      // NEW: Only scan for INBOX mail, exclude sent and drafts
       const response = await gmail.users.messages.list({
         userId: 'me',
+        q: 'label:INBOX -label:SENT -label:DRAFT',
         maxResults: 15,
       });
 
@@ -46,7 +105,15 @@ async function runWorker() {
         continue;
       }
 
+      // Track threads already handled in this specific loop iteration
+      const threadsHandledThisLoop = new Set();
+
       for (const msg of messages) {
+        if (threadsHandledThisLoop.has(msg.threadId)) {
+          console.log(`Skipping message in already handled thread: ${msg.threadId}`);
+          continue;
+        }
+
         const processedList = client.processedMessageIds || [];
         if (processedList.includes(msg.id)) {
           console.log(`Skipping already processed message: ${msg.id}`);
@@ -87,7 +154,8 @@ async function runWorker() {
           learnedRules: client.learnedRules || [],
           email: { sender: from, subject, body: bodyText },
           tone,
-          allowedCategories
+          allowedCategories,
+          cabinet: client.cabinet || []
         });
 
         const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
@@ -117,9 +185,39 @@ async function runWorker() {
           
         } else if (analysis.isActionable && analysis.draftResponse && isCategoryAllowed) {
           console.log(`✍️  Creating Draft Response in Gmail...`);
-          const rawMessage = GmailUtils.makeEmail(toEmail, "me", subject, analysis.draftResponse, rfcMessageId);
           
-          await gmail.users.drafts.create({
+          const attachments = [];
+          if (analysis.attachments && Array.isArray(analysis.attachments)) {
+            for (const filename of analysis.attachments) {
+              const fileRecords = (client.cabinet || []).filter(f => f.name === filename);
+              let filePath = null;
+              let foundRecord = null;
+
+              for (const record of fileRecords) {
+                const potentialPath = path.resolve(process.cwd(), `../../packages/dashboard/data/cabinet/${userId}/${record.storageName}`);
+                if (fs.existsSync(potentialPath)) {
+                  filePath = potentialPath;
+                  foundRecord = record;
+                  break; 
+                }
+              }
+
+              if (foundRecord && filePath) {
+                console.log(`📎 Attaching file: ${filename}`);
+                attachments.push({
+                  filename: foundRecord.name,
+                  contentType: foundRecord.type === 'Legal' ? 'application/pdf' : 'application/octet-stream',
+                  base64Data: fs.readFileSync(filePath).toString('base64')
+                });
+              } else {
+                console.warn(`⚠️ Attachment not found on disk for any record of: ${filename}`);
+              }
+            }
+          }
+
+          const rawMessage = GmailUtils.makeEmail(toEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
+          
+          const draftRes = await gmail.users.drafts.create({
             userId: 'me',
             requestBody: {
               message: {
@@ -128,31 +226,37 @@ async function runWorker() {
               }
             }
           });
-          console.log(`✅ Draft Created in thread!`);
+          console.log(`✅ Draft Created in thread! ID: ${draftRes.data.id}`);
           
           await store.incrementAnalytics(userId, 'draftsCreated');
+          
+          // NEW: Track this draft for future reconciliation
+          const currentClient = await store.getClient(userId);
+          const pending = currentClient.pendingDrafts || [];
+          pending.push({
+            draftId: draftRes.data.id,
+            threadId: msg.threadId,
+            subject: subject
+          });
+          
           await store.logActivity(userId, {
             category: analysis.category.toUpperCase(),
             description: `Draft created for "${subject}"`
           });
 
           // CLEANUP: Remove any pending context requests for this thread/message
-          const currentClient = await store.getClient(userId);
           const cleanedActivities = (currentClient.activities || []).filter(a => 
             !(a.type === 'context_needed' && (a.threadId === msg.threadId || a.emailId === msg.id))
           );
-          await store.saveClient(userId, { activities: cleanedActivities });
-        } else {
-          if (!analysis.isActionable) {
-            console.log(`ℹ️  Skipping: Gemini determined this email is not actionable.`);
-          } else if (!analysis.draftResponse) {
-            console.log(`ℹ️  Skipping: Gemini determined no draft is needed.`);
-          } else if (!isCategoryAllowed) {
-            console.log(`ℹ️  Skipping: Category "${analysis.category}" is currently disabled in your settings.`);
-          }
+          
+          await store.saveClient(userId, { 
+            activities: cleanedActivities,
+            pendingDrafts: pending 
+          });
         }
 
         await store.recordProcessedMessage(userId, msg.id);
+        threadsHandledThisLoop.add(msg.threadId);
       }
 
       // Heartbeat: Update the client's timestamp even if no work was done
@@ -165,11 +269,19 @@ async function runWorker() {
 }
 
 async function startLoop() {
-  console.log("Starting Gmail Worker Loop (Cron every 30s)...");
-  await runWorker();
-  setInterval(async () => {
-    await runWorker();
-  }, 30000);
+  console.log("Starting Gmail Worker Loop (Sequential Sequential Poll)...");
+  
+  const poll = async () => {
+    try {
+      await runWorker();
+    } catch (err) {
+      console.error("Loop Error:", err.message);
+    }
+    // Wait 30s AFTER the last loop finished
+    setTimeout(poll, 30000);
+  };
+
+  poll();
 }
 
 startLoop();
