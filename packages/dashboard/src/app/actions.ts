@@ -154,10 +154,12 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
 
       const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
 
-      if (analysis.isActionable && analysis.draftResponse && analysis.confidenceLevel !== 'LOW') {
+      // Relaxed check: if the user provided context, we proceed even if AI is still "unsure"
+      if (analysis.draftResponse) {
         // 4. Prepare Attachments if any
         const attachments = [];
-        const CABINET_ROOT = path.resolve(process.cwd(), 'data/cabinet');
+        const ABSOLUTE_ROOT = 'C:\\Projects\\ai-service';
+        const CABINET_ROOT = path.join(ABSOLUTE_ROOT, 'packages', 'dashboard', 'data', 'cabinet');
 
         for (const fId of fileIds) {
           const fileItem = (client.cabinet || []).find((i: any) => i.id === fId);
@@ -171,8 +173,8 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
                 contentType: 'application/pdf', 
                 base64Data: fileBuffer.toString('base64')
               });
-            } catch (err) {
-              console.error(`[submitContextRule] Failed to read attachment ${fId} at ${pathMod.join(CABINET_ROOT, MOCK_USER_ID, fileItem.storageName)}:`, err);
+            } catch (err: any) {
+              console.error(`[submitContextRule] Failed to read attachment ${fId} at ${path.join(CABINET_ROOT, MOCK_USER_ID, fileItem.storageName || '')}:`, err);
             }
           }
         }
@@ -206,17 +208,28 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         });
 
         await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
-        await store.saveClient(MOCK_USER_ID, { pendingDrafts: pending });
-
-        await store.logActivity(MOCK_USER_ID, {
+        
+        // 7. Atomic update: Add 'Draft Created' log AND remove the 'Context Needed' card
+        const currentActivities = (client.activities || []).filter((a: any) => a.id !== activityId);
+        currentActivities.unshift({
+          id: Date.now(),
+          timestamp: new Date().toISOString(),
           category: activity.category,
           description: `Draft created for "${activity.subject}" (Context applied)`
         });
+
+        await store.saveClient(MOCK_USER_ID, { 
+          pendingDrafts: pending,
+          activities: currentActivities.slice(0, 50)
+        });
+      } else {
+        // Fallback: Just remove the card if we couldn't make a draft
+        const currentActivities = (client.activities || []).filter((a: any) => a.id !== activityId);
+        await store.saveClient(MOCK_USER_ID, { 
+          activities: currentActivities.slice(0, 50)
+        });
       }
 
-      // 7. ALWAYS remove the context request activity once we've processed it
-      const updatedActivities = (client.activities || []).filter((a: any) => a.id !== activityId);
-      await store.saveClient(MOCK_USER_ID, { activities: updatedActivities });
       
     } catch (err) {
       console.error("[submitContextRule] Re-draft failed:", err);

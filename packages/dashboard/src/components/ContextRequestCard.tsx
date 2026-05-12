@@ -47,7 +47,11 @@ export default function ContextRequestCard({ activity, cabinetItems = [] }: Cont
     setIsUploading(false);
 
     if (res.success && res.item) {
-      setSelectedFileIds(prev => [...prev, res.item.id]);
+      const newItemId = res.item.id;
+      setSelectedFileIds(prev => {
+        if (prev.includes(newItemId)) return prev;
+        return [...prev, newItemId];
+      });
     }
   };
 

@@ -45,7 +45,7 @@ export default function Home() {
   const isAuthenticated = !!clientData && !!clientData.refreshToken;
   const isScanning = isAuthenticated && clientData.scanStatus === 'scanning';
   const needsReview = isAuthenticated && clientData.scanStatus === 'complete' && clientData.businessContext?.source === 'auto-inferred';
-  const isFirstVisit = isAuthenticated && !clientData.scanStatus && (clientData.emailsAnalyzed || 0) === 0; 
+  const isFirstVisit = isAuthenticated && !clientData.scanStatus && !clientData.businessContext; 
   
   const activities = isAuthenticated ? (clientData.activities || []) : [];
   const emailsAnalyzed = isAuthenticated ? (clientData.emailsAnalyzed || 0) : 0;

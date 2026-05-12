@@ -35,17 +35,25 @@ export class InboxScanner {
       await this.store.saveClient(this.userId, { scanProgress: 85 });
 
       // Step 4: Infer Business Context
-      const businessContext = await this.geminiClient.inferBusinessContext(sampleMessages);
-      
-      await this.store.saveClient(this.userId, { 
-        businessContext: {
-          ...businessContext,
-          source: "auto-inferred"
-        },
-        scanProgress: 100,
-        scanStatus: "complete",
-        scanCompletedAt: new Date().toISOString()
-      });
+      const currentClient = await this.store.getClient(this.userId);
+      const hasManualContext = currentClient?.businessContext && currentClient.businessContext.source !== 'auto-inferred';
+
+      if (hasManualContext) {
+        console.log(`[InboxScanner] Preserving manual context for ${this.userId}. Skipping inference overwrite.`);
+        await this.store.saveClient(this.userId, { 
+          scanProgress: 100,
+          scanStatus: "complete",
+          scanCompletedAt: new Date().toISOString()
+        });
+      } else {
+        const businessContext = await this.geminiClient.inferBusinessContext(sampleMessages);
+        await this.store.saveClient(this.userId, { 
+          businessContext: { ...businessContext, source: "auto-inferred" },
+          scanProgress: 100,
+          scanStatus: "complete",
+          scanCompletedAt: new Date().toISOString()
+        });
+      }
 
       console.log(`[InboxScanner] Scan complete for ${this.userId}. Confidence: ${businessContext.confidenceScore}`);
       return { contacts, businessContext };

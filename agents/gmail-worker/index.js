@@ -16,35 +16,32 @@ async function reconcileDrafts(gmail, store, userId, client) {
 
   for (const p of pending) {
     try {
-      // 1. Check the thread first - this is more reliable
-      const threadRes = await gmail.users.threads.get({ userId: 'me', id: p.threadId });
-      const messages = threadRes.data.messages || [];
-      const sentMsg = messages.find(m => m.labelIds && m.labelIds.includes('SENT'));
-      
-      if (sentMsg) {
-        console.log(`✅ SUCCESS: Worker draft for "${p.subject}" has been fulfilled/sent.`);
-        sentCount++;
-        await store.incrementAnalytics(userId, 'draftsSent');
-        await store.logActivity(userId, {
-          category: "SUCCESS",
-          description: `Draft sent for "${p.subject}"`
-        });
-        
-        try {
-          await gmail.users.drafts.delete({ userId: 'me', id: p.draftId });
-        } catch (e) {}
-        continue;
-      }
-
-      // 2. If no SENT message, check if draft still exists
+      // 1. If the draft still exists, it's definitely still pending.
       try {
         await gmail.users.drafts.get({ userId: 'me', id: p.draftId });
         stillPending.push(p);
+        continue; 
       } catch (err) {
         const statusCode = err.code || err.status || (err.response && err.response.status);
         if (statusCode === 404) {
-          console.log(`🗑️ INFO: Draft for "${p.subject}" disappeared.`);
+          // The draft is gone! Let's check if it was sent or just deleted.
+          const threadRes = await gmail.users.threads.get({ userId: 'me', id: p.threadId });
+          const messages = threadRes.data.messages || [];
+          const hasSent = messages.some(m => m.labelIds && m.labelIds.includes('SENT'));
+
+          if (hasSent) {
+            console.log(`✅ SUCCESS: Draft for "${p.subject}" was fulfilled/sent.`);
+            sentCount++;
+            await store.incrementAnalytics(userId, 'draftsSent');
+            await store.logActivity(userId, {
+              category: "SUCCESS",
+              description: `Draft fulfilled for "${p.subject}"`
+            });
+          } else {
+            console.log(`🗑️ INFO: Draft for "${p.subject}" was deleted without sending.`);
+          }
         } else {
+          // Some other error, keep it in pending to try again
           stillPending.push(p);
         }
       }
@@ -89,8 +86,17 @@ async function runWorker() {
       
       // NEW: Reconcile any drafts that were created in previous loops
       await reconcileDrafts(gmail, store, userId, client);
-      
+
       const gemini = new GeminiClient();
+
+      // NEW: Scan Recovery - If we are stuck in 'scanning' state, try to complete it
+      if (client.scanStatus === 'scanning') {
+        console.log(`[Worker] Detected stuck scan for ${userId}. Attempting recovery...`);
+        const { InboxScanner } = await import('../../packages/adk/src/context/inboxScanner.js');
+        const scanner = new InboxScanner(authClient, gemini, store, userId);
+        // Run in background so we don't block the main loop
+        scanner.runFullScan().catch(e => console.error(`[Worker] Scan recovery failed:`, e.message));
+      }
 
       // NEW: Only scan for INBOX mail, exclude sent and drafts
       const response = await gmail.users.messages.list({
