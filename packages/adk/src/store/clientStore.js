@@ -31,12 +31,14 @@ export class ClientStore {
    */
   async getClientWithActivities(userId) {
     try {
-      const doc = await this.collection.doc(userId).get();
+      const docRef = this.collection.doc(userId);
+      const [doc, activitiesSnapshot] = await Promise.all([
+        docRef.get(),
+        docRef.collection('activities').orderBy('timestamp', 'desc').limit(50).get()
+      ]);
+
       if (!doc.exists) return null;
       
-      const activitiesSnapshot = await this.collection.doc(userId).collection('activities')
-        .orderBy('timestamp', 'desc').limit(50).get();
-
       return {
         ...doc.data(),
         activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() }))
@@ -52,17 +54,19 @@ export class ClientStore {
    */
   async getClientFull(userId) {
     try {
-      const doc = await this.collection.doc(userId).get();
+      const docRef = this.collection.doc(userId);
+      const [doc, activitiesSnapshot, processedSnapshot, draftsSnapshot, contactsSnapshot] = await Promise.all([
+        docRef.get(),
+        docRef.collection('activities').orderBy('timestamp', 'desc').limit(50).get(),
+        docRef.collection('processedMessages').get(),
+        docRef.collection('pendingDrafts').get(),
+        docRef.collection('contacts').get()
+      ]);
+
       if (!doc.exists) return null;
       
       const data = doc.data();
       
-      const activitiesSnapshot = await this.collection.doc(userId).collection('activities')
-        .orderBy('timestamp', 'desc').limit(50).get();
-      const processedSnapshot = await this.collection.doc(userId).collection('processedMessages').get();
-      const draftsSnapshot = await this.collection.doc(userId).collection('pendingDrafts').get();
-      const contactsSnapshot = await this.collection.doc(userId).collection('contacts').get();
-
       return {
         ...data,
         activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() })),
