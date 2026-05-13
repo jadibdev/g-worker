@@ -59,7 +59,7 @@ export default function CabinetPage() {
           />
         </header>
 
-        <Cabinet items={cabinetItems} onUpdate={fetchData} />
+        <Cabinet items={cabinetItems} onUpdate={fetchData} disabled={!isAuthenticated} />
       </main>
     </div>
   );

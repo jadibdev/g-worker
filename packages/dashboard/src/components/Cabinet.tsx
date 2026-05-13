@@ -16,9 +16,10 @@ interface CabinetItem {
 interface CabinetProps {
   items: CabinetItem[];
   onUpdate: () => void;
+  disabled?: boolean;
 }
 
-export default function Cabinet({ items, onUpdate }: CabinetProps) {
+export default function Cabinet({ items, onUpdate, disabled = false }: CabinetProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [description, setDescription] = useState('');
 
@@ -67,12 +68,12 @@ export default function Cabinet({ items, onUpdate }: CabinetProps) {
           <p className={styles.subtitle}>Secure storage for your professional assets and golden documents.</p>
         </div>
         <div className={styles.uploadBtnWrapper}>
-          <label className={`${styles.uploadBtn} ${isUploading ? styles.disabled : ''}`}>
+          <label className={`${styles.uploadBtn} ${(isUploading || disabled) ? styles.disabled : ''}`}>
             {isUploading ? 'UPLOADING...' : 'UPLOAD NEW DOCUMENT'}
             <input 
               type="file" 
               onChange={handleFileUpload} 
-              disabled={isUploading} 
+              disabled={isUploading || disabled} 
               style={{ display: 'none' }}
             />
           </label>

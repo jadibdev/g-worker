@@ -148,14 +148,22 @@ async function runWorker() {
 
           const catLower = (analysis.category || '').toLowerCase();
           const isCategoryAllowed = client.categories && client.categories[catLower];
+          
+          console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, Allowed=${!!isCategoryAllowed}`);
+          
+          if (!analysis.isActionable) {
+            console.log(`💤 Skipping: Not actionable.`);
+          } else if (!isCategoryAllowed) {
+            console.log(`🚫 Skipping: Category '${catLower}' is not enabled in your settings.`);
+          }
 
-          if (analysis.confidenceLevel === "LOW" && analysis.isActionable && isCategoryAllowed) {
-            console.log(`⚠️  Low confidence — asking user for context`);
+          if (analysis.confidenceLevel === "LOW" && analysis.isActionable) {
+            console.log(`⚠️  Low confidence or missing rules — asking user for context`);
             await store.logActivity(userId, {
               category: analysis.category.toUpperCase(),
               type: "context_needed",
-              description: `Context needed for "${subject}"`,
-              missingContext: analysis.missingContext,
+              description: `Missing rules for ${analysis.category} in "${subject}"`,
+              missingContext: analysis.missingContext || "Please provide rules or patterns for how to handle this type of email.",
               emailId: msg.id,
               threadId: msg.threadId,
               sender: from,
@@ -163,6 +171,20 @@ async function runWorker() {
               body: bodyText
             });
             
+          } else if (analysis.isActionable && !isCategoryAllowed) {
+            console.log(`💡 New Actionable Category Found: ${analysis.category} — asking for approval`);
+            await store.logActivity(userId, {
+              category: analysis.category.toUpperCase(),
+              type: "context_needed",
+              description: `New category detected: "${analysis.category}"`,
+              missingContext: `I found an actionable email but '${analysis.category}' isn't enabled. Should I handle this category moving forward?`,
+              emailId: msg.id,
+              threadId: msg.threadId,
+              sender: from,
+              subject: subject,
+              body: bodyText
+            });
+
           } else if (analysis.isActionable && analysis.draftResponse && isCategoryAllowed) {
             console.log(`✍️  Creating Draft Response in Gmail...`);
             
