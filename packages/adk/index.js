@@ -8,3 +8,4 @@ export { CorrectionProcessor } from './src/context/correctionProcessor.js';
 export { LeadEnricher } from './src/context/leadEnricher.js';
 export * as GmailUtils from './src/utils/gmailUtils.js';
 export { CabinetStore } from './src/store/cabinetStore.js';
+export { ContextGuard } from './src/context/contextGuard.js';

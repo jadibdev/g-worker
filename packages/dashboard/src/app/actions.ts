@@ -1,6 +1,6 @@
 'use server';
 
-import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore } from '@plaintextops/adk';
+import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard } from '@plaintextops/adk';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
 import path from 'path';
@@ -148,32 +148,40 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
   
   if (activity && activity.type === 'context_needed') {
     try {
-      // 3. Re-draft the email
       const authClient = new GoogleOAuthClient();
       authClient.setRefreshToken(client.refreshToken);
       const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() });
       const gemini = new GeminiClient();
+      const guard = new ContextGuard(gemini, store);
 
-      const fullPrompt = PromptAssembler.assemble({
-        userName: client.name || "The User",
-        businessContext: client.businessContext,
-        contact: (client.contacts || {})[GmailUtils.extractEmail(activity.sender)],
-        learnedRules: learnedRules, // Use the updated rules including the new one
-        email: { 
-          sender: activity.sender, 
-          subject: activity.subject, 
-          body: activity.body 
-        },
-        tone: client.tone || "Professional & Warm",
-        allowedCategories: Object.entries(client.categories || {})
-          .filter(([_, enabled]) => enabled)
-          .map(([key]) => key)
-          .join(", ")
-      });
+      // 3. Validate context completeness
+      const validation = await guard.processResponse(MOCK_USER_ID, activity, ruleText);
+      const analysis = validation.analysis;
 
-      const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
+      // 4. If requirements are NOT met, update the card and stop
+      if (!validation.isComplete) {
+        console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
+        
+        const currentActivities = (client.activities || []).map((a: any) => {
+          if (a.id === activityId) {
+            return {
+              ...a,
+              missingContext: analysis.missingContext,
+              requirements: validation.remaining
+            };
+          }
+          return a;
+        });
 
-      // Relaxed check: if the user provided context, we proceed even if AI is still "unsure"
+        await store.saveClient(MOCK_USER_ID, { 
+          activities: currentActivities 
+        });
+        
+        revalidatePath('/');
+        return;
+      }
+
+      // 5. If complete, proceed to draft
       if (analysis.draftResponse) {
         // 4. Prepare Attachments if any
         const attachments = [];

@@ -1,3 +1,6 @@
+import fs from 'fs';
+import path from 'path';
+
 export class PromptAssembler {
   static assemble(params) {
     const {
@@ -15,10 +18,24 @@ export class PromptAssembler {
     const rules = learnedRules || [];
     const files = cabinet || [];
 
-    return `
-=== SYSTEM CONTEXT ===
-You are an elite AI personal assistant working DIRECTLY for ${userName}. You manage ${userName}'s business operations and inbox. 
+    // Load and process identity template
+    const identityPath = path.resolve(path.dirname(import.meta.url).replace('file:///', ''), '../prompts/worker_identity.md');
+    let identity = "You are an elite AI personal assistant.";
+    try {
+      identity = fs.readFileSync(identityPath, 'utf8');
+      identity = identity
+        .replace('{{userName}}', userName || 'the user')
+        .replace('{{businessName}}', biz.businessName || 'their business')
+        .replace('{{industry}}', biz.industry || 'Unknown');
+    } catch (err) {
+      console.warn("Could not load worker_identity.md, falling back to default persona.");
+    }
 
+    return `
+=== SYSTEM IDENTITY & BEHAVIORS ===
+${identity}
+
+=== ADDITIONAL CONTEXT ===
 When you need more information from ${userName} to draft a reply (the missingContext field), address them directly as your boss using "you" and "your". Never refer to ${userName} in the third person or use their full name when talking to them.
 
 === BUSINESS CONTEXT ===

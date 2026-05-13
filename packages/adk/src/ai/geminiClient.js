@@ -39,13 +39,22 @@ export class GeminiClient {
           type: "string",
           description: "If confidenceLevel is LOW, explain exactly what info or FILE you need from the user. Address them directly as 'you'."
         },
+        requirements: {
+          type: "array",
+          items: { type: "string" },
+          description: "A list of specific items (e.g. 'Resume', 'Quote', 'NDA') needed to finish this draft. If the user provided some but not all, list only the ones STILL missing."
+        },
+        requirementsMet: {
+          type: "boolean",
+          description: "True if ALL requirements are met or if the user explicitly said to 'skip' or 'send it anyway'."
+        },
         attachments: {
           type: "array",
           items: { type: "string" },
           description: "An array of exact filenames (e.g. 'RESUME.pdf') from THE CABINET that must be attached to this email response."
         }
       },
-      required: ["category", "isActionable", "priority", "confidenceLevel"],
+      required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet"],
     };
 
     this.model = this.vertexAI.getGenerativeModel({
