@@ -7,7 +7,7 @@ import PillSelector from '../../components/PillSelector';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusDot from '../../components/StatusDot';
 import styles from '../../styles/pages/settings.module.css';
-import { getClientData, updateWorkerStatus, updateTone, updateCategories, disconnectClient } from '../actions';
+import { getMetadata, updateWorkerStatus, updateTone, updateCategories, disconnectClient } from '../actions';
 
 export default function Settings() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -29,7 +29,7 @@ export default function Settings() {
 
   useEffect(() => {
     const fetchData = () => {
-      getClientData().then(data => {
+      getMetadata().then(data => {
         if (data && data.refreshToken) {
           setIsAuthenticated(true);
           setWorkerActive(data.workerActive ?? true);

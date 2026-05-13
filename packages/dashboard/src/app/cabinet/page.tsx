@@ -5,7 +5,7 @@ import Sidebar from '../../components/Sidebar';
 import Cabinet from '../../components/Cabinet';
 import StatusDot from '../../components/StatusDot';
 import styles from '../../styles/pages/home.module.css'; // Reuse home styles for header
-import { getClientData, updateWorkerStatus } from '../actions';
+import { getMetadata, updateWorkerStatus } from '../actions';
 
 export default function CabinetPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -14,7 +14,7 @@ export default function CabinetPage() {
   const [clientData, setClientData] = useState<any>(null);
 
   const fetchData = () => {
-    getClientData().then(data => {
+    getMetadata().then(data => {
       setClientData(data);
       if (data && data.refreshToken) {
         setIsAuthenticated(true);

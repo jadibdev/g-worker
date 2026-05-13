@@ -40,6 +40,19 @@ export async function getClientData() {
   return client;
 }
 
+export async function getMetadata() {
+  noStore();
+  const client = await store.getClientMeta(MOCK_USER_ID);
+  
+  if (client) {
+    const lastHeartbeat = client.lastHeartbeat;
+    const isWorkerLive = lastHeartbeat ? (Date.now() - new Date(lastHeartbeat).getTime() < 60000) : false;
+    return { ...client, isWorkerLive };
+  }
+  
+  return null;
+}
+
 
 export async function submitAccessRequest(email: string) {
   let enrichment = null;
