@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getPendingRequests, approveClient } from '../actions';
+import { getPendingRequests, approveClient, verifyAdminPassword } from '../actions';
 import styles from '../../styles/pages/admin.module.css';
 
 export default function AdminPage() {
@@ -11,9 +11,10 @@ export default function AdminPage() {
   const [tuningRules, setTuningRules] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<Record<string, boolean>>({});
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password === 'admin123') { // Simple MVP password
+    const isValid = await verifyAdminPassword(password);
+    if (isValid) {
       setIsAuthenticated(true);
     } else {
       alert('Invalid password');

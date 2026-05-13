@@ -26,11 +26,10 @@ export class LeadEnricher {
     `;
 
     try {
-      // We'll reuse the structured output capability of GeminiClient
-      const research = await this.gemini.analyzeEmailWithContext(prompt); 
-      // Note: We might want a dedicated 'research' method, but for now this works if we pass the right prompt.
-      // Actually, let's just use the basic completion if the schema is different.
+      const research = await this.gemini.researchDomain(prompt); 
       
+      if (!research) return null;
+
       return {
         businessName: research.businessName || domain,
         businessDescription: research.businessDescription || "Could not find business details.",

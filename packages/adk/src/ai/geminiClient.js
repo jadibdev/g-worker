@@ -99,6 +99,25 @@ export class GeminiClient {
         responseSchema: ruleSchema,
       }
     });
+
+    // Specialized model for lead enrichment/research
+    const enrichSchema = {
+      type: "object",
+      properties: {
+        businessName: { type: "string" },
+        businessDescription: { type: "string" },
+        industry: { type: "string" },
+      },
+      required: ["businessName", "businessDescription", "industry"],
+    };
+
+    this.enrichModel = this.vertexAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: enrichSchema,
+      }
+    });
   }
 
   /**
@@ -163,6 +182,21 @@ export class GeminiClient {
       return parsed.generalizedRule;
     } catch (e) {
       console.error("[VertexAI Error] Rule generalization failed:", e.message);
+      return null;
+    }
+  }
+
+  /**
+   * Researches a company domain for lead enrichment
+   * @param {string} prompt 
+   */
+  async researchDomain(prompt) {
+    try {
+      const result = await this.enrichModel.generateContent(prompt);
+      const response = await result.response;
+      return JSON.parse(response.candidates[0].content.parts[0].text);
+    } catch (e) {
+      console.error("[VertexAI Error] Domain research failed:", e.message);
       return null;
     }
   }

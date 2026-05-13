@@ -1,15 +1,11 @@
 'use server';
 
-import fs from 'fs/promises';
-import path from 'path';
-import { ClientStore } from '@plaintextops/adk';
+import { ClientStore, CabinetStore } from '@plaintextops/adk';
 import { revalidatePath } from 'next/cache';
 
 const MOCK_USER_ID = "default-user";
-const ABSOLUTE_ROOT = 'C:\\Projects\\ai-service';
-const CABINET_ROOT = path.join(ABSOLUTE_ROOT, 'packages', 'dashboard', 'data', 'cabinet');
-
 const store = new ClientStore();
+const cabinet = new CabinetStore();
 
 /**
  * Upload a file to the Cabinet
@@ -27,18 +23,20 @@ export async function uploadToCabinet(formData: FormData) {
     const client = await store.getClient(MOCK_USER_ID);
     if (!client) return { error: "Client not found" };
 
-    const userDir = path.join(CABINET_ROOT, MOCK_USER_ID);
-    await fs.mkdir(userDir, { recursive: true });
-
-    // Generate a unique storage name to prevent collisions
     const timestamp = Date.now();
     const safeName = file.name.replace(/[^a-z0-9.]/gi, '_').toLowerCase();
     const storageName = `${timestamp}_${safeName}`;
-    const filePath = path.join(userDir, storageName);
-
+    
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    await fs.writeFile(filePath, buffer);
+    
+    // Upload to GCS
+    await cabinet.ensureBucket();
+    const uploadRes = await cabinet.uploadFile(MOCK_USER_ID, storageName, buffer, file.type);
+    
+    if (uploadRes.error) {
+      throw new Error(uploadRes.error);
+    }
 
     const cabinetItem = {
       id: `file_${timestamp}`,
@@ -50,14 +48,14 @@ export async function uploadToCabinet(formData: FormData) {
       description: description || ""
     };
 
-    const cabinet = client.cabinet || [];
-    cabinet.push(cabinetItem);
-    await store.saveClient(MOCK_USER_ID, { cabinet });
+    const currentCabinet = client.cabinet || [];
+    currentCabinet.push(cabinetItem);
+    await store.saveClient(MOCK_USER_ID, { cabinet: currentCabinet });
 
     revalidatePath('/');
     return { success: true, item: cabinetItem };
-  } catch (err) {
-    console.error("[uploadToCabinet] Error:", err);
+  } catch (err: any) {
+    console.error("[uploadToCabinet] Error:", err.message);
     return { error: "Failed to upload file to Cabinet." };
   }
 }
@@ -70,28 +68,23 @@ export async function removeFromCabinet(fileId: string) {
     const client = await store.getClient(MOCK_USER_ID);
     if (!client) return { error: "Client not found" };
 
-    const cabinet = client.cabinet || [];
-    const item = cabinet.find((i: any) => i.id === fileId);
+    const currentCabinet = client.cabinet || [];
+    const item = currentCabinet.find((i: any) => i.id === fileId);
 
     if (!item) {
       return { error: "File not found in Cabinet." };
     }
 
-    const filePath = path.join(CABINET_ROOT, MOCK_USER_ID, item.storageName);
-    
-    try {
-      await fs.unlink(filePath);
-    } catch (err) {
-      console.warn(`[removeFromCabinet] Could not delete physical file: ${filePath}`, err);
-    }
+    // Remove from GCS
+    await cabinet.deleteFile(MOCK_USER_ID, item.storageName);
 
-    const updatedCabinet = cabinet.filter((i: any) => i.id !== fileId);
+    const updatedCabinet = currentCabinet.filter((i: any) => i.id !== fileId);
     await store.saveClient(MOCK_USER_ID, { cabinet: updatedCabinet });
 
     revalidatePath('/');
     return { success: true };
-  } catch (err) {
-    console.error("[removeFromCabinet] Error:", err);
+  } catch (err: any) {
+    console.error("[removeFromCabinet] Error:", err.message);
     return { error: "Failed to remove file from Cabinet." };
   }
 }

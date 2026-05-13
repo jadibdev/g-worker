@@ -1,10 +1,13 @@
-import { GoogleOAuthClient, GeminiClient, ClientStore, PromptAssembler, GmailUtils } from '@plaintextops/adk';
+import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils } from '@plaintextops/adk';
 import { google } from 'googleapis';
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+
+const store = new ClientStore();
+const cabinet = new CabinetStore();
 
 async function reconcileDrafts(gmail, store, userId, client) {
   const pending = client.pendingDrafts || [];
@@ -195,28 +198,20 @@ async function runWorker() {
           const attachments = [];
           if (analysis.attachments && Array.isArray(analysis.attachments)) {
             for (const filename of analysis.attachments) {
-              const fileRecords = (client.cabinet || []).filter(f => f.name === filename);
-              let filePath = null;
-              let foundRecord = null;
+              const fileRecord = (client.cabinet || []).find(f => f.name === filename);
 
-              for (const record of fileRecords) {
-                const potentialPath = path.resolve(process.cwd(), `../../packages/dashboard/data/cabinet/${userId}/${record.storageName}`);
-                if (fs.existsSync(potentialPath)) {
-                  filePath = potentialPath;
-                  foundRecord = record;
-                  break; 
+              if (fileRecord) {
+                console.log(`📎 Downloading attachment from GCS: ${filename}`);
+                const fileBuffer = await cabinet.downloadFile(userId, fileRecord.storageName);
+                if (fileBuffer) {
+                  attachments.push({
+                    filename: fileRecord.name,
+                    contentType: fileRecord.type === 'Legal' ? 'application/pdf' : 'application/octet-stream',
+                    base64Data: fileBuffer.toString('base64')
+                  });
                 }
-              }
-
-              if (foundRecord && filePath) {
-                console.log(`📎 Attaching file: ${filename}`);
-                attachments.push({
-                  filename: foundRecord.name,
-                  contentType: foundRecord.type === 'Legal' ? 'application/pdf' : 'application/octet-stream',
-                  base64Data: fs.readFileSync(filePath).toString('base64')
-                });
               } else {
-                console.warn(`⚠️ Attachment not found on disk for any record of: ${filename}`);
+                console.warn(`⚠️ Attachment record not found in cabinet for: ${filename}`);
               }
             }
           }

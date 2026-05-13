@@ -1,13 +1,19 @@
 'use server';
 
-import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher } from '@plaintextops/adk';
+import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore } from '@plaintextops/adk';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
 import path from 'path';
 import fs from 'fs/promises';
 
 const store = new ClientStore();
+const cabinet = new CabinetStore();
 const MOCK_USER_ID = "default-user"; // Single-user mock for MVP
+
+export async function verifyAdminPassword(password: string) {
+  const secret = process.env.ADMIN_PASSWORD || 'admin123';
+  return password === secret;
+}
 
 export async function getClientData() {
   noStore();
@@ -158,23 +164,22 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
       if (analysis.draftResponse) {
         // 4. Prepare Attachments if any
         const attachments = [];
-        const ABSOLUTE_ROOT = 'C:\\Projects\\ai-service';
-        const CABINET_ROOT = path.join(ABSOLUTE_ROOT, 'packages', 'dashboard', 'data', 'cabinet');
 
         for (const fId of fileIds) {
           const fileItem = (client.cabinet || []).find((i: any) => i.id === fId);
           if (fileItem) {
             try {
-              const filePath = path.join(CABINET_ROOT, MOCK_USER_ID, fileItem.storageName);
-              const fileBuffer = await fs.readFile(filePath);
-              console.log(`[submitContextRule] Attaching file: ${fileItem.name} (${fileBuffer.length} bytes)`);
-              attachments.push({
-                filename: fileItem.name,
-                contentType: 'application/pdf', 
-                base64Data: fileBuffer.toString('base64')
-              });
+              const fileBuffer = await cabinet.downloadFile(MOCK_USER_ID, fileItem.storageName);
+              if (fileBuffer) {
+                console.log(`[submitContextRule] Attaching file from GCS: ${fileItem.name} (${fileBuffer.length} bytes)`);
+                attachments.push({
+                  filename: fileItem.name,
+                  contentType: 'application/pdf', 
+                  base64Data: fileBuffer.toString('base64')
+                });
+              }
             } catch (err: any) {
-              console.error(`[submitContextRule] Failed to read attachment ${fId} at ${path.join(CABINET_ROOT, MOCK_USER_ID, fileItem.storageName || '')}:`, err);
+              console.error(`[submitContextRule] Failed to download attachment ${fId} from GCS:`, err.message);
             }
           }
         }
