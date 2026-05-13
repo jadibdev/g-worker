@@ -17,7 +17,7 @@ export async function verifyAdminPassword(password: string) {
 
 export async function getClientData() {
   noStore();
-  const client = await store.getClient(MOCK_USER_ID);
+  const client = await store.getClientWithActivities(MOCK_USER_ID);
   
   if (client) {
     if (client.lastHeartbeat) {
@@ -311,8 +311,5 @@ export async function approveClient(userId: string, initialRules: string[]) {
 }
 
 export async function getPendingRequests() {
-  const data = await store._readData();
-  return Object.entries(data)
-    .filter(([_, client]: [string, any]) => client.status === 'pending_approval')
-    .map(([id, client]) => ({ id, ...client as any }));
+  return store.getPendingClients();
 }

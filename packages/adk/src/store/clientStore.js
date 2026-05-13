@@ -6,15 +6,50 @@ export class ClientStore {
     this.collection = this.db.collection('clients');
   }
 
-  async getClient(userId) {
+  /**
+   * Reads ONLY the root document metadata
+   */
+  async getClientMeta(userId) {
+    try {
+      const doc = await this.collection.doc(userId).get();
+      return doc.exists ? doc.data() : null;
+    } catch (err) {
+      console.error(`[ClientStore] Error getting meta for ${userId}:`, err.message);
+      return null;
+    }
+  }
+
+  /**
+   * Reads root doc + top 50 activities (Optimized for Dashboard)
+   */
+  async getClientWithActivities(userId) {
+    try {
+      const doc = await this.collection.doc(userId).get();
+      if (!doc.exists) return null;
+      
+      const activitiesSnapshot = await this.collection.doc(userId).collection('activities')
+        .orderBy('timestamp', 'desc').limit(50).get();
+
+      return {
+        ...doc.data(),
+        activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() }))
+      };
+    } catch (err) {
+      console.error(`[ClientStore] Error getting client with activities ${userId}:`, err.message);
+      return null;
+    }
+  }
+
+  /**
+   * Reads root doc + all subcollections (For Worker Loop)
+   */
+  async getClientFull(userId) {
     try {
       const doc = await this.collection.doc(userId).get();
       if (!doc.exists) return null;
       
       const data = doc.data();
       
-      // For compatibility with existing code that expects arrays in the main object,
-      // we fetch them from subcollections.
       const activitiesSnapshot = await this.collection.doc(userId).collection('activities')
         .orderBy('timestamp', 'desc').limit(50).get();
       const processedSnapshot = await this.collection.doc(userId).collection('processedMessages').get();
@@ -29,9 +64,16 @@ export class ClientStore {
         contacts: contactsSnapshot.docs.reduce((acc, d) => ({ ...acc, [d.id]: d.data() }), {})
       };
     } catch (err) {
-      console.error(`[ClientStore] Error getting client ${userId}:`, err.message);
+      console.error(`[ClientStore] Error getting full client ${userId}:`, err.message);
       return null;
     }
+  }
+
+  /**
+   * Compatibility wrapper - Defaults to FULL to avoid breaking old callers
+   */
+  async getClient(userId) {
+    return this.getClientFull(userId);
   }
 
   async saveClient(userId, clientData) {
@@ -72,6 +114,22 @@ export class ClientStore {
       }
     } catch (err) {
       console.error(`[ClientStore] Error saving client ${userId}:`, err.message);
+    }
+  }
+
+  async deleteActivity(userId, activityId) {
+    try {
+      await this.collection.doc(userId).collection('activities').doc(activityId.toString()).delete();
+    } catch (err) {
+      console.error(`[ClientStore] Error deleting activity:`, err.message);
+    }
+  }
+
+  async deletePendingDraft(userId, draftId) {
+    try {
+      await this.collection.doc(userId).collection('pendingDrafts').doc(draftId).delete();
+    } catch (err) {
+      console.error(`[ClientStore] Error deleting pending draft:`, err.message);
     }
   }
 
@@ -127,6 +185,36 @@ export class ClientStore {
     }
   }
 
+  /**
+   * For worker: only active clients with tokens
+   */
+  async getActiveClients() {
+    try {
+      const snapshot = await this.collection
+        .where('workerActive', '==', true)
+        .get();
+      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (err) {
+      console.error(`[ClientStore] Error listing active clients:`, err.message);
+      return [];
+    }
+  }
+
+  /**
+   * For admin: only pending requests
+   */
+  async getPendingClients() {
+    try {
+      const snapshot = await this.collection
+        .where('status', '==', 'pending_approval')
+        .get();
+      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (err) {
+      console.error(`[ClientStore] Error listing pending clients:`, err.message);
+      return [];
+    }
+  }
+
   async listClients() {
     try {
       const snapshot = await this.collection.get();
@@ -137,10 +225,6 @@ export class ClientStore {
     }
   }
 
-  /**
-   * Helper to read raw data for admin panel etc.
-   * Matches old API but backed by Firestore
-   */
   async _readData() {
     const clients = await this.listClients();
     return clients.reduce((acc, c) => ({ ...acc, [c.id]: c }), {});
