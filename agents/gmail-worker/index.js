@@ -19,30 +19,20 @@ async function reconcileDrafts(gmail, store, userId, client) {
 
   for (const p of pending) {
     try {
-      try {
-        await gmail.users.drafts.get({ userId: 'me', id: p.draftId });
-        // Draft still exists, keep it in pending subcollection
-      } catch (err) {
-        const statusCode = err.code || err.status || (err.response && err.response.status);
-        if (statusCode === 404) {
-          // The draft is gone! Check if it was sent.
-          const threadRes = await gmail.users.threads.get({ userId: 'me', id: p.threadId });
-          const messages = threadRes.data.messages || [];
-          const hasSent = messages.some(m => m.labelIds && m.labelIds.includes('SENT'));
+      const draft = await gmail.users.drafts.get({ userId: 'me', id: p.draftId }).catch(() => null);
+      
+      if (!draft) {
+        const thread = await gmail.users.threads.get({ userId: 'me', id: p.threadId });
+        const messages = thread.data.messages || [];
+        const isSent = messages.some(m => m.labelIds.includes('SENT'));
 
-          if (hasSent) {
-            console.log(`✅ SUCCESS: Draft for "${p.subject}" was fulfilled/sent.`);
-            await store.incrementAnalytics(userId, 'draftsSent');
-            await store.logActivity(userId, {
-              category: "SUCCESS",
-              description: `Draft fulfilled for "${p.subject}"`
-            });
-          } else {
-            console.log(`🗑️ INFO: Draft for "${p.subject}" was deleted without sending.`);
-          }
-          // Remove from pendingDrafts subcollection regardless
-          await store.deletePendingDraft(userId, p.draftId);
+        if (isSent) {
+          console.log(`✅ SUCCESS: Draft for "${p.subject}" was sent.`);
+          await store.incrementAnalytics(userId, 'emailsSent');
+        } else {
+          console.log(`🗑️ INFO: Draft for "${p.subject}" was deleted without sending.`);
         }
+        await store.deletePendingDraft(userId, p.draftId);
       }
     } catch (err) {
       console.error(`⚠️ Failed to reconcile draft ${p.draftId}:`, err.message);
@@ -52,37 +42,39 @@ async function reconcileDrafts(gmail, store, userId, client) {
 
 async function runWorker() {
   console.log("=== Phase 3: Optimized Firestore Worker Loop ===");
-  
-  const activeClients = await store.getActiveClients();
+  const MOCK_USER_ID = "default-user";
 
-  if (activeClients.length === 0) {
-    console.log("No active clients found. Waiting...");
-    return;
-  }
-
-  for (const clientMeta of activeClients) {
-    const userId = clientMeta.id;
-    if (!clientMeta.refreshToken) continue;
-    
-    console.log(`\n--- Processing Inbox for: ${userId} ---`);
-
+  while (true) {
     try {
-      // Fetch full client data for processing (includes subcollections)
-      const client = await store.getClientFull(userId);
-      if (!client) continue;
+      // 1. Update heartbeat
+      await store.updateHeartbeat(MOCK_USER_ID);
+
+      // 2. Direct fetch for the default-user to bypass query timeouts
+      const client = await store.getClientFull(MOCK_USER_ID);
+      
+      if (!client || !client.workerActive) {
+        console.log(`[Worker] Client ${MOCK_USER_ID} is not active or not found. Waiting 10s...`);
+        await new Promise(r => setTimeout(r, 10000));
+        continue;
+      }
+
+      const userId = MOCK_USER_ID;
+      if (!client.refreshToken) {
+        console.log(`[Worker] No refresh token for ${userId}. Skipping...`);
+        await new Promise(r => setTimeout(r, 10000));
+        continue;
+      }
 
       const authClient = new GoogleOAuthClient();
       authClient.setRefreshToken(client.refreshToken);
       const auth = authClient.getClient();
-      
       const gmail = google.gmail({ version: 'v1', auth });
-      
-      // Reconcile drafts
-      await reconcileDrafts(gmail, store, userId, client);
-
       const gemini = new GeminiClient();
 
-      // Scan Recovery
+      // 3. Reconcile drafts
+      await reconcileDrafts(gmail, store, userId, client);
+
+      // 4. Scan Recovery
       if (client.scanStatus === 'scanning') {
         console.log(`[Worker] Detected stuck scan for ${userId}. Attempting recovery...`);
         const { InboxScanner } = await import('@plaintextops/adk');
@@ -90,7 +82,7 @@ async function runWorker() {
         scanner.runFullScan().catch(e => console.error(`[Worker] Scan recovery failed:`, e.message));
       }
 
-      // Fetch Inbox
+      // 5. Fetch Inbox
       const response = await gmail.users.messages.list({
         userId: 'me',
         q: 'label:INBOX -label:SENT -label:DRAFT',
@@ -102,19 +94,13 @@ async function runWorker() {
         console.log("No new emails.");
       } else {
         const threadsHandledThisLoop = new Set();
-
         for (const msg of messages) {
           if (threadsHandledThisLoop.has(msg.threadId)) continue;
 
           const processedList = client.processedMessageIds || [];
           if (processedList.includes(msg.id)) continue;
 
-          const msgData = await gmail.users.messages.get({
-            userId: 'me',
-            id: msg.id,
-            format: 'full',
-          });
-
+          const msgData = await gmail.users.messages.get({ userId: 'me', id: msg.id, format: 'full' });
           const payload = msgData.data.payload;
           const headers = payload.headers;
           const subject = headers.find(h => h.name === 'Subject')?.value || 'No Subject';
@@ -127,10 +113,9 @@ async function runWorker() {
           
           const bodyText = GmailUtils.getBodyText(payload) || msgData.data.snippet || "No body content available.";
           const tone = client.tone || "Professional & Warm";
-          const allowedCategories = Object.entries(client.categories || {})
+          const enabledCategories = Object.entries(client.categories || {})
             .filter(([_, enabled]) => enabled)
-            .map(([key]) => key)
-            .join(", ");
+            .map(([key]) => key.toUpperCase());
 
           const fullPrompt = PromptAssembler.assemble({
             userName: client.name || "The User",
@@ -139,130 +124,70 @@ async function runWorker() {
             learnedRules: client.learnedRules || [],
             email: { sender: from, subject, body: bodyText },
             tone,
-            allowedCategories,
+            allowedCategories: enabledCategories.join(", "),
             cabinet: client.cabinet || []
           });
 
           const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
-          await store.incrementAnalytics(userId, 'emailsAnalyzed');
+          console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, Allowed=${enabledCategories.includes(analysis.category.toUpperCase())}`);
 
-          const catLower = (analysis.category || '').toLowerCase();
-          const isCategoryAllowed = client.categories && client.categories[catLower];
-          
-          console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, Allowed=${!!isCategoryAllowed}`);
-          
-          if (!analysis.isActionable) {
-            console.log(`💤 Skipping: Not actionable.`);
-          } else if (!isCategoryAllowed) {
-            console.log(`🚫 Skipping: Category '${catLower}' is not enabled in your settings.`);
-          }
-
-          if (analysis.confidenceLevel === "LOW" && analysis.isActionable) {
-            console.log(`⚠️  Low confidence or missing rules — asking user for context`);
-            await store.logActivity(userId, {
-              category: analysis.category.toUpperCase(),
-              type: "context_needed",
-              description: `Missing rules for ${analysis.category} in "${subject}"`,
-              missingContext: analysis.missingContext || "Please provide rules or patterns for how to handle this type of email.",
-              requirements: analysis.requirements || [],
-              emailId: msg.id,
-              threadId: msg.threadId,
-              sender: from,
-              subject: subject,
-              body: bodyText
-            });
-            
-          } else if (analysis.isActionable && !isCategoryAllowed) {
-            console.log(`💡 New Actionable Category Found: ${analysis.category} — asking for approval`);
-            await store.logActivity(userId, {
-              category: analysis.category.toUpperCase(),
-              type: "context_needed",
-              description: `New category detected: "${analysis.category}"`,
-              missingContext: `I found an actionable email but '${analysis.category}' isn't enabled. Should I handle this category moving forward?`,
-              requirements: analysis.requirements || [],
-              emailId: msg.id,
-              threadId: msg.threadId,
-              sender: from,
-              subject: subject,
-              body: bodyText
-            });
-
-          } else if (analysis.isActionable && analysis.draftResponse && isCategoryAllowed) {
-            console.log(`✍️  Creating Draft Response in Gmail...`);
-            
-            const attachments = [];
-            if (analysis.attachments && Array.isArray(analysis.attachments)) {
-              for (const filename of analysis.attachments) {
-                const fileRecord = (client.cabinet || []).find(f => f.name === filename);
-                if (fileRecord) {
-                  const fileBuffer = await cabinet.downloadFile(userId, fileRecord.storageName);
+          if (analysis.isActionable) {
+            if (enabledCategories.includes(analysis.category.toUpperCase()) && analysis.confidenceLevel === 'HIGH') {
+              const attachments = [];
+              for (const filename of (analysis.attachments || [])) {
+                const fileItem = (client.cabinet || []).find(i => i.name === filename);
+                if (fileItem) {
+                  const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
                   if (fileBuffer) {
-                    attachments.push({
-                      filename: fileRecord.name,
-                      contentType: fileRecord.type === 'Legal' ? 'application/pdf' : 'application/octet-stream',
-                      base64Data: fileBuffer.toString('base64')
-                    });
+                    attachments.push({ filename, contentType: 'application/pdf', base64Data: fileBuffer.toString('base64') });
                   }
                 }
               }
-            }
 
-            const rawMessage = GmailUtils.makeEmail(toEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
-            const draftRes = await gmail.users.drafts.create({
-              userId: 'me',
-              requestBody: { message: { raw: rawMessage, threadId: msg.threadId } }
-            });
-            
-            console.log(`✅ Draft Created! ID: ${draftRes.data.id}`);
-            await store.incrementAnalytics(userId, 'draftsCreated');
-            
-            // Register draft in Firestore
-            await store.saveClient(userId, {
-              pendingDrafts: [{
+              const rawMessage = GmailUtils.makeEmail(toEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
+              const draftRes = await gmail.users.drafts.create({
+                userId: 'me',
+                requestBody: { message: { raw: rawMessage, threadId: msg.threadId } }
+              });
+
+              await store.incrementAnalytics(userId, 'draftsCreated');
+              await store.logActivity(userId, {
+                id: Date.now(),
+                category: analysis.category.toUpperCase(),
+                description: `Draft created for "${subject}"`,
                 draftId: draftRes.data.id,
+                threadId: msg.threadId
+              });
+              console.log(`✍️ Draft created for "${subject}"`);
+            } else {
+              console.log(`💡 New Actionable Category Found: ${analysis.category} — asking for approval`);
+              await store.logActivity(userId, {
+                id: Date.now(),
+                category: analysis.category.toUpperCase(),
+                type: "context_needed",
+                description: `Context needed for "${subject}"`,
+                missingContext: analysis.missingContext || `I found an actionable email but '${analysis.category}' needs more rules.`,
+                requirements: analysis.requirements || [],
+                emailId: msg.id,
                 threadId: msg.threadId,
-                subject: subject
-              }]
-            });
-            
-            await store.logActivity(userId, {
-              category: analysis.category.toUpperCase(),
-              description: `Draft created for "${subject}"`
-            });
-
-            // CLEANUP: Differential removal of context requests
-            const activitiesToKill = (client.activities || []).filter(a => 
-              a.type === 'context_needed' && (a.threadId === msg.threadId || a.emailId === msg.id)
-            );
-            for (const act of activitiesToKill) {
-              await store.deleteActivity(userId, act.id);
+                sender: from,
+                subject: subject,
+                body: bodyText
+              });
             }
           }
 
           await store.recordProcessedMessage(userId, msg.id);
           threadsHandledThisLoop.add(msg.threadId);
+          console.log(`✅ Finished processing: "${subject}"`);
         }
       }
-
-      await store.updateHeartbeat(userId);
-      console.log(`✅ Finished processing for ${userId}`);
-    } catch (error) {
-      console.error(`❌ Failed for ${userId}:`, error.message);
+    } catch (err) {
+      console.error(`[Worker Error]:`, err.message);
     }
+
+    await new Promise(r => setTimeout(r, 10000));
   }
 }
 
-async function startLoop() {
-  console.log("Starting Gmail Worker Loop (Optimized Poll)...");
-  const poll = async () => {
-    try {
-      await runWorker();
-    } catch (err) {
-      console.error("Loop Error:", err.message);
-    }
-    setTimeout(poll, 30000);
-  };
-  poll();
-}
-
-startLoop();
+runWorker().catch(e => console.error("FATAL ERROR:", e));
