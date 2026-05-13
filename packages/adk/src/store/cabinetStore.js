@@ -2,7 +2,10 @@ import { Storage } from '@google-cloud/storage';
 
 export class CabinetStore {
   constructor() {
-    this.storage = new Storage();
+    this.storage = new Storage({
+      projectId: process.env.GOOGLE_CLOUD_PROJECT,
+      keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
+    });
     this.bucketName = process.env.CABINET_BUCKET || `${process.env.GOOGLE_CLOUD_PROJECT}-cabinet`;
     this.bucket = this.storage.bucket(this.bucketName);
   }

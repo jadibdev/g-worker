@@ -2,7 +2,14 @@ import { Firestore } from '@google-cloud/firestore';
 
 export class ClientStore {
   constructor() {
-    this.db = new Firestore();
+    const isLocal = process.env.NODE_ENV !== 'production';
+    
+    // Force explicit credentials and use REST for local dev to bypass Windows gRPC hangs
+    this.db = new Firestore({
+      projectId: process.env.GOOGLE_CLOUD_PROJECT,
+      keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
+      preferRest: isLocal
+    });
     this.collection = this.db.collection('clients');
   }
 
@@ -14,7 +21,7 @@ export class ClientStore {
       const doc = await this.collection.doc(userId).get();
       return doc.exists ? doc.data() : null;
     } catch (err) {
-      console.error(`[ClientStore] Error getting meta for ${userId}:`, err.message);
+      console.error(`[ClientStore] Error:`, err);
       return null;
     }
   }
@@ -35,7 +42,7 @@ export class ClientStore {
         activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() }))
       };
     } catch (err) {
-      console.error(`[ClientStore] Error getting client with activities ${userId}:`, err.message);
+      console.error(`[ClientStore] Error getting client with activities ${userId}:`, err);
       return null;
     }
   }
@@ -64,7 +71,7 @@ export class ClientStore {
         contacts: contactsSnapshot.docs.reduce((acc, d) => ({ ...acc, [d.id]: d.data() }), {})
       };
     } catch (err) {
-      console.error(`[ClientStore] Error getting full client ${userId}:`, err.message);
+      console.error(`[ClientStore] Error getting full client ${userId}:`, err);
       return null;
     }
   }
@@ -113,7 +120,7 @@ export class ClientStore {
         }
       }
     } catch (err) {
-      console.error(`[ClientStore] Error saving client ${userId}:`, err.message);
+      console.error(`[ClientStore] Error saving client ${userId}:`, err);
     }
   }
 
