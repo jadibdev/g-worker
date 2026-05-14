@@ -129,10 +129,11 @@ async function runWorker() {
           });
 
           const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
-          console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, Allowed=${enabledCategories.includes(analysis.category.toUpperCase())}`);
+          console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
 
           if (analysis.isActionable) {
-            if (enabledCategories.includes(analysis.category.toUpperCase()) && analysis.confidenceLevel === 'HIGH') {
+            const isConfident = analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true;
+            if (enabledCategories.includes(analysis.category.toUpperCase()) && isConfident) {
               const attachments = [];
               for (const filename of (analysis.attachments || [])) {
                 const fileItem = (client.cabinet || []).find(i => i.name === filename);
