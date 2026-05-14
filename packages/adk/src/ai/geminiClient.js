@@ -37,7 +37,7 @@ export class GeminiClient {
         },
         missingContext: {
           type: "string",
-          description: "If confidenceLevel is LOW, explain exactly what info or FILE you need from the user. Address them directly as 'you'."
+          description: "If confidenceLevel is LOW, explain exactly what info or FILE you need from the user. IMPORTANT: If the user just provided some but not all items, start by acknowledging what you GOT (e.g. 'Got the resume!') before listing what is still missing. Address them directly as 'you'."
         },
         requirements: {
           type: "array",

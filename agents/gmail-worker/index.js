@@ -160,9 +160,17 @@ async function runWorker() {
               });
               console.log(`✍️ Draft created for "${subject}"`);
             } else {
+              // Check if an Amber Card already exists for this thread to avoid overwriting user progress
+              const existingActivity = (client.activities || []).find(a => a.threadId === msg.threadId && a.type === "context_needed");
+              
+              if (existingActivity) {
+                console.log(`⏳ Amber Card already active for thread ${msg.threadId}. Respecting user flow.`);
+                continue;
+              }
+
               console.log(`💡 New Actionable Category Found: ${analysis.category} — asking for approval`);
               await store.logActivity(userId, {
-                id: Date.now(),
+                id: `amber_${msg.threadId}`, // Deterministic ID to prevent duplicates
                 category: analysis.category.toUpperCase(),
                 type: "context_needed",
                 description: `Context needed for "${subject}"`,
