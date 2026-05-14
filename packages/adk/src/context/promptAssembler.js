@@ -11,7 +11,8 @@ export class PromptAssembler {
       email,
       tone,
       allowedCategories,
-      cabinet
+      cabinet,
+      representationMode
     } = params;
 
     const biz = businessContext || {};
@@ -26,7 +27,8 @@ export class PromptAssembler {
       identity = identity
         .replace('{{userName}}', userName || 'the user')
         .replace('{{businessName}}', biz.businessName || 'their business')
-        .replace('{{industry}}', biz.industry || 'Unknown');
+        .replace('{{industry}}', biz.industry || 'Unknown')
+        .replace('{{representationMode}}', representationMode || 'individual');
     } catch (err) {
       console.warn("Could not load worker_identity.md, falling back to default persona.");
     }
@@ -78,7 +80,9 @@ Adjust the level of formality dynamically to match the sender while maintaining 
 
 ACTIONABILITY INSTRUCTION:
 You should only draft a response if the email falls into a category that requires ${userName}'s attention (e.g. Lead, Support, Professional Inquiry).
-If it is a newsletter, automated notification, internal blast, or spam, set confidenceLevel to LOW and indicate why no draft is needed.
+- **SKIP NOTIFICATIONS**: If an email is a decision notification (e.g. job rejection, receipt, confirmation, automated update) and requires no follow-up, it is NOT actionable. Set confidenceLevel to LOW and isActionable to false.
+- **NO ROBOT TALK**: Never address the user using meta-logic or system terms like "needs more rules", "category error", or "actionable email". Always speak in business terms (e.g., "I need your pricing for this request" or "I'm missing the specific project dates").
+- If it is a newsletter, automated notification, internal blast, or spam, set confidenceLevel to LOW and indicate why no draft is needed.
 
 
 === FORMATTING STANDARDS ===
