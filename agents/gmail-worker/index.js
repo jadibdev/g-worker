@@ -7,6 +7,8 @@ dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
+const gemini = new GeminiClient(); // MOVED OUTSIDE LOOP
+const authClient = new GoogleOAuthClient(); // MOVED OUTSIDE LOOP
 
 /**
  * Reconciles pending drafts by checking if they were sent or deleted.
@@ -41,19 +43,24 @@ async function reconcileDrafts(gmail, store, userId, client) {
 }
 
 async function runWorker() {
-  console.log("=== Phase 3: Optimized Firestore Worker Loop ===");
+  console.log("=== Phase 3: Hardened Firestore Worker Loop ===");
   const MOCK_USER_ID = "default-user";
 
   while (true) {
     try {
-      // 1. Update heartbeat
-      await store.updateHeartbeat(MOCK_USER_ID);
+      // 1. Update heartbeat (THE CIRCUIT BREAKER)
+      try {
+        await store.updateHeartbeat(MOCK_USER_ID);
+      } catch (e) {
+        console.error(`[CRITICAL] Database Offline: ${e.message}. Retrying in 10s...`);
+        await new Promise(r => setTimeout(r, 10000));
+        continue;
+      }
 
-      // 2. Direct fetch for the default-user to bypass query timeouts
-      const client = await store.getClientFull(MOCK_USER_ID);
-      
-      if (!client || !client.workerActive) {
-        console.log(`[Worker] Client ${MOCK_USER_ID} is not active or not found. Waiting 10s...`);
+      // 2. Fetch latest client state
+      const client = await store.getClient(MOCK_USER_ID);
+      if (!client) {
+        console.log(`[Worker] User ${MOCK_USER_ID} not found. Waiting...`);
         await new Promise(r => setTimeout(r, 10000));
         continue;
       }
@@ -65,20 +72,19 @@ async function runWorker() {
         continue;
       }
 
-      const authClient = new GoogleOAuthClient();
+      // 3. Prepare Gmail Auth
       authClient.setRefreshToken(client.refreshToken);
       const auth = authClient.getClient();
       const gmail = google.gmail({ version: 'v1', auth });
-      const gemini = new GeminiClient();
 
-      // 3. Reconcile drafts (TEMPORARILY BYPASSED TO BREAK LOOP)
-      // try {
-      //   await reconcileDrafts(gmail, store, userId, client);
-      // } catch (err) {
-      //   console.error(`⚠️ Reconciliation failed for ${userId}, skipping to scan:`, err.message);
-      // }
+      // 4. Reconcile drafts (Safe Loop)
+      try {
+        await reconcileDrafts(gmail, store, userId, client);
+      } catch (err) {
+        console.error(`⚠️ Reconciliation failed for ${userId}, skipping to scan:`, err.message);
+      }
 
-      // 4. Scan Recovery
+      // 5. Scan Recovery
       if (client.scanStatus === 'scanning') {
         console.log(`[Worker] Detected stuck scan for ${userId}. Attempting recovery...`);
         const { InboxScanner } = await import('@plaintextops/adk');
@@ -86,7 +92,7 @@ async function runWorker() {
         scanner.runFullScan().catch(e => console.error(`[Worker] Scan recovery failed:`, e.message));
       }
 
-      // 5. Fetch Inbox
+      // 6. Fetch Inbox
       const response = await gmail.users.messages.list({
         userId: 'me',
         q: 'label:INBOX -label:SENT -label:DRAFT',
@@ -129,7 +135,8 @@ async function runWorker() {
             email: { sender: from, subject, body: bodyText },
             tone,
             allowedCategories: enabledCategories.join(", "),
-            cabinet: client.cabinet || []
+            cabinet: client.cabinet || [],
+            representationMode: client.representationMode || 'individual'
           });
 
           const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
@@ -155,34 +162,21 @@ async function runWorker() {
                 requestBody: { message: { raw: rawMessage, threadId: msg.threadId } }
               });
 
-              await store.incrementAnalytics(userId, 'draftsCreated');
-              await store.logActivity(userId, {
-                id: Date.now(),
-                category: analysis.category.toUpperCase(),
-                description: `Draft created for "${subject}"`,
+              await store.addProcessedMessage(userId, msg.id);
+              await store.addPendingDraft(userId, {
                 draftId: draftRes.data.id,
-                threadId: msg.threadId
+                threadId: msg.threadId,
+                subject
               });
-              console.log(`✍️ Draft created for "${subject}"`);
+              await store.incrementAnalytics(userId, 'draftsCreated');
+
+              console.log(`✅ Draft Created: ${draftRes.data.id}`);
             } else {
-              // Check if this thread has already been drafted to avoid ghost cards
-              const draftedThreads = client.draftedThreads || [];
-              if (draftedThreads.includes(msg.threadId)) {
-                console.log(`✅ Thread ${msg.threadId} already has a draft. Skipping.`);
-                continue;
-              }
-
-              // Check if an Amber Card already exists for this thread
-              const existingActivity = (client.activities || []).find(a => a.threadId === msg.threadId && a.type === "context_needed");
-              
-              if (existingActivity) {
-                console.log(`⏳ Amber Card already active for thread ${msg.threadId}. Respecting user flow.`);
-                continue;
-              }
-
-              console.log(`💡 New Actionable Category Found: ${analysis.category} — asking for approval`);
-              await store.logActivity(userId, {
-                id: `amber_${msg.threadId}`, // Deterministic ID to prevent duplicates
+              // CREATE AMBER CARD
+              const amberId = `amber_${msg.threadId}`;
+              await store.addActivity(userId, {
+                id: amberId,
+                timestamp: new Date().toISOString(),
                 category: analysis.category.toUpperCase(),
                 type: "context_needed",
                 description: `Context needed for "${subject}"`,
@@ -191,23 +185,29 @@ async function runWorker() {
                 emailId: msg.id,
                 threadId: msg.threadId,
                 sender: from,
-                subject: subject,
-                body: bodyText
+                subject,
+                rfcMessageId
               });
+              console.log(`⚠️ Amber Card Created: ${amberId}`);
             }
+          } else {
+            await store.addProcessedMessage(userId, msg.id);
+            console.log(`⏭️ Ignored (Non-Actionable/Notification)`);
           }
 
-          await store.recordProcessedMessage(userId, msg.id);
           threadsHandledThisLoop.add(msg.threadId);
-          console.log(`✅ Finished processing: "${subject}"`);
         }
       }
-    } catch (err) {
-      console.error(`[Worker Error]:`, err.message);
-    }
 
-    await new Promise(r => setTimeout(r, 10000));
+      // 7. Wait for next loop
+      await new Promise(r => setTimeout(r, 10000));
+    } catch (err) {
+      console.error(`[Worker Loop Error]:`, err.message);
+      await new Promise(r => setTimeout(r, 10000));
+    }
   }
 }
 
-runWorker().catch(e => console.error("FATAL ERROR:", e));
+runWorker().catch(err => {
+  console.error("CRITICAL: Worker process died:", err);
+});
