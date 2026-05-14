@@ -255,7 +255,12 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
 
         await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
         
-        // 7. Success Cleanup: Delete the Amber Card (Type-Safe Comparison) and log the draft
+        // 7. Success Cleanup: Delete the Amber Card and mark thread as DRAFTED
+        const draftedThreads = client.draftedThreads || [];
+        if (!draftedThreads.includes(activity.threadId)) {
+          draftedThreads.push(activity.threadId);
+        }
+
         const currentActivities = (client.activities || []).filter((a: any) => String(a.id) !== String(activityId));
         currentActivities.unshift({
           id: Date.now(),
@@ -266,6 +271,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
 
         await store.saveClient(MOCK_USER_ID, { 
           pendingDrafts: pending,
+          draftedThreads: draftedThreads.slice(-100), // Keep last 100
           activities: currentActivities.slice(0, 50)
         });
         

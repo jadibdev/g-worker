@@ -160,7 +160,14 @@ async function runWorker() {
               });
               console.log(`✍️ Draft created for "${subject}"`);
             } else {
-              // Check if an Amber Card already exists for this thread to avoid overwriting user progress
+              // Check if this thread has already been drafted to avoid ghost cards
+              const draftedThreads = client.draftedThreads || [];
+              if (draftedThreads.includes(msg.threadId)) {
+                console.log(`✅ Thread ${msg.threadId} already has a draft. Skipping.`);
+                continue;
+              }
+
+              // Check if an Amber Card already exists for this thread
               const existingActivity = (client.activities || []).find(a => a.threadId === msg.threadId && a.type === "context_needed");
               
               if (existingActivity) {
