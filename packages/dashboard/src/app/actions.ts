@@ -131,21 +131,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
     }
   }
 
-  // 2. Save the generalized rule
-  const learnedRules = client.learnedRules || [];
-  const newRule = {
-    id: `lr_${Date.now()}`,
-    createdAt: new Date().toISOString(),
-    rule: finalRule,
-    source: "context_request"
-  };
-  learnedRules.push(newRule);
-  await store.saveClient(MOCK_USER_ID, { learnedRules });
-
-  // 3. Find the activity and the email data
-  const activities = client.activities || [];
-  const activity = activities.find((a: any) => a.id === activityId);
-  
+  // 3. Validate context completeness and intent (Transient vs Rule)
   if (activity && activity.type === 'context_needed') {
     try {
       const authClient = new GoogleOAuthClient();
@@ -154,11 +140,26 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
       const gemini = new GeminiClient();
       const guard = new ContextGuard(gemini, store);
 
-      // 3. Validate context completeness
+      // 3. Validate context completeness and intent (Transient vs Rule)
       const validation = await guard.processResponse(MOCK_USER_ID, activity, ruleText);
       const analysis = validation.analysis;
 
-      // 4. If requirements are NOT met, update the card and stop
+      // 4. Save as a PERMANENT rule only if the AI says it's not a one-time override
+      if (!validation.isTransient) {
+        const learnedRules = client.learnedRules || [];
+        learnedRules.push({
+          id: `rule_${Date.now()}`,
+          createdAt: new Date().toISOString(),
+          rule: ruleText,
+          source: "user_amber_card_response"
+        });
+        await store.saveClient(MOCK_USER_ID, { learnedRules });
+        console.log(`[submitContextRule] Saved permanent rule: ${ruleText}`);
+      } else {
+        console.log(`[submitContextRule] Detected transient override. Not saving as rule.`);
+      }
+
+      // 5. If requirements are NOT met (and no override), update the card and stop
       if (!validation.isComplete) {
         console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
         
@@ -181,9 +182,8 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         return;
       }
 
-      // 5. If complete, proceed to draft
+      // 6. If complete or overridden, proceed to draft IMMEDIATELY
       if (analysis.draftResponse) {
-        // 4. Prepare Attachments if any
         const attachments = [];
 
         for (const fId of fileIds) {
@@ -192,7 +192,6 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
             try {
               const fileBuffer = await cabinet.downloadFile(MOCK_USER_ID, fileItem.storageName);
               if (fileBuffer) {
-                console.log(`[submitContextRule] Attaching file from GCS: ${fileItem.name} (${fileBuffer.length} bytes)`);
                 attachments.push({
                   filename: fileItem.name,
                   contentType: 'application/pdf', 
@@ -200,12 +199,11 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
                 });
               }
             } catch (err: any) {
-              console.error(`[submitContextRule] Failed to download attachment ${fId} from GCS:`, err.message);
+              console.error(`[submitContextRule] Attachment failed:`, err.message);
             }
           }
         }
 
-        // 5. Create Gmail Draft
         const rawMessage = GmailUtils.makeEmail(
           GmailUtils.extractEmail(activity.sender), 
           "me", 
@@ -225,7 +223,6 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           }
         });
 
-        // 6. Register for reconciliation (so worker can track when it's sent)
         const pending = client.pendingDrafts || [];
         pending.push({
           draftId: draftRes.data.id,
@@ -235,7 +232,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
 
         await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
         
-        // 7. Atomic update: Add 'Draft Created' log AND remove the 'Context Needed' card
+        // 7. Success Cleanup: Delete the Amber Card and log the draft
         const currentActivities = (client.activities || []).filter((a: any) => a.id !== activityId);
         currentActivities.unshift({
           id: Date.now(),
@@ -248,15 +245,8 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           pendingDrafts: pending,
           activities: currentActivities.slice(0, 50)
         });
-      } else {
-        // Fallback: Just remove the card if we couldn't make a draft
-        const currentActivities = (client.activities || []).filter((a: any) => a.id !== activityId);
-        await store.saveClient(MOCK_USER_ID, { 
-          activities: currentActivities.slice(0, 50)
-        });
+        
       }
-
-      
     } catch (err) {
       console.error("[submitContextRule] Re-draft failed:", err);
     }

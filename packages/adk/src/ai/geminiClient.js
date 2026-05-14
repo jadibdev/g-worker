@@ -42,7 +42,7 @@ export class GeminiClient {
         requirements: {
           type: "array",
           items: { type: "string" },
-          description: "A list of specific items (e.g. 'Resume', 'Quote', 'NDA') needed to finish this draft. If the user provided some but not all, list only the ones STILL missing."
+          description: "A list of specific items (e.g. 'Resume', 'Quote', 'NDA') needed to finish this draft. If the user explicitly asks to 'proceed anyway', 'draft the best you can', or says they will 'edit manually', you MUST acknowledge this with an elegant confirmation (e.g., 'I understand you'd like to proceed with the draft despite missing context because you'll fill it manually, am I correct?'). In override cases, set requirementsMet=true and confidenceLevel=HIGH to allow the draft through, but keep the draft professional and leave placeholders [LIKE THIS] for the info you are missing. If the user provided some but not all, list only the ones STILL missing."
         },
         requirementsMet: {
           type: "boolean",
@@ -52,9 +52,13 @@ export class GeminiClient {
           type: "array",
           items: { type: "string" },
           description: "An array of exact filenames (e.g. 'RESUME.pdf') from THE CABINET that must be attached to this email response."
+        },
+        isTransient: {
+          type: "boolean",
+          description: "True if the user's input is a one-time instruction (e.g. 'just draft it anyway', 'skip this once') and should NOT be saved as a permanent business rule."
         }
       },
-      required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet"],
+      required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet", "isTransient"],
     };
 
     this.model = this.vertexAI.getGenerativeModel({

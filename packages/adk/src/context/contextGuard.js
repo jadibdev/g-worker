@@ -51,6 +51,7 @@ Address the user directly in 'missingContext' to explain what you still need.
     
     return {
       isComplete: analysis.requirementsMet,
+      isTransient: analysis.isTransient,
       remaining: analysis.requirements || [],
       analysis: analysis // Includes draftResponse if complete
     };
