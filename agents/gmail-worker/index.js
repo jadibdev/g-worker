@@ -71,8 +71,12 @@ async function runWorker() {
       const gmail = google.gmail({ version: 'v1', auth });
       const gemini = new GeminiClient();
 
-      // 3. Reconcile drafts
-      await reconcileDrafts(gmail, store, userId, client);
+      // 3. Reconcile drafts (TEMPORARILY BYPASSED TO BREAK LOOP)
+      // try {
+      //   await reconcileDrafts(gmail, store, userId, client);
+      // } catch (err) {
+      //   console.error(`⚠️ Reconciliation failed for ${userId}, skipping to scan:`, err.message);
+      // }
 
       // 4. Scan Recovery
       if (client.scanStatus === 'scanning') {
