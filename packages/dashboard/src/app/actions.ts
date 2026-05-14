@@ -131,6 +131,9 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
     }
   }
 
+  const activities = client.activities || [];
+  const activity = activities.find((a: any) => a.id === activityId);
+
   // 3. Validate context completeness and intent (Transient vs Rule)
   if (activity && activity.type === 'context_needed') {
     try {
@@ -185,13 +188,33 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
       // 6. If complete or overridden, proceed to draft IMMEDIATELY
       if (analysis.draftResponse) {
         const attachments = [];
+        
+        // --- SMART AUTO-ATTACHMENT LOGIC ---
+        // Automatically find files in the Cabinet that match the AI's requirements (e.g. 'Resume', 'NDA')
+        const autoFileIds: string[] = [];
+        const pendingReqs = activity.requirements || [];
+        
+        for (const req of pendingReqs) {
+          const match = (client.cabinet || []).find((f: any) => 
+            f.name.toLowerCase().includes(req.toLowerCase()) || 
+            f.type.toLowerCase().includes(req.toLowerCase())
+          );
+          if (match) {
+            console.log(`[SmartAttach] Auto-matching requirement '${req}' to file: ${match.name}`);
+            autoFileIds.push(match.id);
+          }
+        }
 
-        for (const fId of fileIds) {
+        // Merge manually selected fileIds with auto-matched ones
+        const allFileIds = Array.from(new Set([...fileIds, ...autoFileIds]));
+
+        for (const fId of allFileIds) {
           const fileItem = (client.cabinet || []).find((i: any) => i.id === fId);
           if (fileItem) {
             try {
               const fileBuffer = await cabinet.downloadFile(MOCK_USER_ID, fileItem.storageName);
               if (fileBuffer) {
+                console.log(`[SmartAttach] Attaching file: ${fileItem.name} (${fileBuffer.length} bytes)`);
                 attachments.push({
                   filename: fileItem.name,
                   contentType: 'application/pdf', 
@@ -232,8 +255,8 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
 
         await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
         
-        // 7. Success Cleanup: Delete the Amber Card and log the draft
-        const currentActivities = (client.activities || []).filter((a: any) => a.id !== activityId);
+        // 7. Success Cleanup: Delete the Amber Card (Type-Safe Comparison) and log the draft
+        const currentActivities = (client.activities || []).filter((a: any) => String(a.id) !== String(activityId));
         currentActivities.unshift({
           id: Date.now(),
           timestamp: new Date().toISOString(),
