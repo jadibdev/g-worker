@@ -50,9 +50,10 @@ async function runWorker() {
     try {
       // 1. Update heartbeat (THE CIRCUIT BREAKER)
       try {
-        await store.updateHeartbeat(MOCK_USER_ID);
+        const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Handshake Timeout (5s)")), 5000));
+        await Promise.race([store.updateHeartbeat(MOCK_USER_ID), timeout]);
       } catch (e) {
-        console.error(`[CRITICAL] Database Offline: ${e.message}. Retrying in 10s...`);
+        console.error(`[CRITICAL] Database Offline or Hanging: ${e.message}. Retrying in 10s...`);
         await new Promise(r => setTimeout(r, 10000));
         continue;
       }
