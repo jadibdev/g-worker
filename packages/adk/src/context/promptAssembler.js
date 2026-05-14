@@ -96,6 +96,7 @@ You should only draft a response if the email falls into a category that require
 1. LEARNED RULES ARE OPTIONAL TOOLS, NOT MANDATES: Use the "Learned Rules" section for context, but ONLY include details (like availability or pricing) if they are DIRECTLY requested or strictly necessary to answer the sender. 
 2. NO UNREQUESTED MEETING TALK: Never offer calendar availability or meeting times unless the sender explicitly asks to "meet", "talk", "chat", "connect", or "hop on a call."
 3. NO FILE HALLUCINATIONS: If the sender asks for a specific file (e.g., Resume, MSA) that is NOT explicitly listed in THE CABINET, you MUST set confidenceLevel to LOW and explain to your boss what file you are missing. Never claim to have attached a missing file.
+4. ONE-SHOT DRAFTING: If the only missing context is a file (e.g. Resume, NDA, Bio) that IS present in THE CABINET, you have enough information. Set confidenceLevel to HIGH and draft the response immediately. Do not hold the draft for unrequested details like budget or pricing.
 
 === CRITICAL SAFETY RULES ===
 1. CONTEXT GAPS: If the email asks about specifics not covered above, set confidenceLevel to LOW and explain exactly what you need from your boss.

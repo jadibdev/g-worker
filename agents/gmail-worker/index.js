@@ -181,7 +181,7 @@ async function runWorker() {
                 category: analysis.category.toUpperCase(),
                 type: "context_needed",
                 description: `Context needed for "${subject}"`,
-                missingContext: analysis.missingContext || `I found an actionable email but '${analysis.category}' needs more rules.`,
+                missingContext: analysis.missingContext || "I need a bit more guidance on how you'd like to handle this specific lead.",
                 requirements: analysis.requirements || [],
                 emailId: msg.id,
                 threadId: msg.threadId,
