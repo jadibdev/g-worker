@@ -3,7 +3,7 @@ import { VertexAI } from '@google-cloud/vertexai';
 export class GeminiClient {
   constructor() {
     const projectId = process.env.GOOGLE_CLOUD_PROJECT;
-    const location = process.env.GOOGLE_CLOUD_LOCATION || 'us-central1';
+    const location = process.env.GOOGLE_CLOUD_LOCATION || 'global';
 
     if (!projectId) {
       throw new Error("Missing GOOGLE_CLOUD_PROJECT in .env.");
@@ -29,10 +29,36 @@ export class GeminiClient {
         },
         draftResponse: {
           type: "string",
-          description: "If actionable, draft a professional, concise reply written directly from the perspective of the user. Use 'I' and sign off as the user. If not actionable, leave empty.",
+          description: "If actionable, draft a professional, concise reply. IMPORTANT: Never state 'I have attached my resume' or similar if the file is missing from THE CABINET. NEVER offer calendar availability unless the sender explicitly asks to meet or chat. Use professional formatting with double newlines.",
+        },
+        confidenceLevel: {
+          type: "string",
+          description: "LOW if the email asks for a specific file (Resume, MSA, etc.) that is NOT in THE CABINET list. LOW if it asks for specifics (pricing, technicals) you lack. HIGH only if you have all necessary data and files to reply fully."
+        },
+        missingContext: {
+          type: "string",
+          description: "If confidenceLevel is LOW, explain exactly what info or FILE you need from the user. IMPORTANT: If the user just provided some but not all items, start by acknowledging what you GOT (e.g. 'Got the resume!') before listing what is still missing. Address them directly as 'you'."
+        },
+        requirements: {
+          type: "array",
+          items: { type: "string" },
+          description: "A list of specific items (e.g. 'Resume', 'Quote', 'NDA') needed to finish this draft. If the user explicitly asks to 'proceed anyway', 'draft the best you can', or says they will 'edit manually', you MUST acknowledge this with an elegant confirmation (e.g., 'I understand you'd like to proceed with the draft despite missing context because you'll fill it manually, am I correct?'). In override cases, set requirementsMet=true and confidenceLevel=HIGH to allow the draft through, but keep the draft professional and leave placeholders [LIKE THIS] for the info you are missing. If the user provided some but not all, list only the ones STILL missing."
+        },
+        requirementsMet: {
+          type: "boolean",
+          description: "True if ALL requirements are met or if the user explicitly said to 'skip' or 'send it anyway'."
+        },
+        attachments: {
+          type: "array",
+          items: { type: "string" },
+          description: "An array of exact filenames (e.g. 'RESUME.pdf') from THE CABINET that must be attached to this email response."
+        },
+        isTransient: {
+          type: "boolean",
+          description: "True if the user's input is a one-time instruction (e.g. 'just draft it anyway', 'skip this once') and should NOT be saved as a permanent business rule."
         }
       },
-      required: ["category", "isActionable", "priority"],
+      required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet", "isTransient"],
     };
 
     this.model = this.vertexAI.getGenerativeModel({
@@ -42,50 +68,149 @@ export class GeminiClient {
         responseSchema: responseSchema,
       }
     });
+
+    // Specialized model for business context inference
+    const contextSchema = {
+      type: "object",
+      properties: {
+        businessDescription: { type: "string" },
+        role: { type: "string" },
+        signOff: { type: "string" },
+        commonTopics: { type: "array", items: { type: "string" } },
+        keyInstructions: { type: "array", items: { type: "string" } },
+        businessName: { type: "string" },
+        industry: { type: "string" },
+        confidenceScore: { 
+          type: "string", 
+          description: "HIGH if inbox provides clear business context. MEDIUM if partially clear. LOW if inbox is too sparse or personal."
+        }
+      },
+      required: ["businessDescription", "role", "confidenceScore"],
+    };
+
+    this.contextModel = this.vertexAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: contextSchema,
+      }
+    });
+
+    // Specialized model for rule generalization
+    const ruleSchema = {
+      type: "object",
+      properties: {
+        generalizedRule: { type: "string" },
+      },
+      required: ["generalizedRule"],
+    };
+
+    this.ruleModel = this.vertexAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: ruleSchema,
+      }
+    });
+
+    // Specialized model for lead enrichment/research
+    const enrichSchema = {
+      type: "object",
+      properties: {
+        businessName: { type: "string" },
+        businessDescription: { type: "string" },
+        industry: { type: "string" },
+      },
+      required: ["businessName", "businessDescription", "industry"],
+    };
+
+    this.enrichModel = this.vertexAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: enrichSchema,
+      }
+    });
   }
 
   /**
-   * Analyzes an email and returns structured JSON
-   * @param {string} sender 
-   * @param {string} subject 
-   * @param {string} body 
-   * @param {string} userName The name of the user to draft the reply as
+   * Analyzes an email with a pre-assembled prompt
+   * @param {string} prompt 
    */
-  async analyzeEmail(sender, subject, body, userName = "The User", tone = "Professional & Warm", allowedCategories = "") {
-    const categoriesInstruction = `
-      The user has enabled these categories for auto-drafting: ${allowedCategories}.
-      - LEAD: Potential sales, partnerships, or business opportunities.
-      - SUPPORT: Technical issues, bug reports, or customer help.
-      - INQUIRY: General questions, information requests, or anything else requiring a reply.
-      
-      If an email is actionable but falls outside the enabled categories, still set isActionable: true, but the system will skip drafting.
-    `;
-
-    const prompt = `
-      You are an elite AI managing ${userName}'s inbox. 
-      Analyze the following email and categorize it. If a reply is needed, draft it directly as ${userName} with a "${tone}" tone.
-      ${categoriesInstruction}
-      
-      From: ${sender}
-      Subject: ${subject}
-      Body:
-      ${body}
-    `;
-
+  async analyzeEmailWithContext(prompt) {
     try {
       const result = await this.model.generateContent(prompt);
       const response = await result.response;
       return JSON.parse(response.candidates[0].content.parts[0].text);
-      
     } catch (e) {
-      console.error("[VertexAI Error] Failed to generate or parse content:", e.message);
-      // Return a safe fallback so the agent doesn't crash
+      console.error("[VertexAI Error] Context-aware analysis failed:", e.message);
       return {
         category: "UNKNOWN",
         isActionable: false,
         priority: "LOW",
-        draftResponse: ""
+        draftResponse: "",
+        confidenceLevel: "LOW",
+        missingContext: "Analysis failed due to a technical error."
       };
+    }
+  }
+
+  /**
+   * Infers business context from a set of sample emails
+   * @param {string[]} messages Array of email message bodies
+   */
+  async inferBusinessContext(messages) {
+    const prompt = `
+      Based on these ${messages.length} email samples from this user's inbox, infer their business context.
+      
+      Emails:
+      ${messages.map((m, i) => `--- EMAIL ${i+1} ---\n${m}`).join('\n\n')}
+      
+      Be concise and accurate. If you can't infer something, leave it empty or use "unknown".
+    `;
+
+    try {
+      const result = await this.contextModel.generateContent(prompt);
+      const response = await result.response;
+      return JSON.parse(response.candidates[0].content.parts[0].text);
+    } catch (e) {
+      console.error("[VertexAI Error] Business inference failed:", e.message);
+      return {
+        businessDescription: "Unknown",
+        role: "Unknown",
+        confidenceScore: "LOW"
+      };
+    }
+  }
+
+  /**
+   * Generalizes a user's correction into a reusable rule
+   * @param {string} prompt 
+   */
+  async generalizeRule(prompt) {
+    try {
+      const result = await this.ruleModel.generateContent(prompt);
+      const response = await result.response;
+      const parsed = JSON.parse(response.candidates[0].content.parts[0].text);
+      return parsed.generalizedRule;
+    } catch (e) {
+      console.error("[VertexAI Error] Rule generalization failed:", e.message);
+      return null;
+    }
+  }
+
+  /**
+   * Researches a company domain for lead enrichment
+   * @param {string} prompt 
+   */
+  async researchDomain(prompt) {
+    try {
+      const result = await this.enrichModel.generateContent(prompt);
+      const response = await result.response;
+      return JSON.parse(response.candidates[0].content.parts[0].text);
+    } catch (e) {
+      console.error("[VertexAI Error] Domain research failed:", e.message);
+      return null;
     }
   }
 }

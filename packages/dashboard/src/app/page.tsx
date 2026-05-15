@@ -6,25 +6,31 @@ import StatCard from '../components/StatCard';
 import ActivityItem, { CategoryType } from '../components/ActivityItem';
 import StatusDot from '../components/StatusDot';
 import WelcomeCard from '../components/WelcomeCard';
+import ScanProgressCard from '../components/ScanProgressCard';
+import ContextReviewCard from '../components/ContextReviewCard';
+import ContextRequestCard from '../components/ContextRequestCard';
+import AccessRequestCard from '../components/AccessRequestCard';
 import styles from '../styles/pages/home.module.css';
+import Cabinet from '../components/Cabinet';
+import { uploadToCabinet } from './cabinetActions';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
-import { getClientData, updateWorkerStatus } from './actions';
+import { getClientData, updateWorkerStatus, saveBusinessContext } from './actions';
 
 export default function Home() {
   const [workerActive, setWorkerActive] = useState(true);
   const [clientData, setClientData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const fetchData = () => {
+    getClientData().then(data => {
+      setClientData(data);
+      if (data) setWorkerActive(data.workerActive ?? true);
+      setIsLoading(false);
+    });
+  };
+
   useEffect(() => {
-    const fetchData = () => {
-      getClientData().then(data => {
-        setClientData(data);
-        if (data) setWorkerActive(data.workerActive ?? true);
-        setIsLoading(false);
-      });
-    };
-    
     fetchData();
     const interval = setInterval(fetchData, 5000); // Poll every 5s for real-time feel
     return () => clearInterval(interval);
@@ -36,77 +42,135 @@ export default function Home() {
   };
   
   // Real Data
-  const isAuthenticated = !!clientData;
-  const isFirstVisit = isAuthenticated && (clientData.emailsAnalyzed || 0) === 0; 
+  const isAuthenticated = !!clientData && !!clientData.refreshToken;
+  const isScanning = isAuthenticated && clientData.scanStatus === 'scanning';
+  const needsReview = isAuthenticated && clientData.scanStatus === 'complete' && clientData.businessContext?.source === 'auto-inferred';
+  const isFirstVisit = isAuthenticated && !clientData.scanStatus && !clientData.businessContext; 
   
   const activities = isAuthenticated ? (clientData.activities || []) : [];
   const emailsAnalyzed = isAuthenticated ? (clientData.emailsAnalyzed || 0) : 0;
   const draftsCreated = isAuthenticated ? (clientData.draftsCreated || 0) : 0;
+  const draftsSent = isAuthenticated ? (clientData.draftsSent || 0) : 0;
+  const cabinetItems = isAuthenticated ? (clientData.cabinet || []) : [];
 
   if (isLoading) return <div className={styles.layout}></div>;
 
+  const handleSaveContext = async (updatedContext: any) => {
+    await saveBusinessContext(updatedContext);
+  };
+
+  // Access Control
+  const accessStatus = clientData?.status;
+  const isApproved = accessStatus === 'approved';
+  const isPending = accessStatus === 'pending_approval';
+
   return (
     <div className={styles.layout}>
-      <Sidebar agentActive={isAuthenticated ? workerActive : false} onToggleAgent={handleToggleWorker} disabled={!isAuthenticated} />
+      <Sidebar 
+        agentActive={isAuthenticated ? workerActive : false} 
+        onToggleAgent={handleToggleWorker} 
+        disabled={!isAuthenticated} 
+        isWorkerLive={clientData?.isWorkerLive}
+      />
       
       <main className={styles.main}>
         <header className={styles.header}>
           {isAuthenticated ? (
             <>
-              <h2 className={styles.welcome}>Welcome back, {clientData?.name || 'User'}.</h2>
+              <h2 className={styles.welcome}>
+                {`Welcome back, ${clientData?.name || 'jadibdev'}.`}
+              </h2>
               <StatusDot 
-                status={workerActive ? 'active' : 'paused'} 
-                label={workerActive ? `Your worker is active • Last checked ${clientData?.updatedAt ? new Date(clientData.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'recently'}` : 'Your worker is paused'} 
+                status={clientData?.isWorkerLive ? 'active' : 'paused'} 
+                label={clientData?.isWorkerLive 
+                  ? `Your worker is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
+                  : 'Your worker is offline'} 
               />
             </>
           ) : (
             <div className={styles.previewHeader}>
-              <h2 className={styles.welcome}>Gmail Worker</h2>
+              <h2 className={styles.welcome}>The Foundational Worker</h2>
               <p className={styles.subtext}>
-                This worker securely scans your inbox, categorizes incoming messages, and drafts professional replies for your review. It only acts on the categories you specify.
+                Email is the center of your business operations, where every opportunity begins. The Foundational Worker is the first of many specialized agents, serving as the essential starting point for your autonomous team. It securely monitors your Gmail to categorize incoming requests and draft replies—forming the critical bedrock that all future workers will build upon.
               </p>
               <div className={styles.ctaWrapper}>
-                 <GoogleSignInButton onClick={() => window.location.href = '/api/auth/google'} />
+                 {isApproved && <p className={styles.approvedBadge}>✓ Access Approved</p>}
+                 <GoogleSignInButton 
+                    disabled={!isApproved} 
+                    onClick={() => {
+                      if (isApproved) window.location.href = '/api/auth/google';
+                    }} 
+                 />
               </div>
             </div>
           )}
         </header>
 
-        {isAuthenticated && isFirstVisit ? (
-          <div className={styles.welcomeCardWrapper}>
-            <WelcomeCard />
-          </div>
-        ) : (
-          <section className={styles.statsRow}>
-            <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" />
-            <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" />
-            <StatCard label="DRAFTS SENT" number={0} period="Total" highlight />
-          </section>
-        )}
+        <>
+          {!isAuthenticated && !isApproved && (
+            <div className={styles.welcomeCardWrapper}>
+              <AccessRequestCard 
+                status={accessStatus} 
+                onEmailSubmit={async (email) => {
+                  const { submitAccessRequest } = await import('./actions');
+                  await submitAccessRequest(email);
+                }}
+              />
+            </div>
+          )}
 
-        <section className={styles.feedSection}>
-          <h4 className={styles.feedTitle}>Recent Activity</h4>
-          <div className={styles.feedList}>
-            {activities.length > 0 ? (
-              activities.map(act => (
-                <ActivityItem 
-                  key={act.id} 
-                  category={act.category} 
-                  description={act.description} 
-                  timestamp={act.timestamp} 
-                />
-              ))
-            ) : (
-              <p className={styles.emptyFeed}>
-                {!isAuthenticated 
-                  ? "Sign in to hire this worker and start automating your inbox."
-                  : emailsAnalyzed > 0
-                    ? "Your worker checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
-                    : "Your worker is scanning your inbox. Drafts will appear here as they are created."}
-              </p>
-            )}
-          </div>
-        </section>
+          {isScanning ? (
+            <div className={styles.welcomeCardWrapper}>
+              <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus} />
+            </div>
+          ) : needsReview ? (
+            <div className={styles.welcomeCardWrapper}>
+              <ContextReviewCard 
+                businessContext={clientData.businessContext} 
+                onSave={handleSaveContext} 
+              />
+            </div>
+          ) : isAuthenticated && isFirstVisit ? (
+            <div className={styles.welcomeCardWrapper}>
+              <WelcomeCard isWorkerLive={clientData?.isWorkerLive} />
+            </div>
+          ) : isAuthenticated ? (
+            <section className={styles.statsRow}>
+              <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" />
+              <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" />
+              <StatCard label="DRAFTS SENT" number={draftsSent} period="Total" highlight />
+            </section>
+          ) : null}
+
+          <section className={styles.feedSection}>
+            <h4 className={styles.feedTitle}>Recent Activity</h4>
+            <div className={styles.feedList}>
+              {activities.length > 0 ? (
+                activities.map((act: any) => (
+                  act.type === 'context_needed' ? (
+                    <ContextRequestCard key={act.id} activity={act} cabinetItems={cabinetItems} />
+                  ) : (
+                    <ActivityItem 
+                      key={act.id} 
+                      id={act.id}
+                      category={act.category} 
+                      description={act.description} 
+                      timestamp={act.timestamp} 
+                    />
+                  )
+                ))
+              ) : (
+                <p className={styles.emptyFeed}>
+                  {!isAuthenticated 
+                    ? "Sign in to hire this worker on an internship basis for 7 to 10 days at $0 and evaluate if they are a good fit for your business."
+                    : emailsAnalyzed > 0
+                      ? "Your worker checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
+                      : "Drafts will appear here as they are created."}
+                </p>
+              )}
+            </div>
+          </section>
+        </>
       </main>
     </div>
   );

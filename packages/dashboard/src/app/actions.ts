@@ -1,15 +1,83 @@
 'use server';
 
-import { ClientStore } from '@plaintextops/adk';
+import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard } from '@plaintextops/adk';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
+import { google } from 'googleapis';
+import path from 'path';
+import fs from 'fs/promises';
 
 const store = new ClientStore();
+const cabinet = new CabinetStore();
 const MOCK_USER_ID = "default-user"; // Single-user mock for MVP
 
+export async function verifyAdminPassword(password: string) {
+  const secret = process.env.ADMIN_PASSWORD || 'admin123';
+  return password === secret;
+}
+
 export async function getClientData() {
-  noStore(); // Ensure we always read the fresh JSON from disk
-  const client = await store.getClient(MOCK_USER_ID);
+  noStore();
+  const client = await store.getClientWithActivities(MOCK_USER_ID);
+  
+  if (client) {
+    if (client.lastHeartbeat) {
+      const lastHeartbeat = new Date(client.lastHeartbeat).getTime();
+      const now = Date.now();
+      
+      // Strict 60-second window for 'Live' status
+      const diff = now - lastHeartbeat;
+      client.isWorkerLive = diff >= 0 && diff < 60000;
+      
+      // Debug log to terminal to verify what's happening on the server
+      if (client.isWorkerLive) {
+        console.log(`[Heartbeat] Worker is LIVE. Last check-in: ${diff}ms ago`);
+      }
+    } else {
+      client.isWorkerLive = false;
+    }
+  }
+
   return client;
+}
+
+export async function getMetadata() {
+  noStore();
+  const client = await store.getClientMeta(MOCK_USER_ID);
+  
+  if (client) {
+    const lastHeartbeat = client.lastHeartbeat;
+    const isWorkerLive = lastHeartbeat ? (Date.now() - new Date(lastHeartbeat).getTime() < 60000) : false;
+    return { ...client, isWorkerLive };
+  }
+  
+  return null;
+}
+
+
+export async function submitAccessRequest(email: string) {
+  let enrichment = null;
+  
+  try {
+    // 1. Enrich the lead using AI
+    const enricher = new LeadEnricher();
+    enrichment = await enricher.enrich(email);
+  } catch (err) {
+    console.error("⚠️ Lead enrichment failed (skipping):", err.message);
+  }
+
+  // 2. Save the request (with or without enrichment)
+  await store.saveClient(MOCK_USER_ID, { 
+    emailRequest: email,
+    status: 'pending_approval',
+    businessContext: enrichment ? {
+      businessName: enrichment.businessName,
+      businessDescription: enrichment.businessDescription,
+      industry: enrichment.industry,
+      source: 'ai-enriched'
+    } : null
+  });
+  
+  revalidatePath('/');
 }
 
 export async function updateWorkerStatus(active: boolean) {
@@ -29,7 +97,249 @@ export async function updateCategories(categories: Record<string, boolean>) {
 }
 
 export async function disconnectClient() {
-  await store.deleteClient(MOCK_USER_ID);
+  // Soft sign-out: clear auth and status, but PRESERVE context and rules.
+  await store.saveClient(MOCK_USER_ID, { 
+    refreshToken: null, 
+    email: null,
+    agentActive: false,
+    scanStatus: null
+  });
   revalidatePath('/');
   revalidatePath('/settings');
+}
+
+export async function saveBusinessContext(businessContext: any) {
+  await store.saveClient(MOCK_USER_ID, { businessContext });
+  revalidatePath('/');
+}
+
+export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
+  const client = await store.getClientWithActivities(MOCK_USER_ID);
+  
+  // 1. Generalize the new rule using Gemini (Skip if empty)
+  let finalRule = ruleText;
+  if (ruleText.trim()) {
+    try {
+      const { CorrectionProcessor } = await import('@plaintextops/adk');
+      const processor = new CorrectionProcessor();
+      finalRule = await processor.generalize(ruleText, {
+        type: 'context_provision',
+        description: `User provided missing context for activity ${activityId}`
+      });
+    } catch (err) {
+      console.error("[submitContextRule] Generalization failed, saving raw text:", err);
+    }
+  }
+
+  const activities = client.activities || [];
+  const activity = activities.find((a: any) => a.id === activityId);
+
+  // 3. Validate context completeness and intent (Transient vs Rule)
+  if (activity && activity.type === 'context_needed') {
+    try {
+      const authClient = new GoogleOAuthClient();
+      authClient.setRefreshToken(client.refreshToken);
+      const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() });
+      const gemini = new GeminiClient();
+      const guard = new ContextGuard(gemini, store);
+
+      // 3. Validate context completeness and intent (Transient vs Rule)
+      const validation = await guard.processResponse(MOCK_USER_ID, activity, ruleText, fileIds);
+      const analysis = validation.analysis;
+
+      // 4. Save as a PERMANENT rule only if the AI says it's not a one-time override
+      if (!validation.isTransient) {
+        const learnedRules = client.learnedRules || [];
+        learnedRules.push({
+          id: `rule_${Date.now()}`,
+          createdAt: new Date().toISOString(),
+          rule: finalRule,
+          source: "user_amber_card_response"
+        });
+        await store.saveClient(MOCK_USER_ID, { learnedRules });
+        console.log(`[submitContextRule] Saved permanent rule: ${finalRule}`);
+      } else {
+        console.log(`[submitContextRule] Detected transient override. Not saving as rule.`);
+      }
+
+      // 5. If requirements are NOT met (and no override), update the card and stop
+      if (!validation.isComplete) {
+        console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
+        
+        // OPTIMIZED: Update only the target activity document
+        await store.addActivity(MOCK_USER_ID, {
+          ...activity,
+          missingContext: analysis.missingContext,
+          requirements: validation.remaining
+        });
+        
+        revalidatePath('/');
+        return;
+      }
+
+      // 6. If complete or overridden, proceed to draft IMMEDIATELY
+      if (analysis.draftResponse) {
+        const attachments = [];
+        
+        // --- SMART AUTO-ATTACHMENT LOGIC ---
+        // Automatically find files in the Cabinet that match the AI's requirements (e.g. 'Resume', 'NDA')
+        const autoFileIds: string[] = [];
+        const pendingReqs = activity.requirements || [];
+        
+        for (const req of pendingReqs) {
+          const match = (client.cabinet || []).find((f: any) => 
+            f.name.toLowerCase().includes(req.toLowerCase()) || 
+            f.type.toLowerCase().includes(req.toLowerCase())
+          );
+          if (match) {
+            console.log(`[SmartAttach] Auto-matching requirement '${req}' to file: ${match.name}`);
+            autoFileIds.push(match.id);
+          }
+        }
+
+        // Merge manually selected fileIds with auto-matched ones
+        const allFileIds = Array.from(new Set([...fileIds, ...autoFileIds]));
+
+        for (const fId of allFileIds) {
+          const fileItem = (client.cabinet || []).find((i: any) => i.id === fId);
+          if (fileItem) {
+            try {
+              const fileBuffer = await cabinet.downloadFile(MOCK_USER_ID, fileItem.storageName);
+              if (fileBuffer) {
+                console.log(`[SmartAttach] Attaching file: ${fileItem.name} (${fileBuffer.length} bytes)`);
+                attachments.push({
+                  filename: fileItem.name,
+                  contentType: 'application/pdf', 
+                  base64Data: fileBuffer.toString('base64')
+                });
+              }
+            } catch (err: any) {
+              console.error(`[submitContextRule] Attachment failed:`, err.message);
+            }
+          }
+        }
+
+        const rawMessage = GmailUtils.makeEmail(
+          GmailUtils.extractEmail(activity.sender), 
+          "me", 
+          activity.subject, 
+          analysis.draftResponse, 
+          activity.rfcMessageId || "",
+          attachments
+        );
+
+        const draftRes = await gmail.users.drafts.create({
+          userId: 'me',
+          requestBody: {
+            message: {
+              raw: rawMessage,
+              threadId: activity.threadId
+            }
+          }
+        });
+
+        // OPTIMIZED: Differential subcollection updates
+        await store.addPendingDraft(MOCK_USER_ID, {
+          draftId: draftRes.data.id,
+          threadId: activity.threadId,
+          subject: activity.subject
+        });
+
+        // 7. Success Cleanup: Delete the Amber Card and mark thread as DRAFTED
+        const draftedThreads = client.draftedThreads || [];
+        if (!draftedThreads.includes(activity.threadId)) {
+          draftedThreads.push(activity.threadId);
+        }
+
+        await store.saveClient(MOCK_USER_ID, { 
+          draftedThreads: draftedThreads.slice(-100)
+        });
+
+        await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
+
+        // Delete the Amber Card and log success activity
+        await store.deleteActivity(MOCK_USER_ID, activityId);
+        await store.addActivity(MOCK_USER_ID, {
+          id: Date.now().toString(),
+          category: activity.category,
+          description: `Draft created for "${activity.subject}" (Context applied)`
+        });
+        
+      }
+    } catch (err) {
+      console.error("[submitContextRule] Re-draft failed:", err);
+    }
+  }
+
+  revalidatePath('/');
+}
+
+export async function submitPositiveFeedback(activityId: number) {
+  // Positive signals can be logged for future reinforcement training or analytics
+  console.log(`[Phase 4] Positive feedback received for activity ${activityId}`);
+  revalidatePath('/');
+}
+
+export async function submitCorrectionRule(activityId: number, ruleText: string) {
+  const client = await store.getClientWithActivities(MOCK_USER_ID);
+  
+  // 1. Fetch the activity to get context
+  const activities = client.activities || [];
+  const activity = activities.find((a: any) => a.id === activityId);
+  
+  // 2. Generalize the rule using Gemini
+  let finalRule = ruleText;
+  try {
+    const { CorrectionProcessor } = await import('@plaintextops/adk');
+    const processor = new CorrectionProcessor();
+    finalRule = await processor.generalize(ruleText, {
+      category: activity?.category,
+      description: activity?.description
+    });
+  } catch (err) {
+    console.error("[submitCorrectionRule] Generalization failed, saving raw text:", err);
+  }
+
+  // 3. Save the new rule
+  const learnedRules = client.learnedRules || [];
+  const newRule = {
+    id: `correction_${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    rule: finalRule,
+    source: "correction_loop"
+  };
+  learnedRules.push(newRule);
+  await store.saveClient(MOCK_USER_ID, { learnedRules });
+
+  console.log(`[Phase 4] Correction rule saved (Activity ${activityId}): ${finalRule}`);
+  revalidatePath('/');
+}
+
+export async function approveClient(userId: string, initialRules: string[]) {
+  const client = await store.getClient(userId);
+  if (!client) return;
+
+  const learnedRules = client.learnedRules || [];
+  initialRules.forEach(rule => {
+    if (rule.trim()) {
+      learnedRules.push({
+        id: 'seed_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+        createdAt: new Date().toISOString(),
+        rule: rule.trim(),
+        source: 'admin-seed'
+      });
+    }
+  });
+
+  await store.saveClient(userId, { 
+    status: 'approved',
+    learnedRules
+  });
+  
+  revalidatePath('/');
+  revalidatePath('/admin');
+}
+
+export async function getPendingRequests() {
+  return store.getPendingClients();
 }

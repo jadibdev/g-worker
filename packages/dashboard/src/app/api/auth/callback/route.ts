@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { GoogleOAuthClient, ClientStore } from '@plaintextops/adk';
+import { GoogleOAuthClient, ClientStore, InboxScanner, GeminiClient } from '@plaintextops/adk';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -30,13 +30,28 @@ export async function GET(request: Request) {
     // but we save the real email and name to the store.
     const userId = "default-user";
     
+    // Check if the user is already onboarded (has business context)
+    const existingClient = await store.getClient(userId);
+    const hasContext = !!existingClient?.businessContext;
+    
     await store.saveClient(userId, {
       refreshToken: tokens.refresh_token,
       agentActive: true,
       email: email,
       name: name,
-      tone: 'Professional & Warm',
+      // Only set default tone if not already set
+      tone: existingClient?.tone || 'Professional & Warm',
     });
+
+    if (!hasContext) {
+      console.log(`[Auth] New user ${userId} detected. Triggering background scan...`);
+      const scanner = new InboxScanner(authClient, new GeminiClient(), store, userId);
+      scanner.runFullScan().catch(err => console.error(`[Background Scan Error] for ${userId}:`, err));
+    } else {
+      console.log(`[Auth] Existing user ${userId} re-authenticated. Skipping scan.`);
+      // Clear any stuck scanning status just in case
+      await store.saveClient(userId, { scanStatus: 'complete' });
+    }
 
     return NextResponse.redirect(new URL('/', request.url));
   } catch (error) {

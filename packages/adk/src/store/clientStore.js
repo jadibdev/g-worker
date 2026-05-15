@@ -1,97 +1,260 @@
-import fs from 'fs/promises';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// ADK is in packages/adk/src/store/clientStore.js
-// Monorepo root is 4 levels up: __dirname/../../../../
-const DATA_DIR = path.resolve(__dirname, '../../../../packages/dashboard/data');
-const DATA_FILE = path.join(DATA_DIR, 'clients.json');
+import { Firestore } from '@google-cloud/firestore';
 
 export class ClientStore {
-  async _ensureFile() {
+  constructor() {
+    const isLocal = process.env.NODE_ENV !== 'production';
+    
+    // Force explicit credentials and use REST for local dev to bypass Windows gRPC hangs
+    this.db = new Firestore({
+      projectId: process.env.GOOGLE_CLOUD_PROJECT,
+      keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
+      preferRest: isLocal
+    });
+    this.collection = this.db.collection('clients');
+  }
+
+  /**
+   * Reads ONLY the root document metadata
+   */
+  async getClientMeta(userId) {
     try {
-      await fs.mkdir(DATA_DIR, { recursive: true });
-      await fs.access(DATA_FILE);
-    } catch {
-      await fs.writeFile(DATA_FILE, JSON.stringify({}), 'utf-8');
+      const doc = await this.collection.doc(userId).get();
+      return doc.exists ? doc.data() : null;
+    } catch (err) {
+      console.error(`[ClientStore] Error:`, err);
+      return null;
     }
   }
 
-  async _readData() {
-    await this._ensureFile();
-    const data = await fs.readFile(DATA_FILE, 'utf-8');
-    return JSON.parse(data);
+  /**
+   * Reads root doc + top 50 activities (Optimized for Dashboard)
+   */
+  async getClientWithActivities(userId) {
+    try {
+      const docRef = this.collection.doc(userId);
+      const [doc, activitiesSnapshot] = await Promise.all([
+        docRef.get(),
+        docRef.collection('activities').orderBy('timestamp', 'desc').limit(50).get()
+      ]);
+
+      if (!doc.exists) return null;
+      
+      return {
+        ...doc.data(),
+        activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() }))
+      };
+    } catch (err) {
+      console.error(`[ClientStore] Error getting client with activities ${userId}:`, err);
+      return null;
+    }
   }
 
-  async _writeData(data) {
-    await this._ensureFile();
-    await fs.writeFile(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  /**
+   * Reads root doc + all subcollections (For Worker Loop)
+   */
+  async getClientFull(userId) {
+    try {
+      const docRef = this.collection.doc(userId);
+      const [doc, activitiesSnapshot, processedSnapshot, draftsSnapshot, contactsSnapshot] = await Promise.all([
+        docRef.get(),
+        docRef.collection('activities').orderBy('timestamp', 'desc').limit(50).get(),
+        docRef.collection('processedMessages').get(),
+        docRef.collection('pendingDrafts').get(),
+        docRef.collection('contacts').get()
+      ]);
+
+      if (!doc.exists) return null;
+      
+      const data = doc.data();
+      
+      return {
+        ...data,
+        activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() })),
+        processedMessageIds: processedSnapshot.docs.map(d => d.id),
+        pendingDrafts: draftsSnapshot.docs.map(d => ({ id: d.id, ...d.data() })),
+        contacts: contactsSnapshot.docs.reduce((acc, d) => ({ ...acc, [d.id]: d.data() }), {})
+      };
+    } catch (err) {
+      console.error(`[ClientStore] Error getting full client ${userId}:`, err);
+      return null;
+    }
   }
 
+  /**
+   * Compatibility wrapper - Defaults to FULL to avoid breaking old callers
+   */
   async getClient(userId) {
-    const data = await this._readData();
-    return data[userId] || null;
+    return this.getClientFull(userId);
   }
 
   async saveClient(userId, clientData) {
-    const data = await this._readData();
-    const existing = data[userId] || {
-      processedMessageIds: [],
-      emailsAnalyzed: 0,
-      draftsCreated: 0,
-      activities: [],
-      workerActive: true,
-      tone: 'Professional & Warm',
-      categories: { lead: true, support: true, inquiry: true, newsletter: false, internal: false, spam: false }
-    };
-    data[userId] = { ...existing, ...clientData, updatedAt: new Date().toISOString() };
-    await this._writeData(data);
+    try {
+      const { activities, processedMessageIds, pendingDrafts, contacts, ...meta } = clientData;
+      
+      // Update main document
+      await this.collection.doc(userId).set({
+        ...meta,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+
+      // Handle subcollections if provided
+      if (activities) {
+        for (const act of activities) {
+          const id = act.id?.toString() || Date.now().toString();
+          await this.collection.doc(userId).collection('activities').doc(id).set(act, { merge: true });
+        }
+      }
+      
+      if (processedMessageIds) {
+        for (const id of processedMessageIds) {
+          await this.collection.doc(userId).collection('processedMessages').doc(id).set({ processedAt: new Date().toISOString() });
+        }
+      }
+
+      if (pendingDrafts) {
+        for (const draft of pendingDrafts) {
+          const id = draft.draftId || Date.now().toString();
+          await this.collection.doc(userId).collection('pendingDrafts').doc(id).set(draft, { merge: true });
+        }
+      }
+
+      if (contacts) {
+        for (const [email, contactData] of Object.entries(contacts)) {
+          await this.collection.doc(userId).collection('contacts').doc(email).set(contactData, { merge: true });
+        }
+      }
+    } catch (err) {
+      console.error(`[ClientStore] Error saving client ${userId}:`, err);
+    }
+  }
+
+  async deleteActivity(userId, activityId) {
+    try {
+      await this.collection.doc(userId).collection('activities').doc(activityId.toString()).delete();
+    } catch (err) {
+      console.error(`[ClientStore] Error deleting activity:`, err.message);
+    }
+  }
+
+  async deletePendingDraft(userId, draftId) {
+    try {
+      await this.collection.doc(userId).collection('pendingDrafts').doc(draftId).delete();
+    } catch (err) {
+      console.error(`[ClientStore] Error deleting pending draft:`, err.message);
+    }
   }
 
   async recordProcessedMessage(userId, messageId) {
-    const data = await this._readData();
-    if (!data[userId]) return;
-    const processed = data[userId].processedMessageIds || [];
-    if (!processed.includes(messageId)) {
-      processed.push(messageId);
-      data[userId].processedMessageIds = processed;
-      await this._writeData(data);
+    try {
+      await this.collection.doc(userId).collection('processedMessages').doc(messageId).set({
+        processedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error(`[ClientStore] Error recording message ${messageId}:`, err.message);
     }
   }
 
   async incrementAnalytics(userId, field) {
-    const data = await this._readData();
-    if (!data[userId]) return;
-    data[userId][field] = (data[userId][field] || 0) + 1;
-    await this._writeData(data);
+    try {
+      const increment = Firestore.FieldValue.increment(1);
+      await this.collection.doc(userId).update({
+        [field]: increment,
+        updatedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error(`[ClientStore] Error incrementing ${field}:`, err.message);
+    }
   }
 
   async logActivity(userId, activity) {
-    const data = await this._readData();
-    if (!data[userId]) return;
-    const activities = data[userId].activities || [];
-    activities.unshift({
-      id: Date.now(),
-      timestamp: new Date().toISOString(),
-      ...activity
-    });
-    data[userId].activities = activities.slice(0, 50); // Keep last 50
-    await this._writeData(data);
+    try {
+      const id = activity.id?.toString() || Date.now().toString();
+      await this.collection.doc(userId).collection('activities').doc(id).set({
+        timestamp: new Date().toISOString(),
+        ...activity
+      });
+    } catch (err) {
+      console.error(`[ClientStore] Error logging activity:`, err.message);
+    }
+  }
+
+  async addActivity(userId, activity) {
+    return this.logActivity(userId, activity);
+  }
+
+  async addProcessedMessage(userId, messageId) {
+    return this.recordProcessedMessage(userId, messageId);
+  }
+
+  async addPendingDraft(userId, draft) {
+    try {
+      const id = draft.draftId || Date.now().toString();
+      await this.collection.doc(userId).collection('pendingDrafts').doc(id).set(draft, { merge: true });
+    } catch (err) {
+      console.error(`[ClientStore] Error adding pending draft:`, err.message);
+    }
   }
 
   async deleteClient(userId) {
-    const data = await this._readData();
-    if (data[userId]) {
-      delete data[userId];
-      await this._writeData(data);
+    try {
+      await this.collection.doc(userId).delete();
+    } catch (err) {
+      console.error(`[ClientStore] Error deleting client ${userId}:`, err.message);
+    }
+  }
+
+  async updateHeartbeat(userId) {
+    try {
+      await this.collection.doc(userId).update({
+        lastHeartbeat: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error(`[ClientStore] Error updating heartbeat:`, err.message);
+    }
+  }
+
+  /**
+   * For worker: only active clients with tokens
+   */
+  async getActiveClients() {
+    try {
+      const snapshot = await this.collection
+        .where('workerActive', '==', true)
+        .get();
+      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (err) {
+      console.error(`[ClientStore] Error listing active clients:`, err.message);
+      return [];
+    }
+  }
+
+  /**
+   * For admin: only pending requests
+   */
+  async getPendingClients() {
+    try {
+      const snapshot = await this.collection
+        .where('status', '==', 'pending_approval')
+        .get();
+      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (err) {
+      console.error(`[ClientStore] Error listing pending clients:`, err.message);
+      return [];
     }
   }
 
   async listClients() {
-    const data = await this._readData();
-    return Object.values(data);
+    try {
+      const snapshot = await this.collection.get();
+      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (err) {
+      console.error(`[ClientStore] Error listing clients:`, err.message);
+      return [];
+    }
+  }
+
+  async _readData() {
+    const clients = await this.listClients();
+    return clients.reduce((acc, c) => ({ ...acc, [c.id]: c }), {});
   }
 }

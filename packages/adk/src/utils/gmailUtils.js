@@ -1,0 +1,82 @@
+export function getBodyText(payload) {
+  let bodyText = "";
+  if (payload.parts) {
+    const textPart = payload.parts.find(p => p.mimeType === 'text/plain');
+    if (textPart && textPart.body && textPart.body.data) {
+      bodyText = Buffer.from(textPart.body.data, 'base64').toString();
+    } else {
+      // Recurse for nested multipart
+      for (const part of payload.parts) {
+        if (part.parts) {
+          const nested = getBodyText(part);
+          if (nested) return nested;
+        }
+      }
+    }
+  } else if (payload.body && payload.body.data) {
+    bodyText = Buffer.from(payload.body.data, 'base64').toString();
+  }
+  return bodyText;
+}
+
+export function extractEmail(from) {
+  const match = from.match(/<(.+)>/);
+  return match ? match[1].toLowerCase() : from.toLowerCase();
+}
+
+export function extractName(from) {
+  const email = extractEmail(from);
+  return from.replace(/<.+>/, '').trim() || email;
+}
+
+export function makeEmail(to, from, subject, message, messageId, attachments = []) {
+  const isReply = messageId && messageId.trim().length > 0;
+  const subjectLine = isReply && !subject.toLowerCase().startsWith('re:') ? `Re: ${subject.trim()}` : subject.trim();
+  
+  if (attachments.length === 0) {
+    const str = [
+      `To: ${to.trim()}`,
+      `From: ${from.trim()}`,
+      `Subject: ${subjectLine}`,
+      isReply ? `In-Reply-To: ${messageId.trim()}` : '',
+      isReply ? `References: ${messageId.trim()}` : '',
+      `MIME-Version: 1.0`,
+      `Content-Type: text/plain; charset="UTF-8"`,
+      '',
+      message,
+    ].filter(line => line && line.trim().length > 0).join('\r\n');
+    return Buffer.from(str).toString('base64url');
+  }
+
+  // Multipart MIME
+  const boundary = `----=_Part_${Date.now()}`;
+  const lines = [
+    `To: ${to.trim()}`,
+    `From: ${from.trim()}`,
+    `Subject: ${subjectLine}`,
+    isReply ? `In-Reply-To: ${messageId.trim()}` : null,
+    isReply ? `References: ${messageId.trim()}` : null,
+    `MIME-Version: 1.0`,
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    `Content-Type: text/plain; charset="UTF-8"`,
+    '',
+    message,
+  ];
+
+  for (const attachment of attachments) {
+    // attachment = { filename, contentType, base64Data }
+    lines.push(`--${boundary}`);
+    lines.push(`Content-Type: ${attachment.contentType}; name="${attachment.filename}"`);
+    lines.push(`Content-Disposition: attachment; filename="${attachment.filename}"`);
+    lines.push(`Content-Transfer-Encoding: base64`);
+    lines.push('');
+    lines.push(attachment.base64Data);
+  }
+
+  lines.push(`--${boundary}--`);
+
+  const rawMime = lines.filter(line => line !== null && line !== undefined).join('\r\n');
+  return Buffer.from(rawMime).toString('base64url');
+}
