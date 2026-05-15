@@ -114,7 +114,7 @@ export async function saveBusinessContext(businessContext: any) {
 }
 
 export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
-  const client = await store.getClient(MOCK_USER_ID);
+  const client = await store.getClientWithActivities(MOCK_USER_ID);
   
   // 1. Generalize the new rule using Gemini (Skip if empty)
   let finalRule = ruleText;
@@ -153,11 +153,11 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         learnedRules.push({
           id: `rule_${Date.now()}`,
           createdAt: new Date().toISOString(),
-          rule: ruleText,
+          rule: finalRule,
           source: "user_amber_card_response"
         });
         await store.saveClient(MOCK_USER_ID, { learnedRules });
-        console.log(`[submitContextRule] Saved permanent rule: ${ruleText}`);
+        console.log(`[submitContextRule] Saved permanent rule: ${finalRule}`);
       } else {
         console.log(`[submitContextRule] Detected transient override. Not saving as rule.`);
       }
@@ -166,19 +166,11 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
       if (!validation.isComplete) {
         console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
         
-        const currentActivities = (client.activities || []).map((a: any) => {
-          if (a.id === activityId) {
-            return {
-              ...a,
-              missingContext: analysis.missingContext,
-              requirements: validation.remaining
-            };
-          }
-          return a;
-        });
-
-        await store.saveClient(MOCK_USER_ID, { 
-          activities: currentActivities 
+        // OPTIMIZED: Update only the target activity document
+        await store.addActivity(MOCK_USER_ID, {
+          ...activity,
+          missingContext: analysis.missingContext,
+          requirements: validation.remaining
         });
         
         revalidatePath('/');
@@ -246,33 +238,31 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           }
         });
 
-        const pending = client.pendingDrafts || [];
-        pending.push({
+        // OPTIMIZED: Differential subcollection updates
+        await store.addPendingDraft(MOCK_USER_ID, {
           draftId: draftRes.data.id,
           threadId: activity.threadId,
           subject: activity.subject
         });
 
-        await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
-        
         // 7. Success Cleanup: Delete the Amber Card and mark thread as DRAFTED
         const draftedThreads = client.draftedThreads || [];
         if (!draftedThreads.includes(activity.threadId)) {
           draftedThreads.push(activity.threadId);
         }
 
-        const currentActivities = (client.activities || []).filter((a: any) => String(a.id) !== String(activityId));
-        currentActivities.unshift({
-          id: Date.now(),
-          timestamp: new Date().toISOString(),
-          category: activity.category,
-          description: `Draft created for "${activity.subject}" (Context applied)`
+        await store.saveClient(MOCK_USER_ID, { 
+          draftedThreads: draftedThreads.slice(-100)
         });
 
-        await store.saveClient(MOCK_USER_ID, { 
-          pendingDrafts: pending,
-          draftedThreads: draftedThreads.slice(-100), // Keep last 100
-          activities: currentActivities.slice(0, 50)
+        await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
+
+        // Delete the Amber Card and log success activity
+        await store.deleteActivity(MOCK_USER_ID, activityId);
+        await store.addActivity(MOCK_USER_ID, {
+          id: Date.now().toString(),
+          category: activity.category,
+          description: `Draft created for "${activity.subject}" (Context applied)`
         });
         
       }
@@ -291,7 +281,7 @@ export async function submitPositiveFeedback(activityId: number) {
 }
 
 export async function submitCorrectionRule(activityId: number, ruleText: string) {
-  const client = await store.getClient(MOCK_USER_ID);
+  const client = await store.getClientWithActivities(MOCK_USER_ID);
   
   // 1. Fetch the activity to get context
   const activities = client.activities || [];

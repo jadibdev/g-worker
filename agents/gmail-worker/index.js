@@ -44,6 +44,11 @@ async function reconcileDrafts(gmail, store, userId, client) {
         if (isSent) {
           console.log(`✅ SUCCESS: Draft for "${p.subject}" was sent. Thread: ${p.threadId}`);
           await store.incrementAnalytics(userId, 'draftsSent');
+          await store.addActivity(userId, {
+            id: `sent_${p.threadId}`,
+            category: 'SUCCESS',
+            description: `Draft for "${p.subject}" successfully sent.`
+          });
         } else {
           console.log(`🗑️ INFO: Draft for "${p.subject}" was deleted without sending. Thread: ${p.threadId}`);
         }
