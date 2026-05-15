@@ -26,11 +26,11 @@ async function reconcileDrafts(gmail, store, userId, client) {
       if (!draft) {
         const thread = await gmail.users.threads.get({ userId: 'me', id: p.threadId });
         const messages = thread.data.messages || [];
-        const isSent = messages.some(m => m.labelIds.includes('SENT'));
+        const isSent = messages.some(m => m.labelIds?.includes('SENT'));
 
         if (isSent) {
           console.log(`✅ SUCCESS: Draft for "${p.subject}" was sent.`);
-          await store.incrementAnalytics(userId, 'emailsSent');
+          await store.incrementAnalytics(userId, 'draftsSent');
         } else {
           console.log(`🗑️ INFO: Draft for "${p.subject}" was deleted without sending.`);
         }
@@ -189,6 +189,7 @@ async function runWorker() {
                 subject,
                 rfcMessageId
               });
+              await store.addProcessedMessage(userId, msg.id);
               console.log(`⚠️ Amber Card Created: ${amberId}`);
             }
           } else {

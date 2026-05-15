@@ -178,6 +178,23 @@ export class ClientStore {
     }
   }
 
+  async addActivity(userId, activity) {
+    return this.logActivity(userId, activity);
+  }
+
+  async addProcessedMessage(userId, messageId) {
+    return this.recordProcessedMessage(userId, messageId);
+  }
+
+  async addPendingDraft(userId, draft) {
+    try {
+      const id = draft.draftId || Date.now().toString();
+      await this.collection.doc(userId).collection('pendingDrafts').doc(id).set(draft, { merge: true });
+    } catch (err) {
+      console.error(`[ClientStore] Error adding pending draft:`, err.message);
+    }
+  }
+
   async deleteClient(userId) {
     try {
       await this.collection.doc(userId).delete();
