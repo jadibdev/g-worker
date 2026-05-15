@@ -3,7 +3,15 @@ import { google } from 'googleapis';
 import dotenv from 'dotenv';
 import path from 'path';
 
+import http from 'http';
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+
+// Health check server for Cloud Run
+const port = process.env.PORT || 8080;
+http.createServer((req, res) => {
+  res.writeHead(200);
+  res.end('Worker is online');
+}).listen(port);
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
