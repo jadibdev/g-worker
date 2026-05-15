@@ -23,16 +23,29 @@ async function reconcileDrafts(gmail, store, userId, client) {
     try {
       const draft = await gmail.users.drafts.get({ userId: 'me', id: p.draftId }).catch(() => null);
       
+      let isSent = false;
+      let threadId = p.threadId;
+
       if (!draft) {
+        // Draft is gone, check thread for SENT message
         const thread = await gmail.users.threads.get({ userId: 'me', id: p.threadId });
         const messages = thread.data.messages || [];
-        const isSent = messages.some(m => m.labelIds?.includes('SENT'));
+        isSent = messages.some(m => m.labelIds?.includes('SENT'));
+      } else {
+        // Draft still exists, but check if it has been tagged as SENT
+        const labels = draft.data.message?.labelIds || [];
+        if (labels.includes('SENT')) {
+          isSent = true;
+        }
+      }
+
+      if (!draft || isSent) {
 
         if (isSent) {
-          console.log(`✅ SUCCESS: Draft for "${p.subject}" was sent.`);
+          console.log(`✅ SUCCESS: Draft for "${p.subject}" was sent. Thread: ${p.threadId}`);
           await store.incrementAnalytics(userId, 'draftsSent');
         } else {
-          console.log(`🗑️ INFO: Draft for "${p.subject}" was deleted without sending.`);
+          console.log(`🗑️ INFO: Draft for "${p.subject}" was deleted without sending. Thread: ${p.threadId}`);
         }
         await store.deletePendingDraft(userId, p.draftId);
       }
@@ -170,6 +183,11 @@ async function runWorker() {
                 subject
               });
               await store.incrementAnalytics(userId, 'draftsCreated');
+              await store.addActivity(userId, {
+                id: `draft_${msg.threadId}_${Date.now()}`,
+                category: analysis.category.toUpperCase(),
+                description: `Draft created for "${subject}"`
+              });
 
               console.log(`✅ Draft Created: ${draftRes.data.id}`);
             } else {
@@ -183,6 +201,7 @@ async function runWorker() {
                 description: `Context needed for "${subject}"`,
                 missingContext: analysis.missingContext || "I need a bit more guidance on how you'd like to handle this specific lead.",
                 requirements: analysis.requirements || [],
+                body: bodyText,
                 emailId: msg.id,
                 threadId: msg.threadId,
                 sender: from,

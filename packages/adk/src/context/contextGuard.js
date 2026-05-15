@@ -15,10 +15,16 @@ export class ContextGuard {
    * @param {string} userId
    * @param {Object} activity The activity containing pending requirements
    * @param {string} userInput The text provided by the user
+   * @param {string[]} fileIds List of file IDs attached to the response
    */
-  async processResponse(userId, activity, userInput) {
+  async processResponse(userId, activity, userInput, fileIds = []) {
     const client = await this.store.getClient(userId);
     
+    // Get file names for context
+    const attachedFileNames = (client.cabinet || [])
+      .filter(f => fileIds.includes(f.id))
+      .map(f => f.name);
+
     // We assemble a specific prompt that focuses on VALIDATION
     const validationPrompt = PromptAssembler.assemble({
       userName: client.name,
@@ -29,7 +35,7 @@ export class ContextGuard {
         subject: activity.subject,
         body: `
 [ORIGINAL EMAIL]
-${activity.body}
+${activity.body || "No body content available."}
 
 [PENDING REQUIREMENTS]
 ${(activity.requirements || []).join(', ')}
@@ -37,9 +43,12 @@ ${(activity.requirements || []).join(', ')}
 [USER RESPONSE]
 ${userInput}
 
+[ATTACHED FILES]
+${attachedFileNames.length > 0 ? attachedFileNames.join(', ') : "No files attached."}
+
 INSTRUCTION: 
-Review the USER RESPONSE against the PENDING REQUIREMENTS and the ORIGINAL EMAIL.
-If the user's response satisfies ALL requirements (or they said to 'skip/send'), set requirementsMet to true.
+Review the USER RESPONSE and ATTACHED FILES against the PENDING REQUIREMENTS and the ORIGINAL EMAIL.
+If the user's response or the attached files satisfy the requirements (e.g. if Jessica asked for a 'Case Study' and the user attached 'SALES_CASE_STUDY.md'), set requirementsMet to true.
 If items are still missing, set requirementsMet to false and list ONLY the remaining items in 'requirements'.
 Address the user directly in 'missingContext' to explain what you still need.
 `

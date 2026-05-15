@@ -144,7 +144,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
       const guard = new ContextGuard(gemini, store);
 
       // 3. Validate context completeness and intent (Transient vs Rule)
-      const validation = await guard.processResponse(MOCK_USER_ID, activity, ruleText);
+      const validation = await guard.processResponse(MOCK_USER_ID, activity, ruleText, fileIds);
       const analysis = validation.analysis;
 
       // 4. Save as a PERMANENT rule only if the AI says it's not a one-time override
