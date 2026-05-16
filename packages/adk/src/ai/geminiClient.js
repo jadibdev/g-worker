@@ -29,7 +29,7 @@ export class GeminiClient {
         },
         draftResponse: {
           type: "string",
-          description: "If actionable, draft a professional, concise reply. IMPORTANT: Never state 'I have attached my resume' or similar if the file is missing from THE CABINET. NEVER offer calendar availability unless the sender explicitly asks to meet or chat. Use professional formatting with double newlines.",
+          description: "If actionable, draft a professional, concise reply. IMPORTANT: Never state 'I have attached my resume' or similar if the file is missing from THE CABINET. NEVER offer calendar availability unless the sender explicitly asks to meet or chat. Use professional formatting with double newlines between paragraphs, but ensure the signature block has NO blank lines between the sign-off and the name (e.g., 'Best Regards,\\nMJ' is correct, NOT 'Best Regards,\\n\\nMJ').",
         },
         confidenceLevel: {
           type: "string",
