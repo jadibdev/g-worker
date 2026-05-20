@@ -15,12 +15,14 @@ import Cabinet from '../components/Cabinet';
 import { uploadToCabinet } from './cabinetActions';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
+import InternBadgeModal from '../components/InternBadgeModal';
 import { getClientData, updateWorkerStatus, saveBusinessContext } from './actions';
 
 export default function Home() {
   const [workerActive, setWorkerActive] = useState(true);
   const [clientData, setClientData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [showBadgeModal, setShowBadgeModal] = useState(false);
 
   const fetchData = () => {
     getClientData().then(data => {
@@ -98,12 +100,12 @@ export default function Home() {
               </p>
               <div className={styles.ctaWrapper}>
                  {isApproved && <p className={styles.approvedBadge}>✓ Access Approved</p>}
-                 <GoogleSignInButton 
-                    disabled={!isApproved} 
-                    onClick={() => {
-                      if (isApproved) window.location.href = '/api/auth/google';
-                    }} 
-                 />
+                  <GoogleSignInButton 
+                     disabled={!isApproved} 
+                     onClick={() => {
+                       if (isApproved) setShowBadgeModal(true);
+                     }} 
+                  />
               </div>
             </div>
           )}
@@ -175,6 +177,14 @@ export default function Home() {
           </section>
         </>
       </main>
+
+      <InternBadgeModal 
+        isOpen={showBadgeModal}
+        onConfirm={() => {
+          window.location.href = '/api/auth/google';
+        }}
+        onClose={() => setShowBadgeModal(false)}
+      />
     </div>
   );
 }
