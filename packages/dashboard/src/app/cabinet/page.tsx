@@ -54,7 +54,7 @@ export default function CabinetPage() {
           <StatusDot 
             status={clientData?.isWorkerLive ? 'active' : 'paused'} 
             label={clientData?.isWorkerLive 
-              ? `Your worker is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
+              ? `Your intern is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
               : 'Your worker is offline'} 
           />
         </header>

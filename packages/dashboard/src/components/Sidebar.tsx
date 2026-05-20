@@ -56,7 +56,7 @@ export default function Sidebar({
       </div>
       <div className={styles.bottom}>
         <div className={styles.statusBox}>
-          <span className={styles.statusLabel}>WORKER STATUS</span>
+          <span className={styles.statusLabel}>INTERN STATUS</span>
           <ToggleSwitch checked={isWorkerLive && agentActive} onChange={onToggleAgent} disabled={disabled} />
           <div className={styles.statusIndicator}>
             <StatusDot 
