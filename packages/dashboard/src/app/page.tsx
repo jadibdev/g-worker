@@ -89,9 +89,12 @@ export default function Home() {
             </>
           ) : (
             <div className={styles.previewHeader}>
-              <h2 className={styles.welcome}>The Foundational Worker</h2>
+              <div className={styles.titleGroup}>
+                <h2 className={styles.welcome}>The Foundational Intern</h2>
+                <span className={styles.workerLabel}>Worker 1</span>
+              </div>
               <p className={styles.subtext}>
-                Email is the center of your business operations, where every opportunity begins. The Foundational Worker is the first of many specialized agents, serving as the essential starting point for your autonomous team. It securely monitors your Gmail to categorize incoming requests and draft replies—forming the critical bedrock that all future workers will build upon.
+                Email is the center of your business operations, where every opportunity begins. The Foundational Intern is the first of many specialized agents, serving as the essential starting point for your autonomous team. It securely monitors your Gmail to categorize incoming requests, draft replies and attach relevant documents—forming the critical bedrock that all future workers will build upon.
               </p>
               <div className={styles.ctaWrapper}>
                  {isApproved && <p className={styles.approvedBadge}>✓ Access Approved</p>}
@@ -162,9 +165,9 @@ export default function Home() {
               ) : (
                 <p className={styles.emptyFeed}>
                   {!isAuthenticated 
-                    ? "Sign in to hire this worker on an internship basis for 7 to 10 days at $0 and evaluate if they are a good fit for your business."
+                    ? "Sign in to hire this intern for 50 emails or 14 days, whichever comes first, at $0 and evaluate if they are a good fit for your business."
                     : emailsAnalyzed > 0
-                      ? "Your worker checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
+                      ? "Your intern checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
                       : "Drafts will appear here as they are created."}
                 </p>
               )}
