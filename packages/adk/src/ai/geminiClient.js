@@ -29,7 +29,7 @@ export class GeminiClient {
         },
         draftResponse: {
           type: "string",
-          description: "If actionable, draft a professional, concise reply. IMPORTANT: Never state 'I have attached my resume' or similar if the file is missing from THE CABINET. NEVER offer calendar availability unless the sender explicitly asks to meet or chat. Use professional formatting with double newlines.",
+          description: "If actionable, draft a professional, concise reply. IMPORTANT: Never state 'I have attached my resume' or similar if the file is missing from THE CABINET. NEVER offer calendar availability unless the sender explicitly asks to meet or chat. Use professional formatting with double newlines between paragraphs, but ensure the signature block has NO blank lines between the sign-off and the name (e.g., 'Best Regards,\nMJ' is correct, NOT 'Best Regards,\n\nMJ').",
         },
         confidenceLevel: {
           type: "string",
@@ -37,7 +37,7 @@ export class GeminiClient {
         },
         missingContext: {
           type: "string",
-          description: "If confidenceLevel is LOW, explain exactly what info or FILE you need from the user. IMPORTANT: If the user just provided some but not all items, start by acknowledging what you GOT (e.g. 'Got the resume!') before listing what is still missing. Address them directly as 'you'."
+          description: "If confidenceLevel is LOW, explain exactly what info or FILE you need from the user. IMPORTANT: If the user just provided some but not all items, start by acknowledging what you GOT. If confidenceLevel is LOW because you are unsure of the sensitivity of the request (e.g., internal jargon or legal docs), explicitly state that you have the files ready in the Cabinet but want to confirm authorization before sending. Address them directly as 'you'."
         },
         requirements: {
           type: "array",
@@ -51,7 +51,7 @@ export class GeminiClient {
         attachments: {
           type: "array",
           items: { type: "string" },
-          description: "An array of exact filenames (e.g. 'RESUME.pdf') from THE CABINET that must be attached to this email response."
+          description: "An array of exact filenames (e.g. 'RESUME.pdf') from THE CABINET that must be attached to this email response. CRITICAL: Even if the user provides a short override command (e.g., 'proceed' or 'grab context'), you MUST still explicitly list the required exact filenames in this array. Do not assume context replaces the need to list the files here."
         },
         isTransient: {
           type: "boolean",

@@ -38,13 +38,13 @@ export function makeEmail(to, from, subject, message, messageId, attachments = [
       `To: ${to.trim()}`,
       `From: ${from.trim()}`,
       `Subject: ${subjectLine}`,
-      isReply ? `In-Reply-To: ${messageId.trim()}` : '',
-      isReply ? `References: ${messageId.trim()}` : '',
+      isReply ? `In-Reply-To: ${messageId.trim()}` : null,
+      isReply ? `References: ${messageId.trim()}` : null,
       `MIME-Version: 1.0`,
       `Content-Type: text/plain; charset="UTF-8"`,
       '',
       message,
-    ].filter(line => line && line.trim().length > 0).join('\r\n');
+    ].filter(line => line !== null && line !== undefined).join('\r\n');
     return Buffer.from(str).toString('base64url');
   }
 

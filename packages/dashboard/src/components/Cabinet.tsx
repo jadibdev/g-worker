@@ -63,9 +63,8 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <div>
-          <h3 className={styles.title}>The Cabinet</h3>
-          <p className={styles.subtitle}>Secure storage for your professional assets and golden documents.</p>
+        <div className={styles.headerText}>
+          <p className={styles.subtitle}>Build your intern's brain. The more context and historical documents you provide, the smarter and more autonomous your worker becomes.</p>
         </div>
         <div className={styles.uploadBtnWrapper}>
           <label className={`${styles.uploadBtn} ${(isUploading || disabled) ? styles.disabled : ''}`}>
@@ -105,8 +104,8 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
           ))
         ) : (
           <div className={styles.empty}>
-            <p>Your Cabinet is empty.</p>
-            <p className={styles.emptySub}>Upload your Resume, MSA, or Rate Cards here so your worker can use them.</p>
+            <p className={styles.emptyTitle}>No context provided yet.</p>
+            <p className={styles.emptySub}>Upload your core business documents here to start training your worker.</p>
           </div>
         )}
       </div>

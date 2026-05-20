@@ -4,11 +4,12 @@ export class ClientStore {
   constructor() {
     const isLocal = process.env.NODE_ENV !== 'production';
     
-    // Force explicit credentials and use REST for local dev to bypass Windows gRPC hangs
+    // Force REST mode in both local and production serverless environments.
+    // gRPC can cause connection hangs in Next.js Server Actions on Cloud Run.
     this.db = new Firestore({
       projectId: process.env.GOOGLE_CLOUD_PROJECT,
       keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
-      preferRest: isLocal
+      preferRest: true
     });
     this.collection = this.db.collection('clients');
   }
