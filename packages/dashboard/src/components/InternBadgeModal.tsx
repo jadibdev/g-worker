@@ -29,22 +29,6 @@ export default function InternBadgeModal({ isOpen, onConfirm, onClose }: InternB
               <span className={styles.description}>Gmail access to read and draft emails</span>
             </div>
           </div>
-
-          <div className={styles.item}>
-            <span className={styles.icon}>✅</span>
-            <div className={styles.details}>
-              <span className={styles.label}>A key to the filing cabinet</span>
-              <span className={styles.description}>Google Drive access to read context and pricing sheets</span>
-            </div>
-          </div>
-
-          <div className={styles.item}>
-            <span className={styles.icon}>✅</span>
-            <div className={styles.details}>
-              <span className={styles.label}>A view of the schedule</span>
-              <span className={styles.description}>Calendar access to manage invites and prevent double-booking</span>
-            </div>
-          </div>
         </div>
 
         <div className={styles.actions}>
