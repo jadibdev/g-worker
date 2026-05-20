@@ -29,12 +29,12 @@ export default function AccessRequestCard({ status, onEmailSubmit }: AccessReque
   return (
     <div className={styles.card}>
       <h3 className={styles.title}>
-        {isPending ? "Access Request Pending" : "Foundational Worker"}
+        {isPending ? "Access Request Pending" : "Foundational Intern"}
       </h3>
       <p className={styles.body}>
         {isPending 
-          ? "We've received your request! We manually approve each worker to ensure secure Gmail connectivity. We'll notify you once your access is granted."
-          : "Sign-in is currently restricted to approved businesses. Enter your Gmail address below to request access to The Foundational Worker."}
+          ? "We've received your request! We manually approve each intern to ensure secure Gmail connectivity. We'll notify you once your access is granted."
+          : "Sign-in is currently restricted to approved businesses. Enter your Gmail address below to request access to The Foundational Intern."}
       </p>
 
       {!isPending ? (
@@ -53,13 +53,13 @@ export default function AccessRequestCard({ status, onEmailSubmit }: AccessReque
             className={styles.submitBtn}
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Sending..." : "Contact Worker"}
+            {isSubmitting ? "Sending..." : "Contact Intern"}
           </button>
         </form>
       ) : (
         <div className={styles.pendingStatus}>
           <span className={styles.pendingDot}></span>
-          <span className={styles.pendingText}>Waiting for worker access...</span>
+          <span className={styles.pendingText}>Waiting for intern access...</span>
         </div>
       )}
     </div>
