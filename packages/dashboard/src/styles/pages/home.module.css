@@ -43,6 +43,32 @@
   word-spacing: 0.15em;
 }
 
+.titleGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.titleGroup .welcome {
+  margin-bottom: 0;
+}
+
+.workerLabel {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--ls-caps);
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: rgba(212, 163, 89, 0.1);
+  color: var(--color-text-accent);
+  border: 1px solid rgba(212, 163, 89, 0.25);
+  font-weight: var(--fw-semibold);
+}
+
 .welcomeCardWrapper {
   margin-bottom: var(--space-2xl);
   animation: fadeIn var(--duration-med) var(--ease-out);
