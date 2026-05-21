@@ -91,10 +91,8 @@ export default function Home() {
             </>
           ) : (
             <div className={styles.previewHeader}>
-              <div className={styles.titleGroup}>
-                <h2 className={styles.welcome}>The Foundational Intern</h2>
-                <span className={styles.workerLabel}>Worker 1</span>
-              </div>
+              <h2 className={styles.welcome}>The Foundational Intern</h2>
+              <span className={styles.workerLabel}>Worker 1</span>
               <p className={styles.subtext}>
                 Email is the center of your business operations, where every opportunity begins. The Foundational Intern is the first of many specialized agents, serving as the essential starting point for your autonomous team. It securely monitors your Gmail to categorize incoming requests, draft replies and attach relevant documents—forming the critical bedrock that all future workers will build upon.
               </p>
