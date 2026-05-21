@@ -40,23 +40,56 @@
 
 .actions {
   display: flex;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
 }
 
-.iconBtn {
-  background: none;
-  border: none;
+.pillBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
   cursor: pointer;
-  font-size: 1.1rem;
-  padding: 4px;
-  border-radius: var(--radius-sm);
-  transition: background var(--duration-fast) var(--ease-out);
-  opacity: 0.6;
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
-.iconBtn:hover {
+.pillBtn:hover {
   background: var(--color-bg-elevated);
-  opacity: 1;
+  color: var(--color-text-primary);
+  border-color: var(--color-text-accent);
+}
+
+.approve {
+  border-color: var(--color-border);
+}
+
+.approve:hover {
+  background: hsla(142, 60%, 15%, 0.2);
+  border-color: hsl(142, 60%, 45%);
+  color: hsl(142, 70%, 75%);
+}
+
+.approved {
+  background: hsla(142, 60%, 20%, 0.35);
+  border-color: hsl(142, 60%, 40%);
+  color: hsl(142, 70%, 75%);
+  cursor: not-allowed;
+}
+
+.teach {
+  border-color: var(--color-border);
+}
+
+.teach:hover {
+  background: hsla(38, 60%, 15%, 0.2);
+  border-color: var(--color-text-accent);
+  color: var(--color-text-accent);
 }
 
 .savedBadge {
@@ -64,6 +97,7 @@
   font-size: var(--fs-xs);
   color: var(--color-text-accent);
   font-weight: var(--fw-bold);
+  align-self: center;
 }
 
 .description {

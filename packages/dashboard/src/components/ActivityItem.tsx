@@ -15,11 +15,11 @@ export default function ActivityItem({ id, category, description, timestamp }: A
   const [isCorrecting, setIsCorrecting] = useState(false);
   const [correction, setCorrection] = useState('');
   const [status, setStatus] = useState<'idle' | 'saved'>('idle');
+  const [isApproved, setIsApproved] = useState(false);
 
   const handlePositive = async () => {
     await submitPositiveFeedback(id);
-    setStatus('saved');
-    setTimeout(() => setStatus('idle'), 2000);
+    setIsApproved(true);
   };
 
   const handleSaveCorrection = async () => {
@@ -38,12 +38,20 @@ export default function ActivityItem({ id, category, description, timestamp }: A
           {category}
         </span>
         <div className={styles.actions}>
-          {status === 'saved' ? (
+          {isApproved ? (
+            <button className={`${styles.pillBtn} ${styles.approved}`} disabled>
+              ✓ Approved
+            </button>
+          ) : status === 'saved' ? (
             <span className={styles.savedBadge}>✓ Saved</span>
           ) : (
             <>
-              <button className={styles.iconBtn} onClick={handlePositive} title="Good draft">👍</button>
-              <button className={styles.iconBtn} onClick={() => setIsCorrecting(!isCorrecting)} title="Correct this">✏️</button>
+              <button className={`${styles.pillBtn} ${styles.approve}`} onClick={handlePositive} title="Approve draft">
+                ✓ Approve
+              </button>
+              <button className={`${styles.pillBtn} ${styles.teach}`} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach intern">
+                🎓 Teach Intern
+              </button>
             </>
           )}
         </div>
@@ -56,7 +64,7 @@ export default function ActivityItem({ id, category, description, timestamp }: A
         <div className={styles.correctionBox}>
           <textarea
             className={styles.input}
-            placeholder="What should the worker know for next time? (e.g. 'Always offer a 10% discount to commercial leads')"
+            placeholder="What should the intern know for next time? (e.g. 'Always offer a 10% discount to commercial leads')"
             value={correction}
             onChange={(e) => setCorrection(e.target.value)}
             rows={2}
@@ -70,3 +78,4 @@ export default function ActivityItem({ id, category, description, timestamp }: A
     </div>
   );
 }
+
