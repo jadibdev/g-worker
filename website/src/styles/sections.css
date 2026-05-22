@@ -581,3 +581,80 @@
     padding: var(--space-xs) var(--space-sm);
   }
 }
+
+/* --- No Credit Card Badge --- */
+.no-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--color-text-secondary);
+}
+
+.no-card-badge__icon {
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-accent);
+}
+
+.hero__cta-container,
+.paths__cta-container,
+.cta__cta-container {
+  display: flex;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.hero__cta-container {
+  align-items: flex-start;
+}
+
+.paths__cta-container {
+  align-items: flex-start;
+  margin-top: var(--space-md);
+}
+
+.cta__cta-container {
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.hero__cta-primary-wrapper,
+.paths__cta-primary-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.cta__cta-primary-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 768px) {
+  .hero__cta-container,
+  .paths__cta-container,
+  .cta__cta-container {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .hero__cta-primary-wrapper,
+  .paths__cta-primary-wrapper,
+  .cta__cta-primary-wrapper {
+    align-items: center;
+    width: 100%;
+  }
+
+  .hero__cta-container .btn,
+  .paths__cta-container .btn,
+  .cta__cta-container .btn {
+    width: 100%;
+    text-align: center;
+  }
+}

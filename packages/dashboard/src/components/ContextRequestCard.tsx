@@ -83,7 +83,11 @@ export default function ContextRequestCard({ activity, cabinetItems = [] }: Cont
       <h4 className={styles.subject}>Context needed for "{activity.subject}"</h4>
 
       <div className={styles.missingInfo}>
-        <p className={styles.missingInfoText}>"{activity.missingContext}"</p>
+        <p className={styles.missingInfoText}>
+          "{!activity.missingContext || activity.missingContext === 'null'
+            ? 'I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?'
+            : activity.missingContext}"
+        </p>
       </div>
 
       {selectedFileIds.length > 0 && (

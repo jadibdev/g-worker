@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import '../styles/global.css';
 import '../styles/sections.css';
 const brandName = 'Plaintext Ops';
+const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'http://localhost:3000';
 ---
 
 <Base title="Plaintext Ops — Practical Workflow Builds for Your Business">
@@ -11,7 +12,7 @@ const brandName = 'Plaintext Ops';
 <nav class="nav" id="nav">
   <div class="container nav__inner">
     <a href="/" class="nav__logo"><span class="logo__plain">plaintext</span><span class="logo__ops">ops</span></a>
-    <a href="#start" class="btn btn--primary nav__cta">Hire Your First Intern</a>
+    <a href={dashboardUrl} class="btn btn--primary nav__cta">Hire Your First Intern</a>
   </div>
 </nav>
 
@@ -34,7 +35,20 @@ const brandName = 'Plaintext Ops';
       It starts with a walkthrough. It continues with your first intern.
     </p>
     <div class="hero__actions reveal">
-      <a href="#book" class="btn btn--primary">Book a Free Ops Walkthrough</a>
+      <div class="hero__cta-container">
+        <div class="hero__cta-primary-wrapper">
+          <a href={dashboardUrl} class="btn btn--primary">Hire Your First Intern</a>
+          <div class="no-card-badge">
+            <svg class="no-card-badge__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="20" height="14" x="2" y="5" rx="2"/>
+              <line x1="2" y1="10" x2="22" y2="10"/>
+              <line x1="2" y1="2" x2="22" y2="22"/>
+            </svg>
+            <span>No credit card required</span>
+          </div>
+        </div>
+        <a href="#book" class="btn btn--ghost">Book a Free Ops Walkthrough</a>
+      </div>
     </div>
   </div>
 </section>
@@ -170,7 +184,20 @@ const brandName = 'Plaintext Ops';
           <li>Learns from your history to build custom context</li>
           <li>Simple salary model: Base floor + per-task fee</li>
         </ul>
-        <a href="#book" class="btn btn--primary">Book Your Walkthrough</a>
+        <div class="paths__cta-container">
+          <div class="paths__cta-primary-wrapper">
+            <a href={dashboardUrl} class="btn btn--primary">Hire Your First Intern</a>
+            <div class="no-card-badge">
+              <svg class="no-card-badge__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="20" height="14" x="2" y="5" rx="2"/>
+                <line x1="2" y1="10" x2="22" y2="10"/>
+                <line x1="2" y1="2" x2="22" y2="22"/>
+              </svg>
+              <span>No credit card required</span>
+            </div>
+          </div>
+          <a href="#book" class="btn btn--ghost">Book Your Walkthrough</a>
+        </div>
       </div>
     </div>
   </div>
@@ -307,8 +334,21 @@ const brandName = 'Plaintext Ops';
     <p class="reveal">
       No pitch. No obligation. If AI is not the answer, I will say so.
     </p>
-    <div class="cta__actions cta__actions--dual reveal">
-      <a href="mailto:hello@plaintextops.com" class="btn btn--primary">Book a Free Walkthrough</a>
+    <div class="cta__actions reveal">
+      <div class="cta__cta-container">
+        <div class="cta__cta-primary-wrapper">
+          <a href={dashboardUrl} class="btn btn--primary">Hire Your First Intern</a>
+          <div class="no-card-badge">
+            <svg class="no-card-badge__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="20" height="14" x="2" y="5" rx="2"/>
+              <line x1="2" y1="10" x2="22" y2="10"/>
+              <line x1="2" y1="2" x2="22" y2="22"/>
+            </svg>
+            <span>No credit card required</span>
+          </div>
+        </div>
+        <a href="mailto:hello@plaintextops.com" class="btn btn--ghost">Book a Free Walkthrough</a>
+      </div>
     </div>
     <p class="cta__note reveal">
       Or email directly — <a href="mailto:hello@plaintextops.com">hello@plaintextops.com</a>

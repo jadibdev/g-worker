@@ -219,6 +219,31 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           }
         }
 
+        // --- NEW: AI-DETECTED ATTACHMENTS ---
+        // Ensure any files the AI wanted to attach (returned in analysis.attachments) are also attached
+        const aiAttachments = analysis.attachments || [];
+        for (const filename of aiAttachments) {
+          // Avoid duplicating files already attached
+          if (attachments.some(a => a.filename === filename)) continue;
+          
+          const fileItem = (client.cabinet || []).find((i: any) => i.name === filename);
+          if (fileItem) {
+            try {
+              const fileBuffer = await cabinet.downloadFile(MOCK_USER_ID, fileItem.storageName);
+              if (fileBuffer) {
+                console.log(`[SmartAttach] Attaching AI-selected file: ${fileItem.name}`);
+                attachments.push({
+                  filename: fileItem.name,
+                  contentType: 'application/pdf',
+                  base64Data: fileBuffer.toString('base64')
+                });
+              }
+            } catch (err: any) {
+              console.error(`[submitContextRule] AI Attachment failed:`, err.message);
+            }
+          }
+        }
+
         const rawMessage = GmailUtils.makeEmail(
           GmailUtils.extractEmail(activity.sender), 
           "me", 

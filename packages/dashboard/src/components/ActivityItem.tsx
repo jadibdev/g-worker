@@ -2,7 +2,7 @@ import { useState } from 'react';
 import styles from '../styles/components/activity-item.module.css';
 import { submitPositiveFeedback, submitCorrectionRule } from '../app/actions';
 
-export type CategoryType = 'LEAD' | 'SUPPORT' | 'INQUIRY' | 'INTERNAL' | 'NEWSLETTER' | 'UNKNOWN';
+export type CategoryType = 'LEAD' | 'SUPPORT' | 'INQUIRY' | 'INTERNAL' | 'NEWSLETTER' | 'UNKNOWN' | 'SUCCESS' | 'SYSTEM';
 
 interface ActivityItemProps {
   id: number;
@@ -38,7 +38,15 @@ export default function ActivityItem({ id, category, description, timestamp }: A
           {category}
         </span>
         <div className={styles.actions}>
-          {isApproved ? (
+          {category.toUpperCase() === 'SUCCESS' || category.toUpperCase() === 'SYSTEM' ? (
+            status === 'saved' ? (
+              <span className={styles.savedBadge}>✓ Saved</span>
+            ) : (
+              <button className={styles.subtleTeach} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach intern">
+                🎓 Teach Intern
+              </button>
+            )
+          ) : isApproved ? (
             <button className={`${styles.pillBtn} ${styles.approved}`} disabled>
               ✓ Approved
             </button>

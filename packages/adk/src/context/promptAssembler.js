@@ -1,5 +1,4 @@
-import fs from 'fs';
-import path from 'path';
+import { workerIdentity } from '../prompts/workerIdentity.js';
 
 export class PromptAssembler {
   static assemble(params) {
@@ -19,18 +18,17 @@ export class PromptAssembler {
     const rules = learnedRules || [];
     const files = cabinet || [];
 
-    // Load and process identity template
-    const identityPath = path.resolve(path.dirname(import.meta.url).replace('file:///', ''), '../prompts/worker_identity.md');
-    let identity = "You are an elite AI personal assistant.";
+    // Process identity template
+    let identity = workerIdentity;
     try {
-      identity = fs.readFileSync(identityPath, 'utf8');
       identity = identity
         .replace('{{userName}}', userName || 'the user')
         .replace('{{businessName}}', biz.businessName || 'their business')
         .replace('{{industry}}', biz.industry || 'Unknown')
         .replace('{{representationMode}}', representationMode || 'individual');
     } catch (err) {
-      console.warn("Could not load worker_identity.md, falling back to default persona.");
+      console.warn("Could not process worker_identity, falling back to default persona.");
+      identity = "You are an elite AI personal assistant.";
     }
 
     return `
