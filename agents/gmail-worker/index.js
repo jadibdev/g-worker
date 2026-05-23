@@ -262,13 +262,24 @@ http.createServer(async (req, res) => {
   }
 
   try {
-    console.log(`🚀 Starting scanInbox trigger...`);
-    await scanInbox();
-    console.log(`✅ scanInbox execution completed successfully.`);
+    console.log(`🚀 Starting multi-tenant scanInbox trigger...`);
+    const activeClients = await store.getActiveClients();
+    console.log(`👥 Found ${activeClients.length} active clients to scan.`);
+    
+    // Process each client sequentially to avoid rate limits initially
+    for (const client of activeClients) {
+      try {
+        await scanInbox(client.id);
+      } catch (clientErr) {
+        console.error(`❌ Scan failed for client ${client.id}:`, clientErr.message);
+      }
+    }
+    
+    console.log(`✅ Multi-tenant scan execution completed successfully.`);
     res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('Worker completed scan');
+    res.end(`Worker completed scan for ${activeClients.length} clients`);
   } catch (err) {
-    console.error(`❌ scanInbox execution failed:`, err);
+    console.error(`❌ Global scan execution failed:`, err);
     res.writeHead(500, { 'Content-Type': 'text/plain' });
     res.end(`Worker scan failed: ${err.message}`);
   }

@@ -26,9 +26,8 @@ export async function GET(request: Request) {
     // Use the new ClientStore
     const store = new ClientStore();
     
-    // In V1, we still mock the ID as "default-user" to keep it simple,
-    // but we save the real email and name to the store.
-    const userId = "default-user";
+    // Use the email as the unique user ID (Firebase supports email strings as doc IDs)
+    const userId = email.toLowerCase();
     
     // Check if the user is already onboarded (has business context)
     const existingClient = await store.getClient(userId);
@@ -53,7 +52,14 @@ export async function GET(request: Request) {
       await store.saveClient(userId, { scanStatus: 'complete' });
     }
 
-    return NextResponse.redirect(new URL('/', request.url));
+    const response = NextResponse.redirect(new URL('/', request.url));
+    response.cookies.set('sessionId', userId, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 30 // 30 days
+    });
+    return response;
   } catch (error) {
     console.error("Auth Callback Error:", error);
     return NextResponse.redirect(new URL('/?error=auth_failed', request.url));

@@ -1,6 +1,7 @@
 'use server';
 
 import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard } from '@plaintextops/adk';
+import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
 import path from 'path';
@@ -8,7 +9,11 @@ import fs from 'fs/promises';
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
-const MOCK_USER_ID = "default-user"; // Single-user mock for MVP
+async function getUserId() {
+  const cookieStore = await cookies();
+  const sessionId = cookieStore.get('sessionId')?.value;
+  return sessionId || "default-user";
+}
 
 export async function verifyAdminPassword(password: string) {
   const secret = process.env.ADMIN_PASSWORD || 'admin123';
@@ -16,8 +21,9 @@ export async function verifyAdminPassword(password: string) {
 }
 
 export async function getClientData() {
+  const userId = await getUserId();
   noStore();
-  const client = await store.getClientWithActivities(MOCK_USER_ID);
+  const client = await store.getClientWithActivities(userId);
   
   if (client) {
     if (client.lastHeartbeat) {
@@ -41,8 +47,9 @@ export async function getClientData() {
 }
 
 export async function getMetadata() {
+  const userId = await getUserId();
   noStore();
-  const client = await store.getClientMeta(MOCK_USER_ID);
+  const client = await store.getClientMeta(userId);
   
   if (client) {
     const lastHeartbeat = client.lastHeartbeat;
@@ -55,6 +62,7 @@ export async function getMetadata() {
 
 
 export async function submitAccessRequest(email: string) {
+  const userId = await getUserId();
   let enrichment = null;
   
   try {
@@ -66,7 +74,7 @@ export async function submitAccessRequest(email: string) {
   }
 
   // 2. Save the request (with or without enrichment)
-  await store.saveClient(MOCK_USER_ID, { 
+  await store.saveClient(userId, { 
     emailRequest: email,
     status: 'pending_approval',
     businessContext: enrichment ? {
@@ -81,24 +89,28 @@ export async function submitAccessRequest(email: string) {
 }
 
 export async function updateWorkerStatus(active: boolean) {
-  await store.saveClient(MOCK_USER_ID, { workerActive: active });
+  const userId = await getUserId();
+  await store.saveClient(userId, { workerActive: active });
   revalidatePath('/');
   revalidatePath('/settings');
 }
 
 export async function updateTone(tone: string) {
-  await store.saveClient(MOCK_USER_ID, { tone });
+  const userId = await getUserId();
+  await store.saveClient(userId, { tone });
   revalidatePath('/settings');
 }
 
 export async function updateCategories(categories: Record<string, boolean>) {
-  await store.saveClient(MOCK_USER_ID, { categories });
+  const userId = await getUserId();
+  await store.saveClient(userId, { categories });
   revalidatePath('/settings');
 }
 
 export async function disconnectClient() {
+  const userId = await getUserId();
   // Soft sign-out: clear auth and status, but PRESERVE context and rules.
-  await store.saveClient(MOCK_USER_ID, { 
+  await store.saveClient(userId, { 
     refreshToken: null, 
     email: null,
     agentActive: false,
@@ -109,12 +121,14 @@ export async function disconnectClient() {
 }
 
 export async function saveBusinessContext(businessContext: any) {
-  await store.saveClient(MOCK_USER_ID, { businessContext });
+  const userId = await getUserId();
+  await store.saveClient(userId, { businessContext });
   revalidatePath('/');
 }
 
 export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
-  const client = await store.getClientWithActivities(MOCK_USER_ID);
+  const userId = await getUserId();
+  const client = await store.getClientWithActivities(userId);
   
   // 1. Generalize the new rule using Gemini (Skip if empty)
   let finalRule = ruleText;
@@ -144,7 +158,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
       const guard = new ContextGuard(gemini, store);
 
       // 3. Validate context completeness and intent (Transient vs Rule)
-      const validation = await guard.processResponse(MOCK_USER_ID, activity, ruleText, fileIds);
+      const validation = await guard.processResponse(userId, activity, ruleText, fileIds);
       const analysis = validation.analysis;
 
       // 4. Save as a PERMANENT rule only if the AI says it's not a one-time override
@@ -156,7 +170,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           rule: finalRule,
           source: "user_amber_card_response"
         });
-        await store.saveClient(MOCK_USER_ID, { learnedRules });
+        await store.saveClient(userId, { learnedRules });
         console.log(`[submitContextRule] Saved permanent rule: ${finalRule}`);
       } else {
         console.log(`[submitContextRule] Detected transient override. Not saving as rule.`);
@@ -167,7 +181,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
         
         // OPTIMIZED: Update only the target activity document
-        await store.addActivity(MOCK_USER_ID, {
+        await store.addActivity(userId, {
           ...activity,
           missingContext: analysis.missingContext,
           requirements: validation.remaining
@@ -204,7 +218,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           const fileItem = (client.cabinet || []).find((i: any) => i.id === fId);
           if (fileItem) {
             try {
-              const fileBuffer = await cabinet.downloadFile(MOCK_USER_ID, fileItem.storageName);
+              const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
               if (fileBuffer) {
                 console.log(`[SmartAttach] Attaching file: ${fileItem.name} (${fileBuffer.length} bytes)`);
                 attachments.push({
@@ -229,7 +243,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           const fileItem = (client.cabinet || []).find((i: any) => i.name === filename);
           if (fileItem) {
             try {
-              const fileBuffer = await cabinet.downloadFile(MOCK_USER_ID, fileItem.storageName);
+              const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
               if (fileBuffer) {
                 console.log(`[SmartAttach] Attaching AI-selected file: ${fileItem.name}`);
                 attachments.push({
@@ -264,7 +278,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         });
 
         // OPTIMIZED: Differential subcollection updates
-        await store.addPendingDraft(MOCK_USER_ID, {
+        await store.addPendingDraft(userId, {
           draftId: draftRes.data.id,
           threadId: activity.threadId,
           subject: activity.subject
@@ -276,15 +290,15 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           draftedThreads.push(activity.threadId);
         }
 
-        await store.saveClient(MOCK_USER_ID, { 
+        await store.saveClient(userId, { 
           draftedThreads: draftedThreads.slice(-100)
         });
 
-        await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
+        await store.incrementAnalytics(userId, 'draftsCreated');
 
         // Delete the Amber Card and log success activity
-        await store.deleteActivity(MOCK_USER_ID, activityId);
-        await store.addActivity(MOCK_USER_ID, {
+        await store.deleteActivity(userId, activityId);
+        await store.addActivity(userId, {
           id: Date.now().toString(),
           category: activity.category,
           description: `Draft created for "${activity.subject}" (Context applied)`
@@ -300,13 +314,15 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
 }
 
 export async function submitPositiveFeedback(activityId: number) {
+  const userId = await getUserId();
   // Positive signals can be logged for future reinforcement training or analytics
   console.log(`[Phase 4] Positive feedback received for activity ${activityId}`);
   revalidatePath('/');
 }
 
 export async function submitCorrectionRule(activityId: number, ruleText: string) {
-  const client = await store.getClientWithActivities(MOCK_USER_ID);
+  const userId = await getUserId();
+  const client = await store.getClientWithActivities(userId);
   
   // 1. Fetch the activity to get context
   const activities = client.activities || [];
@@ -334,7 +350,7 @@ export async function submitCorrectionRule(activityId: number, ruleText: string)
     source: "correction_loop"
   };
   learnedRules.push(newRule);
-  await store.saveClient(MOCK_USER_ID, { learnedRules });
+  await store.saveClient(userId, { learnedRules });
 
   console.log(`[Phase 4] Correction rule saved (Activity ${activityId}): ${finalRule}`);
   revalidatePath('/');

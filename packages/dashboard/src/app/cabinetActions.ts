@@ -1,9 +1,14 @@
 'use server';
 
 import { ClientStore, CabinetStore } from '@plaintextops/adk';
+import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 
-const MOCK_USER_ID = "default-user";
+async function getUserId() {
+  const cookieStore = await cookies();
+  const sessionId = cookieStore.get('sessionId')?.value;
+  return sessionId || "default-user";
+}
 const store = new ClientStore();
 const cabinet = new CabinetStore();
 
@@ -11,6 +16,7 @@ const cabinet = new CabinetStore();
  * Upload a file to the Cabinet
  */
 export async function uploadToCabinet(formData: FormData) {
+  const userId = await getUserId();
   const file = formData.get('file') as File;
   const description = formData.get('description') as string;
   const type = formData.get('type') as string || 'Other';
@@ -20,7 +26,7 @@ export async function uploadToCabinet(formData: FormData) {
   }
 
   try {
-    const client = await store.getClient(MOCK_USER_ID);
+    const client = await store.getClient(userId);
     if (!client) return { error: "Client not found" };
 
     const timestamp = Date.now();
@@ -32,7 +38,7 @@ export async function uploadToCabinet(formData: FormData) {
     
     // Upload to GCS
     await cabinet.ensureBucket();
-    const uploadRes = await cabinet.uploadFile(MOCK_USER_ID, storageName, buffer, file.type);
+    const uploadRes = await cabinet.uploadFile(userId, storageName, buffer, file.type);
     
     if (uploadRes.error) {
       throw new Error(uploadRes.error);
@@ -50,7 +56,7 @@ export async function uploadToCabinet(formData: FormData) {
 
     const currentCabinet = client.cabinet || [];
     currentCabinet.push(cabinetItem);
-    await store.saveClient(MOCK_USER_ID, { cabinet: currentCabinet });
+    await store.saveClient(userId, { cabinet: currentCabinet });
 
     revalidatePath('/');
     return { success: true, item: cabinetItem };
@@ -64,8 +70,9 @@ export async function uploadToCabinet(formData: FormData) {
  * Remove a file from the Cabinet
  */
 export async function removeFromCabinet(fileId: string) {
+  const userId = await getUserId();
   try {
-    const client = await store.getClient(MOCK_USER_ID);
+    const client = await store.getClient(userId);
     if (!client) return { error: "Client not found" };
 
     const currentCabinet = client.cabinet || [];
@@ -76,10 +83,10 @@ export async function removeFromCabinet(fileId: string) {
     }
 
     // Remove from GCS
-    await cabinet.deleteFile(MOCK_USER_ID, item.storageName);
+    await cabinet.deleteFile(userId, item.storageName);
 
     const updatedCabinet = currentCabinet.filter((i: any) => i.id !== fileId);
-    await store.saveClient(MOCK_USER_ID, { cabinet: updatedCabinet });
+    await store.saveClient(userId, { cabinet: updatedCabinet });
 
     revalidatePath('/');
     return { success: true };
@@ -93,6 +100,7 @@ export async function removeFromCabinet(fileId: string) {
  * Get all files currently in the Cabinet
  */
 export async function getCabinetItems() {
-  const client = await store.getClient(MOCK_USER_ID);
+  const userId = await getUserId();
+  const client = await store.getClient(userId);
   return client?.cabinet || [];
 }
