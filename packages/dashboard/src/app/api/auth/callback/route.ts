@@ -5,8 +5,12 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
 
+  const protocol = request.headers.get('x-forwarded-proto') || 'https';
+  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
+  const baseUrl = host ? `${protocol}://${host}` : request.url;
+
   if (!code) {
-    return NextResponse.redirect(new URL('/', request.url));
+    return NextResponse.redirect(new URL('/', baseUrl));
   }
 
   try {
@@ -52,7 +56,7 @@ export async function GET(request: Request) {
       await store.saveClient(userId, { scanStatus: 'complete' });
     }
 
-    const response = NextResponse.redirect(new URL('/', request.url));
+    const response = NextResponse.redirect(new URL('/', baseUrl));
     response.cookies.set('sessionId', userId, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -62,6 +66,6 @@ export async function GET(request: Request) {
     return response;
   } catch (error) {
     console.error("Auth Callback Error:", error);
-    return NextResponse.redirect(new URL('/?error=auth_failed', request.url));
+    return NextResponse.redirect(new URL('/?error=auth_failed', baseUrl));
   }
 }
