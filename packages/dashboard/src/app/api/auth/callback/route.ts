@@ -39,7 +39,7 @@ export async function GET(request: Request) {
     
     await store.saveClient(userId, {
       refreshToken: tokens.refresh_token,
-      agentActive: true,
+      workerActive: true,
       email: email,
       name: name,
       // Only set default tone if not already set
