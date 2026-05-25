@@ -63,7 +63,8 @@ export default function Home() {
 
   // Access Control
   const accessStatus = clientData?.status;
-  const isApproved = accessStatus === 'approved';
+  // Always allow sign-in attempts from the landing page. Approval is checked post-authentication if needed.
+  const isApproved = !isAuthenticated ? true : (accessStatus === 'approved');
   const isPending = accessStatus === 'pending_approval';
 
   return (

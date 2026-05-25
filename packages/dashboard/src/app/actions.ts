@@ -116,13 +116,15 @@ export async function disconnectClient() {
     agentActive: false,
     scanStatus: null
   });
+  
+  const cookieStore = await cookies();
+  cookieStore.delete('sessionId');
+  
   revalidatePath('/');
   revalidatePath('/settings');
 }
 
 export async function saveBusinessContext(businessContext: any) {
-  const userId = await getUserId();
-  await store.saveClient(userId, { businessContext });
   revalidatePath('/');
 }
 
