@@ -97,10 +97,11 @@ export default function Home() {
                 Email is the center of your business operations, where every opportunity begins. The Foundational Intern is the first of many specialized agents, serving as the essential starting point for your autonomous team. It securely monitors your Gmail to categorize incoming requests, draft replies and attach relevant documents—forming the critical bedrock that all future workers will build upon.
               </p>
               <div className={styles.ctaWrapper}>
+                 {isApproved && <p className={styles.approvedBadge}>✓ Access Approved</p>}
                   <GoogleSignInButton 
-                     disabled={false} 
+                     disabled={!isApproved} 
                      onClick={() => {
-                       setShowBadgeModal(true);
+                       if (isApproved) setShowBadgeModal(true);
                      }} 
                   />
               </div>
@@ -109,7 +110,7 @@ export default function Home() {
         </header>
 
         <>
-          {isAuthenticated && !isApproved && (
+          {!isAuthenticated && !isApproved && (
             <div className={styles.welcomeCardWrapper}>
               <AccessRequestCard 
                 status={accessStatus} 
@@ -121,22 +122,22 @@ export default function Home() {
             </div>
           )}
 
-          {isAuthenticated && isApproved && isScanning ? (
+          {isScanning ? (
             <div className={styles.welcomeCardWrapper}>
               <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus} />
             </div>
-          ) : isAuthenticated && isApproved && needsReview ? (
+          ) : needsReview ? (
             <div className={styles.welcomeCardWrapper}>
               <ContextReviewCard 
                 businessContext={clientData.businessContext} 
                 onSave={handleSaveContext} 
               />
             </div>
-          ) : isAuthenticated && isApproved && isFirstVisit ? (
+          ) : isAuthenticated && isFirstVisit ? (
             <div className={styles.welcomeCardWrapper}>
               <WelcomeCard isWorkerLive={clientData?.isWorkerLive} />
             </div>
-          ) : isAuthenticated && isApproved ? (
+          ) : isAuthenticated ? (
             <section className={styles.statsRow}>
               <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" />
               <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" />
@@ -144,9 +145,8 @@ export default function Home() {
             </section>
           ) : null}
 
-          {isAuthenticated && isApproved && (
-            <section className={styles.feedSection}>
-              <h4 className={styles.feedTitle}>Recent Activity</h4>
+          <section className={styles.feedSection}>
+            <h4 className={styles.feedTitle}>Recent Activity</h4>
             <div className={styles.feedList}>
               {activities.length > 0 ? (
                 activities.map((act: any) => (
@@ -172,8 +172,7 @@ export default function Home() {
                 </p>
               )}
             </div>
-            </section>
-          )}
+          </section>
         </>
       </main>
 
