@@ -117,7 +117,7 @@ export async function scanInbox(userId = "default-user") {
   const response = await gmail.users.messages.list({
     userId: 'me',
     q: 'label:INBOX -label:SENT -label:DRAFT',
-    maxResults: 30,
+    maxResults: 100,
   });
 
   const messages = response.data.messages || [];
@@ -146,7 +146,19 @@ export async function scanInbox(userId = "default-user") {
     
     const bodyText = GmailUtils.getBodyText(payload) || msgData.data.snippet || "No body content available.";
     const tone = client.tone || "Professional & Warm";
-    const enabledCategories = Object.entries(client.categories || {})
+    const defaultCategories = {
+      lead: true,
+      support: true,
+      inquiry: true,
+      newsletter: false,
+      internal: false,
+      spam: false
+    };
+    const clientCategories = (client.categories && Object.keys(client.categories).length > 0)
+      ? client.categories
+      : defaultCategories;
+
+    const enabledCategories = Object.entries(clientCategories)
       .filter(([_, enabled]) => enabled)
       .map(([key]) => key.toUpperCase());
 

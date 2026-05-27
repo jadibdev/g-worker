@@ -44,6 +44,15 @@ export async function GET(request: Request) {
       name: name,
       // Only set default tone if not already set
       tone: existingClient?.tone || 'Professional & Warm',
+      // Only set default categories if not already set
+      categories: existingClient?.categories || {
+        lead: true,
+        support: true,
+        inquiry: true,
+        newsletter: false,
+        internal: false,
+        spam: false
+      },
     });
 
     if (!hasContext) {
