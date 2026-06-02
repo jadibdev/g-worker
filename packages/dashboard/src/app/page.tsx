@@ -29,6 +29,9 @@ export default function Home() {
       setClientData(data);
       if (data) setWorkerActive(data.workerActive ?? true);
       setIsLoading(false);
+    }).catch(err => {
+      console.error("Failed to fetch client data", err);
+      setIsLoading(false);
     });
   };
 
