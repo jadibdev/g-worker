@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { GoogleOAuthClient, ClientStore, InboxScanner, GeminiClient } from '@plaintextops/adk';
+import { signSession } from '@/lib/session';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -66,7 +67,8 @@ export async function GET(request: Request) {
     }
 
     const response = NextResponse.redirect(new URL('/', baseUrl));
-    response.cookies.set('sessionId', userId, {
+    const signedSession = signSession(userId);
+    response.cookies.set('sessionId', signedSession, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       path: '/',

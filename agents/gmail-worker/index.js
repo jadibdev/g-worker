@@ -68,6 +68,20 @@ async function reconcileDrafts(gmail, store, userId, client) {
  * Fulfills a modular architecture suitable for Cloud Scheduler (HTTP triggers)
  * and future Pub/Sub webhook triggers.
  */
+function getMimeType(filename) {
+  const ext = filename.split('.').pop()?.toLowerCase();
+  switch (ext) {
+    case 'pdf': return 'application/pdf';
+    case 'doc': return 'application/msword';
+    case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case 'txt': return 'text/plain';
+    case 'png': return 'image/png';
+    case 'jpg':
+    case 'jpeg': return 'image/jpeg';
+    default: return 'application/octet-stream';
+  }
+}
+
 export async function scanInbox(userId = "default-user") {
   console.log(`=== Starting inbox scan for user: ${userId} ===`);
 
@@ -186,7 +200,7 @@ export async function scanInbox(userId = "default-user") {
           if (fileItem) {
             const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
             if (fileBuffer) {
-              attachments.push({ filename, contentType: 'application/pdf', base64Data: fileBuffer.toString('base64') });
+              attachments.push({ filename, contentType: getMimeType(filename), base64Data: fileBuffer.toString('base64') });
             }
           }
         }
@@ -266,6 +280,13 @@ export async function scanInbox(userId = "default-user") {
 http.createServer(async (req, res) => {
   console.log(`📥 [HTTP] Request received: ${req.method} ${req.url}`);
 
+  // 1. Health check route (unauthenticated for Cloud Run)
+  if (req.method === 'GET' && (req.url === '/' || req.url === '/health')) {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('ok');
+    return;
+  }
+
   if (req.url === '/webhook') {
     // Modular placeholder for future Pub/Sub webhook integration
     res.writeHead(501, { 'Content-Type': 'text/plain' });
@@ -273,28 +294,52 @@ http.createServer(async (req, res) => {
     return;
   }
 
-  try {
-    console.log(`🚀 Starting multi-tenant scanInbox trigger...`);
-    const activeClients = await store.getActiveClients();
-    console.log(`👥 Found ${activeClients.length} active clients to scan.`);
+  // 2. Scan route (authenticated)
+  if (req.url === '/scan') {
+    const apiKey = req.headers['x-api-key'] || req.headers['authorization'];
+    const expectedKey = process.env.WORKER_API_KEY;
     
-    // Process each client sequentially to avoid rate limits initially
-    for (const client of activeClients) {
-      try {
-        await scanInbox(client.id);
-      } catch (clientErr) {
-        console.error(`❌ Scan failed for client ${client.id}:`, clientErr.message);
-      }
+    if (!expectedKey) {
+      console.error("[Worker] WORKER_API_KEY environment variable is not set!");
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end('Worker configuration error');
+      return;
     }
-    
-    console.log(`✅ Multi-tenant scan execution completed successfully.`);
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end(`Worker completed scan for ${activeClients.length} clients`);
-  } catch (err) {
-    console.error(`❌ Global scan execution failed:`, err);
-    res.writeHead(500, { 'Content-Type': 'text/plain' });
-    res.end(`Worker scan failed: ${err.message}`);
+
+    if (apiKey !== expectedKey) {
+      console.warn(`[Worker] Unauthorized scan request from ${req.socket.remoteAddress}`);
+      res.writeHead(401, { 'Content-Type': 'text/plain' });
+      res.end('Unauthorized');
+      return;
+    }
+
+    try {
+      console.log(`🚀 Starting multi-tenant scanInbox trigger...`);
+      const activeClients = await store.getActiveClients();
+      console.log(`👥 Found ${activeClients.length} active clients to scan.`);
+      
+      // Process each client sequentially to avoid rate limits initially
+      for (const client of activeClients) {
+        try {
+          await scanInbox(client.id);
+        } catch (clientErr) {
+          console.error(`❌ Scan failed for client ${client.id}:`, clientErr.message);
+        }
+      }
+      
+      console.log(`✅ Multi-tenant scan execution completed successfully.`);
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end(`Worker completed scan for ${activeClients.length} clients`);
+    } catch (err) {
+      console.error(`❌ Global scan execution failed:`, err);
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end(`Worker scan failed: ${err.message}`);
+    }
+    return;
   }
+
+  res.writeHead(404, { 'Content-Type': 'text/plain' });
+  res.end('Not Found');
 }).listen(port, () => {
   console.log(`📡 Gmail Worker listening on port ${port}`);
 });

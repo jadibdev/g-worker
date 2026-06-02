@@ -3,3 +3,10 @@ node_modules
 .env
 .env.*
 .next
+gcp-key.json
+*-key.json
+client_secret_*.json
+*.pdf
+logs.txt
+logs.json
+

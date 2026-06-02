@@ -22,10 +22,10 @@ export class PromptAssembler {
     let identity = workerIdentity;
     try {
       identity = identity
-        .replace('{{userName}}', userName || 'the user')
-        .replace('{{businessName}}', biz.businessName || 'their business')
-        .replace('{{industry}}', biz.industry || 'Unknown')
-        .replace('{{representationMode}}', representationMode || 'individual');
+        .replaceAll('{{userName}}', userName || 'the user')
+        .replaceAll('{{businessName}}', biz.businessName || 'their business')
+        .replaceAll('{{industry}}', biz.industry || 'Unknown')
+        .replaceAll('{{representationMode}}', representationMode || 'individual');
     } catch (err) {
       console.warn("Could not process worker_identity, falling back to default persona.");
       identity = "You are an elite AI personal assistant.";

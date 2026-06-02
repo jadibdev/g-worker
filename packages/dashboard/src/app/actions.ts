@@ -6,18 +6,60 @@ import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
 import path from 'path';
 import fs from 'fs/promises';
+import { verifySession, signSession } from '@/lib/session';
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
+
 async function getUserId() {
   const cookieStore = await cookies();
   const sessionId = cookieStore.get('sessionId')?.value;
-  return sessionId || "default-user";
+  if (!sessionId) return "default-user";
+  
+  const verifiedId = verifySession(sessionId);
+  if (verifiedId) return verifiedId;
+  
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error("Unauthorized: Invalid session");
+  }
+  return "default-user";
+}
+
+async function verifyAdminSession() {
+  const cookieStore = await cookies();
+  const adminSession = cookieStore.get('adminSession')?.value;
+  if (!adminSession) return false;
+  
+  const verifiedId = verifySession(adminSession);
+  return verifiedId === "admin";
+}
+
+export async function isAdminAuthenticated() {
+  return await verifyAdminSession();
 }
 
 export async function verifyAdminPassword(password: string) {
-  const secret = process.env.ADMIN_PASSWORD || 'admin123';
-  return password === secret;
+  const secret = process.env.ADMIN_PASSWORD;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error("ADMIN_PASSWORD environment variable is not configured.");
+    }
+    console.warn("WARNING: ADMIN_PASSWORD environment variable is not set.");
+    return false;
+  }
+  
+  if (password === secret) {
+    const cookieStore = await cookies();
+    const signedAdmin = signSession("admin");
+    cookieStore.set('adminSession', signedAdmin, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 60 * 60 * 2 // 2 hours
+    });
+    return true;
+  }
+  return false;
 }
 
 export async function getClientData() {
@@ -125,7 +167,23 @@ export async function disconnectClient() {
 }
 
 export async function saveBusinessContext(businessContext: any) {
+  const userId = await getUserId();
+  await store.saveClient(userId, { businessContext });
   revalidatePath('/');
+}
+
+function getMimeType(filename: string): string {
+  const ext = filename.split('.').pop()?.toLowerCase();
+  switch (ext) {
+    case 'pdf': return 'application/pdf';
+    case 'doc': return 'application/msword';
+    case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case 'txt': return 'text/plain';
+    case 'png': return 'image/png';
+    case 'jpg':
+    case 'jpeg': return 'image/jpeg';
+    default: return 'application/octet-stream';
+  }
 }
 
 export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
@@ -225,7 +283,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
                 console.log(`[SmartAttach] Attaching file: ${fileItem.name} (${fileBuffer.length} bytes)`);
                 attachments.push({
                   filename: fileItem.name,
-                  contentType: 'application/pdf', 
+                  contentType: getMimeType(fileItem.name), 
                   base64Data: fileBuffer.toString('base64')
                 });
               }
@@ -250,7 +308,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
                 console.log(`[SmartAttach] Attaching AI-selected file: ${fileItem.name}`);
                 attachments.push({
                   filename: fileItem.name,
-                  contentType: 'application/pdf',
+                  contentType: getMimeType(fileItem.name),
                   base64Data: fileBuffer.toString('base64')
                 });
               }
@@ -359,6 +417,9 @@ export async function submitCorrectionRule(activityId: number, ruleText: string)
 }
 
 export async function approveClient(userId: string, initialRules: string[]) {
+  if (!(await verifyAdminSession())) {
+    throw new Error("Unauthorized");
+  }
   const client = await store.getClient(userId);
   if (!client) return;
 
@@ -384,5 +445,8 @@ export async function approveClient(userId: string, initialRules: string[]) {
 }
 
 export async function getPendingRequests() {
+  if (!(await verifyAdminSession())) {
+    throw new Error("Unauthorized");
+  }
   return store.getPendingClients();
 }

@@ -3,12 +3,22 @@
 import { ClientStore, CabinetStore } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+import { verifySession } from '@/lib/session';
 
 async function getUserId() {
   const cookieStore = await cookies();
   const sessionId = cookieStore.get('sessionId')?.value;
-  return sessionId || "default-user";
+  if (!sessionId) return "default-user";
+  
+  const verifiedId = verifySession(sessionId);
+  if (verifiedId) return verifiedId;
+  
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error("Unauthorized: Invalid session");
+  }
+  return "default-user";
 }
+
 const store = new ClientStore();
 const cabinet = new CabinetStore();
 
