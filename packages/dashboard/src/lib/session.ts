@@ -1,5 +1,8 @@
 import crypto from 'crypto';
 
+if (!process.env.SESSION_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('SESSION_SECRET must be set in production');
+}
 const SESSION_SECRET = process.env.SESSION_SECRET || 'dev_session_secret_default_32_chars_long';
 
 export function signSession(userId: string): string {

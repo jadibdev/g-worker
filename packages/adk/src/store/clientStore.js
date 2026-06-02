@@ -221,6 +221,7 @@ export class ClientStore {
     try {
       const snapshot = await this.collection
         .where('workerActive', '==', true)
+        .where('refreshToken', '!=', null)
         .get();
       return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     } catch (err) {
