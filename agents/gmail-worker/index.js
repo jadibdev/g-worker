@@ -114,6 +114,8 @@ export async function processEmail(emailData, client, deps = {}) {
   const rfcMessageId = headers.find(h => h.name === 'Message-ID')?.value || '';
   const fromEmail = GmailUtils.extractEmail(from); // renamed from toEmail for clarity
   
+  console.log(`[DEBUG LOOP] msgId=${emailData.id} threadId=${emailData.threadId} from=${from} fromEmail=${fromEmail} client.id=${client.id} isSelf=${fromEmail.toLowerCase() === client.id.toLowerCase()}`);
+  
   if (fromEmail.toLowerCase() === client.id.toLowerCase() || fromEmail.toLowerCase() === (client.email || '').toLowerCase() || fromEmail.toLowerCase() === 'me') {
     console.log(`⏭️ Ignored (Message from self: ${fromEmail})`);
     return;
@@ -121,6 +123,7 @@ export async function processEmail(emailData, client, deps = {}) {
   
   // also check if the system drafted it (sometimes Gmail labels are slow)
   const pendingDrafts = client.pendingDrafts || [];
+  console.log(`[DEBUG PENDING] pendingDrafts count=${pendingDrafts.length}. Checking msgId=${emailData.id}`);
   if (pendingDrafts.some(d => d.messageId === emailData.id || d.draftId === emailData.id || d.draftId === emailData.threadId)) {
     console.log(`⏭️ Ignored (Message is a pending draft)`);
     return;
