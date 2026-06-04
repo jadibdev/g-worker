@@ -95,11 +95,15 @@ export function decideAction(analysis, enabledCategories) {
  */
 export async function processEmail(emailData, client, deps = {}) {
   const userId = client.id;
+  const s = deps.store || store;
+  
+  // Set processed status immediately to prevent webhook race conditions
+  await s.addProcessedMessage(userId, emailData.id);
+
   if (!deps.gmail && client.refreshToken) {
     authClient.setRefreshToken(client.refreshToken);
   }
   const g = deps.gmail || google.gmail({ version: 'v1', auth: authClient.getClient() });
-  const s = deps.store || store;
   const c = deps.cabinet || cabinet;
   const gem = deps.gemini || gemini;
 
@@ -166,7 +170,6 @@ export async function processEmail(emailData, client, deps = {}) {
       requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
     });
 
-    await s.addProcessedMessage(userId, emailData.id);
     await s.addPendingDraft(userId, {
       draftId: draftRes.data.id,
       threadId: emailData.threadId,
@@ -219,11 +222,9 @@ export async function processEmail(emailData, client, deps = {}) {
       subject,
       rfcMessageId
     });
-    await s.addProcessedMessage(userId, emailData.id);
     console.log(`⚠️ Amber Card Created: ${amberId}`);
   } else {
     // IGNORE
-    await s.addProcessedMessage(userId, emailData.id);
     console.log(`⏭️ Ignored (Non-Actionable/Notification)`);
   }
 }
