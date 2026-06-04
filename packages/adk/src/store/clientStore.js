@@ -42,6 +42,7 @@ export class ClientStore {
       
       return {
         ...doc.data(),
+        id: doc.id,
         activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() }))
       };
     } catch (err) {
@@ -70,6 +71,7 @@ export class ClientStore {
       
       return {
         ...data,
+        id: doc.id,
         activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() })),
         processedMessageIds: processedSnapshot.docs.map(d => d.id),
         pendingDrafts: draftsSnapshot.docs.map(d => ({ id: d.id, ...d.data() })),

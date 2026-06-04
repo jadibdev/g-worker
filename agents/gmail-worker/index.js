@@ -12,6 +12,7 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const port = process.env.PORT || 8080;
+const PUBSUB_TOPIC = process.env.GMAIL_PUBSUB_TOPIC || 'projects/plaintextops/topics/gmail-notifications';
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
@@ -283,13 +284,13 @@ export async function scanInbox(userId = "default-user") {
     const expirationThreshold = 48 * 60 * 60 * 1000; // 48 hours
     const isWatchExpiredOrNear = !client.watchExpiration || (new Date(client.watchExpiration).getTime() - now < expirationThreshold);
     
-    if (isWatchExpiredOrNear && process.env.GMAIL_PUBSUB_TOPIC) {
+    if (isWatchExpiredOrNear && PUBSUB_TOPIC) {
       console.log(`[Worker] Initializing/Renewing push notification watch for ${userId}...`);
       const watchRes = await gmail.users.watch({
         userId: 'me',
         requestBody: {
           labelIds: ['INBOX'],
-          topicName: process.env.GMAIL_PUBSUB_TOPIC
+          topicName: PUBSUB_TOPIC
         }
       });
       await store.updateWatchStatus(userId, watchRes.data.historyId, watchRes.data.expiration);
@@ -490,12 +491,12 @@ const server = http.createServer(async (req, res) => {
       const clientsToRenew = await store.getClientsForWatchRenewal();
       console.log(`[Renew-Watches] Found ${clientsToRenew.length} clients needing renewal.`);
       for (const c of clientsToRenew) {
-         if (c.refreshToken && process.env.GMAIL_PUBSUB_TOPIC) {
+         if (c.refreshToken && PUBSUB_TOPIC) {
            authClient.setRefreshToken(c.refreshToken);
            const g = google.gmail({ version: 'v1', auth: authClient.getClient() });
            const watchRes = await g.users.watch({
              userId: 'me',
-             requestBody: { labelIds: ['INBOX'], topicName: process.env.GMAIL_PUBSUB_TOPIC }
+             requestBody: { labelIds: ['INBOX'], topicName: PUBSUB_TOPIC }
            });
            await store.updateWatchStatus(c.id, watchRes.data.historyId, watchRes.data.expiration);
            console.log(`[Renew-Watches] Renewed watch for ${c.id}.`);
