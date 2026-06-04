@@ -375,6 +375,8 @@ export async function handlePubSubNotification(notificationData, client, deps = 
       if (!msgData) continue;
       
       const emailData = msgData.data;
+      const labels = emailData.labelIds || [];
+      if (labels.includes('DRAFT') || labels.includes('SENT') || !labels.includes('INBOX')) continue;
       if (threadsHandledThisLoop.has(emailData.threadId)) continue;
       
       await processEmail(emailData, client, deps);
@@ -458,13 +460,15 @@ const server = http.createServer(async (req, res) => {
 
         // 2. Look up client
         const activeClients = await store.getActiveClients();
-        const client = activeClients.find(c => c.email === emailAddress);
+        const clientSummary = activeClients.find(c => c.email === emailAddress);
         
-        if (!client) {
+        if (!clientSummary) {
           res.writeHead(200, { 'Content-Type': 'text/plain' });
           res.end('OK');
           return;
         }
+
+        const client = await store.getClient(clientSummary.id);
 
         // 3. Process
         authClient.setRefreshToken(client.refreshToken);
