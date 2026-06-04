@@ -112,10 +112,17 @@ export async function processEmail(emailData, client, deps = {}) {
   const subject = headers.find(h => h.name === 'Subject')?.value || 'No Subject';
   const from = headers.find(h => h.name === 'From')?.value || 'Unknown Sender';
   const rfcMessageId = headers.find(h => h.name === 'Message-ID')?.value || '';
-  const toEmail = GmailUtils.extractEmail(from);
+  const fromEmail = GmailUtils.extractEmail(from); // renamed from toEmail for clarity
   
-  if (toEmail.toLowerCase() === (client.email || '').toLowerCase()) {
-    console.log(`⏭️ Ignored (Message from self: ${toEmail})`);
+  if (fromEmail.toLowerCase() === (client.email || '').toLowerCase() || fromEmail.toLowerCase() === 'me') {
+    console.log(`⏭️ Ignored (Message from self: ${fromEmail})`);
+    return;
+  }
+  
+  // also check if the system drafted it (sometimes Gmail labels are slow)
+  const pendingDrafts = client.pendingDrafts || [];
+  if (pendingDrafts.some(d => d.draftId === emailData.id || d.draftId === emailData.threadId)) {
+    console.log(`⏭️ Ignored (Message is a pending draft)`);
     return;
   }
   
@@ -143,7 +150,7 @@ export async function processEmail(emailData, client, deps = {}) {
   const fullPrompt = PromptAssembler.assemble({
     userName: client.name || "The User",
     businessContext: client.businessContext,
-    contact: (client.contacts || {})[toEmail],
+    contact: (client.contacts || {})[fromEmail],
     learnedRules: client.learnedRules || [],
     email: { sender: from, subject, body: bodyText },
     tone,
@@ -169,7 +176,7 @@ export async function processEmail(emailData, client, deps = {}) {
       }
     }
 
-    const rawMessage = GmailUtils.makeEmail(toEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
+    const rawMessage = GmailUtils.makeEmail(fromEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
     const draftRes = await g.users.drafts.create({
       userId: 'me',
       requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
