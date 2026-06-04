@@ -171,20 +171,6 @@ export async function saveBusinessContext(businessContext: any) {
   revalidatePath('/');
 }
 
-function getMimeType(filename: string): string {
-  const ext = filename.split('.').pop()?.toLowerCase();
-  switch (ext) {
-    case 'pdf': return 'application/pdf';
-    case 'doc': return 'application/msword';
-    case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-    case 'txt': return 'text/plain';
-    case 'png': return 'image/png';
-    case 'jpg':
-    case 'jpeg': return 'image/jpeg';
-    default: return 'application/octet-stream';
-  }
-}
-
 export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
   const userId = await getUserId();
   const client = await store.getClientWithActivities(userId);
@@ -282,7 +268,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
                 console.log(`[SmartAttach] Attaching file: ${fileItem.name} (${fileBuffer.length} bytes)`);
                 attachments.push({
                   filename: fileItem.name,
-                  contentType: getMimeType(fileItem.name), 
+                  contentType: GmailUtils.getMimeType(fileItem.name), 
                   base64Data: fileBuffer.toString('base64')
                 });
               }
@@ -307,7 +293,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
                 console.log(`[SmartAttach] Attaching AI-selected file: ${fileItem.name}`);
                 attachments.push({
                   filename: fileItem.name,
-                  contentType: getMimeType(fileItem.name),
+                  contentType: GmailUtils.getMimeType(fileItem.name),
                   base64Data: fileBuffer.toString('base64')
                 });
               }
