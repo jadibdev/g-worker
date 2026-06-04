@@ -255,6 +255,32 @@ export class ClientStore {
     }
   }
 
+  async updateWatchStatus(userId, historyId, expirationTimestamp) {
+    try {
+      await this.collection.doc(userId).set({
+        historyId: historyId ? historyId.toString() : null,
+        watchExpiration: expirationTimestamp,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+    } catch (err) {
+      console.error(`[ClientStore] Error updating watch status for ${userId}:`, err.message);
+    }
+  }
+
+  async getClientsForWatchRenewal(thresholdMs = 48 * 60 * 60 * 1000) {
+    try {
+      const now = Date.now();
+      const activeClients = await this.getActiveClients();
+      return activeClients.filter(c => {
+        if (!c.watchExpiration) return true;
+        return (new Date(c.watchExpiration).getTime() - now) < thresholdMs;
+      });
+    } catch (err) {
+      console.error(`[ClientStore] Error getting watch renewal clients:`, err.message);
+      return [];
+    }
+  }
+
   async _readData() {
     const clients = await this.listClients();
     return clients.reduce((acc, c) => ({ ...acc, [c.id]: c }), {});

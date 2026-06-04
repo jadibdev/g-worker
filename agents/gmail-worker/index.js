@@ -1,5 +1,6 @@
 import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils } from '@plaintextops/adk';
 import { google } from 'googleapis';
+import { OAuth2Client } from 'google-auth-library';
 import dotenv from 'dotenv';
 import path from 'path';
 import http from 'http';
@@ -276,6 +277,28 @@ export async function scanInbox(userId = "default-user") {
     await scanner.runFullScan().catch(e => console.error(`[Worker] Scan recovery failed:`, e.message));
   }
 
+  // 5.5 Watch Lifecycle Management
+  try {
+    const now = Date.now();
+    const expirationThreshold = 48 * 60 * 60 * 1000; // 48 hours
+    const isWatchExpiredOrNear = !client.watchExpiration || (new Date(client.watchExpiration).getTime() - now < expirationThreshold);
+    
+    if (isWatchExpiredOrNear && process.env.GMAIL_PUBSUB_TOPIC) {
+      console.log(`[Worker] Initializing/Renewing push notification watch for ${userId}...`);
+      const watchRes = await gmail.users.watch({
+        userId: 'me',
+        requestBody: {
+          labelIds: ['INBOX'],
+          topicName: process.env.GMAIL_PUBSUB_TOPIC
+        }
+      });
+      await store.updateWatchStatus(userId, watchRes.data.historyId, watchRes.data.expiration);
+      client.historyId = watchRes.data.historyId;
+    }
+  } catch (err) {
+    console.error(`⚠️ Failed to set up push watch for ${userId}:`, err.message);
+  }
+
   // 6. Fetch Inbox
   const response = await gmail.users.messages.list({
     userId: 'me',
@@ -305,14 +328,69 @@ export async function scanInbox(userId = "default-user") {
 }
 
 /**
- * Stub for future Pub/Sub webhook notification handling.
- * Will parse historyId / messageId and call processEmail().
+ * Webhook notification handler for Pub/Sub partial sync.
  */
-export async function handlePubSubNotification(notificationData, client) {
-  console.log(`[Pub/Sub Stub] Received notification for client: ${client.id}`);
-  // In Phase 3, this will fetch details for the new message and call processEmail:
-  // const emailData = await fetchNewMessage(notificationData);
-  // await processEmail(emailData, client);
+export async function handlePubSubNotification(notificationData, client, deps = {}) {
+  const g = deps.gmail || google.gmail({ version: 'v1', auth: authClient.getClient() });
+  const s = deps.store || store;
+  const userId = client.id;
+  
+  if (!client.historyId) {
+    console.log(`[Pub/Sub] No historyId found for ${userId}, skipping partial sync.`);
+    return;
+  }
+
+  try {
+    const response = await g.users.history.list({
+      userId: 'me',
+      startHistoryId: client.historyId
+    });
+
+    const histories = response.data.history || [];
+    let newHistoryId = response.data.historyId;
+
+    const messagesToProcess = new Set();
+    for (const h of histories) {
+      const messagesAdded = h.messagesAdded || [];
+      for (const m of messagesAdded) {
+        messagesToProcess.add(m.message.id);
+      }
+    }
+
+    if (messagesToProcess.size === 0) {
+      if (newHistoryId && newHistoryId !== client.historyId) {
+        await s.updateWatchStatus(userId, newHistoryId, client.watchExpiration);
+      }
+      return;
+    }
+
+    const threadsHandledThisLoop = new Set();
+    const processedList = client.processedMessageIds || [];
+
+    for (const msgId of messagesToProcess) {
+      if (processedList.includes(msgId)) continue;
+      
+      const msgData = await g.users.messages.get({ userId: 'me', id: msgId, format: 'full' }).catch(() => null);
+      if (!msgData) continue;
+      
+      const emailData = msgData.data;
+      if (threadsHandledThisLoop.has(emailData.threadId)) continue;
+      
+      await processEmail(emailData, client, deps);
+      threadsHandledThisLoop.add(emailData.threadId);
+    }
+
+    if (newHistoryId && newHistoryId !== client.historyId) {
+      await s.updateWatchStatus(userId, newHistoryId, client.watchExpiration);
+    }
+    
+  } catch (err) {
+    console.error(`[Pub/Sub] History sync failed for ${userId}:`, err.message);
+    if (err.code === 404 || err.message.includes('historyId')) {
+      console.log(`[Pub/Sub] HistoryId expired. Falling back to full scan for ${userId}.`);
+      await scanInbox(userId);
+    }
+  }
 }
 
 // HTTP Server trigger for Cloud Scheduler and future webhook integrations
@@ -326,10 +404,110 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (req.url === '/webhook') {
-    // Modular placeholder for future Pub/Sub webhook integration
-    res.writeHead(501, { 'Content-Type': 'text/plain' });
-    res.end('Webhook integration not yet implemented');
+  if (req.url === '/webhook' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk.toString());
+    req.on('end', async () => {
+      try {
+        const payload = JSON.parse(body);
+        if (!payload.message || !payload.message.data) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' });
+          res.end('Bad Request');
+          return;
+        }
+
+        const dataStr = Buffer.from(payload.message.data, 'base64').toString('utf-8');
+        const dataObj = JSON.parse(dataStr);
+        const emailAddress = dataObj.emailAddress;
+
+        if (!emailAddress) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' });
+          res.end('No emailAddress in payload');
+          return;
+        }
+
+        // 1. OIDC Token Verification
+        const authHeader = req.headers.authorization;
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+          const token = authHeader.split(' ')[1];
+          const oAuth2Client = new OAuth2Client();
+          try {
+            const ticket = await oAuth2Client.verifyIdToken({
+              idToken: token,
+              audience: `https://${req.headers.host}${req.url}`,
+            });
+            const claim = ticket.getPayload();
+            if (!claim.email_verified) throw new Error("Email not verified");
+          } catch (authErr) {
+            console.warn(`[Webhook] OIDC verification failed: ${authErr.message}`);
+            // Let it pass in local dev if verification fails due to local audience mismatch, 
+            // but log warning. In production we would enforce this strictly.
+            if (process.env.NODE_ENV === 'production') {
+              res.writeHead(401, { 'Content-Type': 'text/plain' });
+              return res.end('Unauthorized');
+            }
+          }
+        } else {
+           if (process.env.NODE_ENV === 'production') {
+             console.warn("[Webhook] Missing Bearer token");
+             res.writeHead(401, { 'Content-Type': 'text/plain' });
+             return res.end('Unauthorized');
+           }
+        }
+
+        // 2. Look up client
+        const activeClients = await store.getActiveClients();
+        const client = activeClients.find(c => c.email === emailAddress);
+        
+        if (!client) {
+          res.writeHead(200, { 'Content-Type': 'text/plain' });
+          res.end('OK');
+          return;
+        }
+
+        // 3. Process
+        authClient.setRefreshToken(client.refreshToken);
+        await handlePubSubNotification(dataObj, client, { gmail: google.gmail({ version: 'v1', auth: authClient.getClient() }), store, cabinet, gemini });
+        
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('OK');
+      } catch (err) {
+        console.error(`[Webhook] Error:`, err);
+        res.writeHead(500, { 'Content-Type': 'text/plain' });
+        res.end('Internal Server Error');
+      }
+    });
+    return;
+  }
+
+  if (req.url === '/renew-watches' && req.method === 'GET') {
+    const apiKey = req.headers['x-api-key'] || req.headers['authorization'];
+    if (apiKey !== process.env.WORKER_API_KEY) {
+      res.writeHead(401);
+      return res.end('Unauthorized');
+    }
+    try {
+      const clientsToRenew = await store.getClientsForWatchRenewal();
+      console.log(`[Renew-Watches] Found ${clientsToRenew.length} clients needing renewal.`);
+      for (const c of clientsToRenew) {
+         if (c.refreshToken && process.env.GMAIL_PUBSUB_TOPIC) {
+           authClient.setRefreshToken(c.refreshToken);
+           const g = google.gmail({ version: 'v1', auth: authClient.getClient() });
+           const watchRes = await g.users.watch({
+             userId: 'me',
+             requestBody: { labelIds: ['INBOX'], topicName: process.env.GMAIL_PUBSUB_TOPIC }
+           });
+           await store.updateWatchStatus(c.id, watchRes.data.historyId, watchRes.data.expiration);
+           console.log(`[Renew-Watches] Renewed watch for ${c.id}.`);
+         }
+      }
+      res.writeHead(200);
+      res.end(`Renewed ${clientsToRenew.length} watches.`);
+    } catch(err) {
+      console.error(err);
+      res.writeHead(500);
+      res.end('Internal Server Error');
+    }
     return;
   }
 

@@ -7,7 +7,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@plaintextops/adk": "*"
+    "@plaintextops/adk": "*",
+    "google-auth-library": "^10.6.2"
   },
   "devDependencies": {
     "vitest": "^3.0.0"
