@@ -114,14 +114,14 @@ export async function processEmail(emailData, client, deps = {}) {
   const rfcMessageId = headers.find(h => h.name === 'Message-ID')?.value || '';
   const fromEmail = GmailUtils.extractEmail(from); // renamed from toEmail for clarity
   
-  if (fromEmail.toLowerCase() === (client.email || '').toLowerCase() || fromEmail.toLowerCase() === 'me') {
+  if (fromEmail.toLowerCase() === client.id.toLowerCase() || fromEmail.toLowerCase() === (client.email || '').toLowerCase() || fromEmail.toLowerCase() === 'me') {
     console.log(`⏭️ Ignored (Message from self: ${fromEmail})`);
     return;
   }
   
   // also check if the system drafted it (sometimes Gmail labels are slow)
   const pendingDrafts = client.pendingDrafts || [];
-  if (pendingDrafts.some(d => d.draftId === emailData.id || d.draftId === emailData.threadId)) {
+  if (pendingDrafts.some(d => d.messageId === emailData.id || d.draftId === emailData.id || d.draftId === emailData.threadId)) {
     console.log(`⏭️ Ignored (Message is a pending draft)`);
     return;
   }
@@ -184,9 +184,12 @@ export async function processEmail(emailData, client, deps = {}) {
 
     await s.addPendingDraft(userId, {
       draftId: draftRes.data.id,
+      messageId: draftRes.data.message?.id,
       threadId: emailData.threadId,
-      subject
+      subject,
+      rfcMessageId
     });
+    
     await s.incrementAnalytics(userId, 'draftsCreated');
     await s.addActivity(userId, {
       id: `draft_${emailData.threadId}_${Date.now()}`,
