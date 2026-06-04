@@ -114,6 +114,11 @@ export async function processEmail(emailData, client, deps = {}) {
   const rfcMessageId = headers.find(h => h.name === 'Message-ID')?.value || '';
   const toEmail = GmailUtils.extractEmail(from);
   
+  if (toEmail.toLowerCase() === (client.email || '').toLowerCase()) {
+    console.log(`⏭️ Ignored (Message from self: ${toEmail})`);
+    return;
+  }
+  
   console.log(`--------------------------------------------------`);
   console.log(`📧 Reading: "${subject}"`);
   
