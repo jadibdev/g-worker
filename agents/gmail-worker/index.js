@@ -511,6 +511,24 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.url === '/') {
+    try {
+      console.log(`[HTTP] Request received: GET /`);
+      console.log(`🚀 Starting scanInbox trigger for all active clients...`);
+      const activeClients = await store.getActiveClients();
+      for (const client of activeClients) {
+        await scanInbox(client.id);
+      }
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end(`Scan triggered for ${activeClients.length} clients`);
+    } catch (err) {
+      console.error(err);
+      res.writeHead(500);
+      res.end('Error');
+    }
+    return;
+  }
+
   // 2. Scan route (authenticated)
   if (req.url === '/scan') {
     const apiKey = req.headers['x-api-key'] || req.headers['authorization'];
