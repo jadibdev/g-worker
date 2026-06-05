@@ -55,6 +55,7 @@ Review the USER RESPONSE and ATTACHED FILES against the PENDING REQUIREMENTS and
 2. If the user gives an explicit instruction to bypass or handle the missing requirement (e.g. "tell them I'll send it tomorrow", "ignore that part"), check the PREVIOUS AI MESSAGE:
    - If the PREVIOUS AI MESSAGE was already asking for confirmation to proceed (e.g., "Do you still want me to proceed?"), and the user confirms (e.g. "yes", "proceed", "do it"), consider the requirement OVERRIDDEN. Set requirementsMet to true, and draft the email using their instruction.
    - If the PREVIOUS AI MESSAGE was NOT asking for confirmation, set requirementsMet to false, and in 'missingContext', explicitly ask for confirmation: "You mentioned [X]. Do you still want me to proceed and draft this without it?"
+   - CRITICAL: If you are setting requirementsMet to false to ask for confirmation, your 'missingContext' MUST end with the exact question: "Do you still want me to proceed and draft this without it?" DO NOT state that you have already drafted the email, because the system will halt and wait for the user.
 3. If items are still missing and the user did NOT give an instruction to bypass them, set requirementsMet to false and list the remaining items in 'requirements'. Address the user in 'missingContext' to explain what you need.
 `
       },
