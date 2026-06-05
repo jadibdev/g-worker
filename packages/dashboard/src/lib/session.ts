@@ -1,5 +1,7 @@
 import crypto from 'crypto';
 
+import { cookies } from 'next/headers';
+
 const SESSION_SECRET = process.env.SESSION_SECRET || 'dev_session_secret_default_32_chars_long';
 
 export function signSession(userId: string): string {
@@ -38,3 +40,15 @@ export function verifySession(cookieValue: string): string | null {
   }
   return null;
 }
+
+export async function getUserId(): Promise<string | null> {
+  const cookieStore = await cookies();
+  const sessionId = cookieStore.get('sessionId')?.value;
+  if (!sessionId) return null;
+  
+  const verifiedId = verifySession(sessionId);
+  if (verifiedId) return verifiedId;
+  
+  return null;
+}
+

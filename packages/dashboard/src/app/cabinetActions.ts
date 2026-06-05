@@ -3,21 +3,8 @@
 import { ClientStore, CabinetStore } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
-import { verifySession } from '@/lib/session';
+import { getUserId } from '@/lib/session';
 
-async function getUserId() {
-  const cookieStore = await cookies();
-  const sessionId = cookieStore.get('sessionId')?.value;
-  if (!sessionId) return "default-user";
-  
-  const verifiedId = verifySession(sessionId);
-  if (verifiedId) return verifiedId;
-  
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error("Unauthorized: Invalid session");
-  }
-  return "default-user";
-}
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
@@ -27,6 +14,7 @@ const cabinet = new CabinetStore();
  */
 export async function uploadToCabinet(formData: FormData) {
   const userId = await getUserId();
+  if (!userId) return { error: "Unauthorized" };
   const file = formData.get('file') as File;
   const description = formData.get('description') as string;
   const type = formData.get('type') as string || 'Other';
@@ -81,6 +69,7 @@ export async function uploadToCabinet(formData: FormData) {
  */
 export async function removeFromCabinet(fileId: string) {
   const userId = await getUserId();
+  if (!userId) return { error: "Unauthorized" };
   try {
     const client = await store.getClient(userId);
     if (!client) return { error: "Client not found" };
@@ -111,6 +100,7 @@ export async function removeFromCabinet(fileId: string) {
  */
 export async function getCabinetItems() {
   const userId = await getUserId();
+  if (!userId) return [];
   const client = await store.getClient(userId);
   return client?.cabinet || [];
 }

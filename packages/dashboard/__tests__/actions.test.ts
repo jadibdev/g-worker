@@ -37,7 +37,8 @@ vi.mock('@/lib/session', () => ({
     if (val === 'user_cookie') return 'user_123';
     return null;
   }),
-  signSession: vi.fn((val) => val + '_signed')
+  signSession: vi.fn((val) => val + '_signed'),
+  getUserId: vi.fn().mockResolvedValue('user_123')
 }));
 
 // 3. Mock Google APIs using hoisted mocks

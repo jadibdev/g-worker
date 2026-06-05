@@ -4,6 +4,7 @@ import { OAuth2Client } from 'google-auth-library';
 import dotenv from 'dotenv';
 import path from 'path';
 import http from 'http';
+import crypto from 'crypto';
 
 import { fileURLToPath } from 'url';
 
@@ -96,6 +97,13 @@ export function decideAction(analysis, enabledCategories) {
 export async function processEmail(emailData, client, deps = {}) {
   const userId = client.id;
   const s = deps.store || store;
+  
+  // Guard: Check if message already processed
+  const processedList = client.processedMessageIds || [];
+  if (processedList.includes(emailData.id)) {
+    console.log(`⏭️ Ignored (Already processed: ${emailData.id})`);
+    return;
+  }
   
   // Set processed status immediately to prevent webhook race conditions
   await s.addProcessedMessage(userId, emailData.id);
@@ -565,7 +573,16 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (apiKey !== expectedKey) {
+    let isAuthorized = false;
+    if (apiKey && expectedKey) {
+      const aBuf = Buffer.from(apiKey);
+      const eBuf = Buffer.from(expectedKey);
+      if (aBuf.length === eBuf.length) {
+        isAuthorized = crypto.timingSafeEqual(aBuf, eBuf);
+      }
+    }
+
+    if (!isAuthorized) {
       console.warn(`[Worker] Unauthorized scan request from ${req.socket.remoteAddress}`);
       res.writeHead(401, { 'Content-Type': 'text/plain' });
       res.end('Unauthorized');

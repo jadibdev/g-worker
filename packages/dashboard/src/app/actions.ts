@@ -6,23 +6,11 @@ import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
 import path from 'path';
 import fs from 'fs/promises';
-import { verifySession, signSession } from '@/lib/session';
+import { verifySession, signSession, getUserId } from '@/lib/session';
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
 
-async function getUserId() {
-  const cookieStore = await cookies();
-  const sessionId = cookieStore.get('sessionId')?.value;
-  if (!sessionId) return "default-user";
-  
-  const verifiedId = verifySession(sessionId);
-  if (verifiedId) return verifiedId;
-  
-  // If the session is invalid (e.g. secret rotated), gracefully fall back to unauthenticated
-  // instead of throwing an error that breaks the client application.
-  return "default-user";
-}
 
 async function verifyAdminSession() {
   const cookieStore = await cookies();
@@ -63,6 +51,7 @@ export async function verifyAdminPassword(password: string) {
 
 export async function getClientData() {
   const userId = await getUserId();
+  if (!userId) return null;
   noStore();
   const client = await store.getClientWithActivities(userId);
   
@@ -89,6 +78,7 @@ export async function getClientData() {
 
 export async function getMetadata() {
   const userId = await getUserId();
+  if (!userId) return null;
   noStore();
   const client = await store.getClientMeta(userId);
   
@@ -104,6 +94,7 @@ export async function getMetadata() {
 
 export async function submitAccessRequest(email: string) {
   const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   let enrichment = null;
   
   try {
@@ -131,6 +122,7 @@ export async function submitAccessRequest(email: string) {
 
 export async function updateWorkerStatus(active: boolean) {
   const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   await store.saveClient(userId, { workerActive: active });
   revalidatePath('/');
   revalidatePath('/settings');
@@ -138,18 +130,21 @@ export async function updateWorkerStatus(active: boolean) {
 
 export async function updateTone(tone: string) {
   const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   await store.saveClient(userId, { tone });
   revalidatePath('/settings');
 }
 
 export async function updateCategories(categories: Record<string, boolean>) {
   const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   await store.saveClient(userId, { categories });
   revalidatePath('/settings');
 }
 
 export async function disconnectClient() {
   const userId = await getUserId();
+  if (!userId) return;
   // Soft sign-out: clear auth and status, but PRESERVE context and rules.
   await store.saveClient(userId, { 
     refreshToken: null, 
@@ -167,12 +162,14 @@ export async function disconnectClient() {
 
 export async function saveBusinessContext(businessContext: any) {
   const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   await store.saveClient(userId, { businessContext });
   revalidatePath('/');
 }
 
 export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
   const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   const client = await store.getClientWithActivities(userId);
   
   // 1. Generalize the new rule using Gemini (Skip if empty)
@@ -360,6 +357,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
 
 export async function submitPositiveFeedback(activityId: number) {
   const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   // Positive signals can be logged for future reinforcement training or analytics
   console.log(`[Phase 4] Positive feedback received for activity ${activityId}`);
   revalidatePath('/');
@@ -367,6 +365,7 @@ export async function submitPositiveFeedback(activityId: number) {
 
 export async function submitCorrectionRule(activityId: number, ruleText: string) {
   const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   const client = await store.getClientWithActivities(userId);
   
   // 1. Fetch the activity to get context
