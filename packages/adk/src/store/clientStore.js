@@ -157,6 +157,23 @@ export class ClientStore {
     }
   }
 
+  async acquireMessageLock(userId, messageId) {
+    try {
+      const docRef = this.collection.doc(userId).collection('processedMessages').doc(messageId);
+      return await this.db.runTransaction(async (t) => {
+        const doc = await t.get(docRef);
+        if (doc.exists) {
+          return false; // Already processed/locked
+        }
+        t.set(docRef, { processedAt: new Date().toISOString() });
+        return true; // Successfully acquired lock
+      });
+    } catch (err) {
+      console.error(`[ClientStore] Error acquiring lock for message ${messageId}:`, err.message);
+      return false; // Fail safe to prevent duplicates
+    }
+  }
+
   async incrementAnalytics(userId, field) {
     try {
       const increment = Firestore.FieldValue.increment(1);

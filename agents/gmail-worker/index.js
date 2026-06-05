@@ -98,15 +98,22 @@ export async function processEmail(emailData, client, deps = {}) {
   const userId = client.id;
   const s = deps.store || store;
   
-  // Guard: Check if message already processed
-  const processedList = client.processedMessageIds || [];
-  if (processedList.includes(emailData.id)) {
-    console.log(`⏭️ Ignored (Already processed: ${emailData.id})`);
-    return;
+  // Guard: Atomic check-and-set to prevent race conditions across parallel triggers
+  if (s.acquireMessageLock) {
+    const isLocked = await s.acquireMessageLock(userId, emailData.id);
+    if (!isLocked) {
+      console.log(`⏭️ Ignored (Already processed or locked: ${emailData.id})`);
+      return;
+    }
+  } else {
+    // Fallback for tests or older mocks that don't have acquireMessageLock yet
+    const processedList = client.processedMessageIds || [];
+    if (processedList.includes(emailData.id)) {
+      console.log(`⏭️ Ignored (Already processed: ${emailData.id})`);
+      return;
+    }
+    await s.addProcessedMessage(userId, emailData.id);
   }
-  
-  // Set processed status immediately to prevent webhook race conditions
-  await s.addProcessedMessage(userId, emailData.id);
 
   if (!deps.gmail && client.refreshToken) {
     authClient.setRefreshToken(client.refreshToken);
