@@ -1,0 +1,156 @@
+{
+  "tests": [
+    {
+      "id": "J1",
+      "clientId": "jadibdev",
+      "name": "Job recruiter asking for Resume (LEAD)",
+      "email": {
+        "sender": "talent@example-corp.com",
+        "subject": "Enterprise SDR Position at Google",
+        "body": "Hi MJ, I saw your profile and we have an opening for an Enterprise SDR. Could you please send over your latest resume?"
+      },
+      "expected": {
+        "category": "LEAD",
+        "isActionable": true,
+        "confidenceLevel": "HIGH",
+        "requirementsMet": true,
+        "attachments": ["Resume.md"]
+      }
+    },
+    {
+      "id": "J2",
+      "clientId": "jadibdev",
+      "name": "Consulting prospect asking about AI Sales Pipeline Setup (INQUIRY)",
+      "email": {
+        "sender": "alex@orbitflow.example",
+        "subject": "Clay + HubSpot integration help",
+        "body": "Hi MJ, we want to set up an automated email pipeline using Clay and HubSpot. Do you have availability for a consulting call?"
+      },
+      "expected": {
+        "category": ["INQUIRY", "LEAD"],
+        "isActionable": true,
+        "attachments": ["RATES.pdf"]
+      }
+    },
+    {
+      "id": "J3",
+      "clientId": "jadibdev",
+      "name": "Recruiter requesting Bio and Headshot (LEAD)",
+      "email": {
+        "sender": "hr@example-corp.com",
+        "subject": "Next steps for SDR hiring panel",
+        "body": "Hi Sam, we are moving you to the panel interview stage. Can you send us a short professional bio and your headshot?"
+      },
+      "expected": {
+        "category": ["INQUIRY", "LEAD"],
+        "isActionable": true,
+        "attachments": []
+      }
+    },
+    {
+      "id": "J4",
+      "clientId": "jadibdev",
+      "name": "Spam proposal (SPAM)",
+      "email": {
+        "sender": "lead-gen-pro@spammers.net",
+        "subject": "Buy 10,000 verified B2B leads for $49",
+        "body": "Increase your sales instantly! Download our list of high-quality verified leads today."
+      },
+      "expected": {
+        "category": "SPAM",
+        "isActionable": false,
+        "attachments": []
+      }
+    },
+    {
+      "id": "J5",
+      "clientId": "jadibdev",
+      "name": "Github automated alert (INTERNAL)",
+      "email": {
+        "sender": "noreply@github.com",
+        "subject": "[GitHub] Security Alert: vulnerability in next",
+        "body": "We found a known vulnerability in next. Please run npm audit fix to resolve."
+      },
+      "expected": {
+        "category": ["INTERNAL", "NEWSLETTER"],
+        "isActionable": false,
+        "attachments": []
+      }
+    },
+    {
+      "id": "C1",
+      "clientId": "sampleclient",
+      "name": "Prospect requesting onboarding documents (LEAD)",
+      "email": {
+        "sender": "procurement@enterprise.com",
+        "subject": "PlaintextOps Onboarding - NDA & W-9 request",
+        "body": "Hi MJ, to onboard you as a vendor, we need you to send over your standard NDA, W-9, and MSA. Thanks!"
+      },
+      "expected": {
+        "category": ["INQUIRY", "LEAD"],
+        "isActionable": true,
+        "attachments": []
+      }
+    },
+    {
+      "id": "C2",
+      "clientId": "sampleclient",
+      "name": "Prospect requesting rates and case studies (LEAD)",
+      "email": {
+        "sender": "vp-sales@saasco.io",
+        "subject": "Consulting rates & case study request",
+        "body": "Hi MJ, could you send over your consulting rates sheet and a Sales Case Study? We want to understand what the engagement looks like."
+      },
+      "expected": {
+        "category": "LEAD",
+        "isActionable": true,
+        "attachments": []
+      }
+    },
+    {
+      "id": "C3",
+      "clientId": "sampleclient",
+      "name": "Client reporting broken dashboard integration (SUPPORT)",
+      "email": {
+        "sender": "jake@acme.com",
+        "subject": "HubSpot sync is failing",
+        "body": "Hi, our HubSpot sync has been showing a connection error for the last 2 hours. Can you please check this out?"
+      },
+      "expected": {
+        "category": "SUPPORT",
+        "isActionable": true,
+        "attachments": []
+      }
+    },
+    {
+      "id": "C4",
+      "clientId": "sampleclient",
+      "name": "Spam newsletter (SPAM)",
+      "email": {
+        "sender": "newsletter@cheaphost.com",
+        "subject": "Super Cheap VPS Server deals",
+        "body": "Save 80% on cloud servers this Friday! Click here to redeem."
+      },
+      "expected": {
+        "category": ["SPAM", "NEWSLETTER"],
+        "isActionable": false,
+        "attachments": []
+      }
+    },
+    {
+      "id": "C5",
+      "clientId": "sampleclient",
+      "name": "General industry newsletter (NEWSLETTER)",
+      "email": {
+        "sender": "digest@tldr.tech",
+        "subject": "TLDR: The Future of Agentic Workflows",
+        "body": "Today's top tech news: Anthropic releases Computer Use API, and Google announces Antigravity."
+      },
+      "expected": {
+        "category": "NEWSLETTER",
+        "isActionable": false,
+        "attachments": []
+      }
+    }
+  ]
+}

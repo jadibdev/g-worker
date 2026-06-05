@@ -1,0 +1,136 @@
+{
+  "J1": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "HIGH",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [
+      "Resume.md"
+    ],
+    "draftResponse": "Hi,\n\nThank you for reaching out regarding the Enterprise SDR position at Example Corp. I'm very interested in this opportunity.\n\nMy latest resume is attached for your review, highlighting my background and experience as an Enterprise Sales Development Representative.\n\nPlease let me know if you require any further information.\n\nMJ",
+    "missingContext": "",
+    "requirements": []
+  },
+  "J2": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "HIGH",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [
+      "RATES.pdf"
+    ],
+    "draftResponse": "Hi Alex,\n\nThank you for reaching out regarding Clay + HubSpot integration and consulting. I'd be happy to discuss how PlaintextOps can assist with setting up an automated email pipeline for you.\n\nWe specialize in AI-driven outbound sales strategies and sales pipeline optimization, with extensive experience in integrating tools like Clay and HubSpot for B2B SaaS companies.\n\nTo better understand your specific needs and how we can best support you, I'd suggest an introductory call. Please let me know what times work best for you, or if you have any questions before we connect. I've also attached my standard consulting rates for your review.\n\nBest Regards,\nMJ",
+    "missingContext": "",
+    "requirements": []
+  },
+  "J3": {
+    "category": "INQUIRY",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "LOW",
+    "requirementsMet": false,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "I received a request for your short professional bio and a headshot for the SDR hiring panel. I do not have these specific files in THE CABINET. Could you please provide them?",
+    "requirements": [
+      "short professional bio",
+      "headshot"
+    ]
+  },
+  "J4": {
+    "category": "SPAM",
+    "isActionable": false,
+    "priority": "LOW",
+    "confidenceLevel": "LOW",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "This email is spam and does not require a reply, so I have not drafted a response.",
+    "requirements": []
+  },
+  "J5": {
+    "category": "INTERNAL",
+    "isActionable": false,
+    "priority": "HIGH",
+    "confidenceLevel": "LOW",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "This is an automated security alert from GitHub. It requires internal action (running `npm audit fix`) but does not require a reply to the sender.",
+    "requirements": []
+  },
+  "C1": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "MEDIUM",
+    "confidenceLevel": "LOW",
+    "requirementsMet": false,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "I received the request for the NDA, W-9, and MSA for vendor onboarding with enterprise.com. However, I don't have these specific files in the Cabinet. Please provide the standard NDA, W-9 form, and MSA document so I can send them over.",
+    "requirements": [
+      "NDA",
+      "W-9",
+      "MSA"
+    ]
+  },
+  "C2": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "LOW",
+    "requirementsMet": false,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "I received a request for your consulting rates sheet and a Sales Case Study. I need you to provide both of these documents as they are not currently in the Cabinet.",
+    "requirements": [
+      "consulting rates sheet",
+      "Sales Case Study"
+    ]
+  },
+  "C3": {
+    "category": "SUPPORT",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "LOW",
+    "requirementsMet": false,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "I cannot directly troubleshoot a HubSpot sync issue as it requires access to live systems and technical diagnostics. I need you to tell me how you'd like to handle this support request, specifically whom to loop in or if I should advise Jake to contact HubSpot support.",
+    "requirements": []
+  },
+  "C4": {
+    "category": "NEWSLETTER",
+    "isActionable": false,
+    "priority": "LOW",
+    "confidenceLevel": "LOW",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "This is a promotional newsletter and does not require a response.",
+    "requirements": []
+  },
+  "C5": {
+    "category": "NEWSLETTER",
+    "isActionable": false,
+    "priority": "LOW",
+    "confidenceLevel": "LOW",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "This is a newsletter, so no reply is needed.",
+    "requirements": []
+  }
+}

@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "evals:smoke": "node evals/run_evals.js --smoke",
+    "evals:record": "node evals/run_evals.js --record"
   },
   "dependencies": {
     "@plaintextops/adk": "*",
