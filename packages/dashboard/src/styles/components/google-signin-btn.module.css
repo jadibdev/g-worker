@@ -3,8 +3,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-sm);
-  width: 100%;
-  max-width: var(--content-width);
+  width: fit-content;
   background-color: var(--color-cta);
   color: var(--color-cta-text);
   padding: var(--space-md) var(--space-lg);

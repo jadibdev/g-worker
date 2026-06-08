@@ -40,9 +40,7 @@
   margin-bottom: var(--space-xs); /* small extra space before CTA buttons */
 }
 
-.ctaWrapper {
-  max-width: 300px;
-}
+
 
 .welcome {
   font-family: var(--font-heading);
@@ -132,8 +130,9 @@
 .ctaWrapper {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
+  margin-top: 16px;
 }
 
 .approvedBadge {
