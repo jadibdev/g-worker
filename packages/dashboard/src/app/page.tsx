@@ -107,6 +107,22 @@ export default function Home() {
                        if (isApproved) setShowBadgeModal(true);
                      }} 
                   />
+                  <div className={styles.waitlistSection}>
+                    <div className={styles.waitlistDivider}>
+                      <span>New Here? Request Access</span>
+                    </div>
+                    <form className={styles.waitlistForm} onSubmit={(e) => e.preventDefault()}>
+                      <input 
+                        type="email" 
+                        placeholder="Enter your email" 
+                        required 
+                        className={styles.waitlistInput}
+                      />
+                      <button type="submit" className={styles.waitlistButton}>
+                        Request Access
+                      </button>
+                    </form>
+                  </div>
               </div>
             </div>
           )}

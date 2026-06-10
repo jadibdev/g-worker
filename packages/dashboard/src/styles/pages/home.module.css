@@ -144,3 +144,96 @@
   border-radius: 20px;
   border: 1px solid rgba(16, 185, 129, 0.2);
 }
+
+.waitlistSection {
+  width: 100%;
+  max-width: 420px;
+  margin-top: var(--space-xs);
+}
+
+.waitlistDivider {
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: var(--ls-caps);
+  width: 100%;
+  margin-bottom: var(--space-md);
+}
+
+.waitlistDivider::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid var(--color-border);
+  margin-left: var(--space-sm);
+}
+
+.waitlistForm {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+}
+
+.waitlistInput {
+  flex: 1;
+  min-width: 0;
+  background-color: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  padding: 12px var(--space-sm);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.waitlistInput:focus {
+  outline: none;
+  border-color: var(--color-text-accent);
+  box-shadow: 0 0 0 2px rgba(212, 163, 89, 0.15);
+}
+
+.waitlistInput::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.waitlistButton {
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  padding: 12px var(--space-md);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.waitlistButton:hover {
+  background-color: var(--color-bg-elevated);
+  border-color: var(--color-text-accent);
+  color: var(--color-text-accent);
+  transform: translateY(-1px);
+}
+
+.waitlistButton:active {
+  transform: translateY(0);
+}
+
+@media (max-width: 480px) {
+  .waitlistForm {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-xs);
+  }
+  .waitlistButton {
+    text-align: center;
+  }
+}
+
