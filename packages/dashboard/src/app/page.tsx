@@ -95,10 +95,10 @@ export default function Home() {
             </>
           ) : (
             <div className={styles.previewHeader}>
-              <h2 className={styles.welcome}>The Foundational Intern</h2>
-              <span className={styles.workerLabel}>Worker 1</span>
+              <h2 className={styles.welcome}>The Foundational Worker</h2>
+              <span className={styles.workerLabel}>Gmail Operator</span>
               <p className={styles.subtext}>
-                Email is the center of your business operations, where every opportunity begins. The Foundational Intern is the first of many specialized agents, serving as the essential starting point for your autonomous team. It securely monitors your Gmail to categorize incoming requests, draft replies and attach relevant documents—forming the critical bedrock that all future workers will build upon.
+                Email is the center of your business operations, where every opportunity begins. The Foundational Worker is the first of many specialized operators, serving as the essential starting point for your autonomous team. It securely monitors your Gmail to categorize incoming requests, draft replies and attach relevant documents—forming the critical bedrock that all future operators will build upon.
               </p>
               <div className={styles.ctaWrapper}>
                   <GoogleSignInButton 
@@ -184,7 +184,7 @@ export default function Home() {
               ) : (
                 <p className={styles.emptyFeed}>
                   {!isAuthenticated 
-                    ? "Sign in to hire this intern for 50 emails or 14 days, whichever comes first, at $0 and evaluate if they are a good fit for your business."
+                    ? "Request access above to hire this worker as an intern for 50 emails or 14 days, whichever comes first, at $0 and evaluate if they are a good fit for your business."
                     : emailsAnalyzed > 0
                       ? "Your intern checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
                       : "Drafts will appear here as they are created."}
