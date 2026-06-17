@@ -64,7 +64,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
     <div className={styles.container}>
       <div className={styles.header}>
         <div className={styles.headerText}>
-          <p className={styles.subtitle}>Build your intern's brain. The more context and historical documents you provide, the smarter and more autonomous your worker becomes.</p>
+          <p className={styles.subtitle}>Build your Operator's brain. The more context and historical documents you provide, the smarter and more autonomous your agent becomes.</p>
         </div>
         <div className={styles.uploadBtnWrapper}>
           <label className={`${styles.uploadBtn} ${(isUploading || disabled) ? styles.disabled : ''}`}>
@@ -105,7 +105,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
         ) : (
           <div className={styles.empty}>
             <p className={styles.emptyTitle}>No context provided yet.</p>
-            <p className={styles.emptySub}>Upload your core business documents here to start training your worker.</p>
+            <p className={styles.emptySub}>Upload your core business documents here to start training your Operator.</p>
           </div>
         )}
       </div>

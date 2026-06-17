@@ -163,7 +163,7 @@ export async function disconnectClient() {
 export async function saveBusinessContext(businessContext: any) {
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
-  await store.saveClient(userId, { businessContext });
+  await store.saveClient(userId, { businessContext, workerActive: true });
   revalidatePath('/');
 }
 

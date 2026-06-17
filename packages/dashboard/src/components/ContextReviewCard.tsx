@@ -43,52 +43,56 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
     });
   };
 
-  const renderField = (id: string, label: string, icon: string, value: string, isMultiline = false) => (
-    <div className={styles.section}>
-      <div className={styles.label}>
-        <span className={styles.icon}>{icon}</span>
-        {label}
-        {confirmed[id] && <span className={styles.confirmedBadge}>Verified</span>}
-      </div>
-      {editing[id] ? (
-        isMultiline ? (
-          <textarea 
-            className={styles.input} 
-            value={value} 
-            onChange={e => handleChange(id, e.target.value)}
-            rows={3}
-          />
-        ) : (
-          <input 
-            className={styles.input} 
-            value={value} 
-            onChange={e => handleChange(id, e.target.value)}
-          />
-        )
-      ) : (
-        <div className={`${styles.content} ${confirmed[id] ? styles.confirmedContent : ''}`}>
-          {value || "Could not infer."}
+  const renderField = (id: string, label: string, icon: string, value: string, isMultiline = false) => {
+    const isUnknown = !value || value.toLowerCase() === 'unknown' || value === 'Could not infer.';
+    
+    return (
+      <div className={styles.section}>
+        <div className={styles.label}>
+          <span className={styles.icon}>{icon}</span>
+          {label}
+          {confirmed[id] && <span className={styles.confirmedBadge}>Verified</span>}
         </div>
-      )}
-      <div className={styles.actions}>
-        {!editing[id] && !confirmed[id] && (
-          <button className={styles.btnCorrect} onClick={() => handleConfirm(id)}>
-            Confirm
-          </button>
+        {editing[id] ? (
+          isMultiline ? (
+            <textarea 
+              className={styles.input} 
+              value={value} 
+              onChange={e => handleChange(id, e.target.value)}
+              rows={3}
+            />
+          ) : (
+            <input 
+              className={styles.input} 
+              value={value} 
+              onChange={e => handleChange(id, e.target.value)}
+            />
+          )
+        ) : (
+          <div className={`${styles.content} ${confirmed[id] ? styles.confirmedContent : ''}`}>
+            {value || "Could not infer."}
+          </div>
         )}
-        <button className={styles.btn} onClick={() => handleToggleEdit(id)}>
-          {editing[id] ? 'Done' : 'Edit'}
-        </button>
+        <div className={styles.actions}>
+          {!editing[id] && !confirmed[id] && !isUnknown && (
+            <button className={styles.btnCorrect} onClick={() => handleConfirm(id)}>
+              Confirm
+            </button>
+          )}
+          <button className={styles.btn} onClick={() => handleToggleEdit(id)}>
+            {editing[id] ? 'Done' : (isUnknown ? 'Add Details' : 'Edit')}
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className={styles.card}>
       <div className={styles.header}>
         <h2 className={styles.title}>Strategic Briefing</h2>
         <p className={styles.intro}>
-          Your worker has completed a deep audit of your inbox. Here is the foundation it has built—please confirm these details to begin drafting.
+          Your operator has completed a deep audit of your inbox. Here is the foundation it has built—please review and confirm these details to refine its drafting accuracy.
         </p>
       </div>
 
@@ -110,7 +114,7 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
 
       <div className={styles.footer}>
         <button className={styles.btnSubmit} onClick={handleSave}>
-          Confirm Foundation & Start Worker
+          Confirm Foundation & Start Operator
         </button>
       </div>
     </div>

@@ -9,7 +9,7 @@ import WelcomeCard from '../components/WelcomeCard';
 import ScanProgressCard from '../components/ScanProgressCard';
 import ContextReviewCard from '../components/ContextReviewCard';
 import ContextRequestCard from '../components/ContextRequestCard';
-import AccessRequestCard from '../components/AccessRequestCard';
+
 import styles from '../styles/pages/home.module.css';
 import Cabinet from '../components/Cabinet';
 import { uploadToCabinet } from './cabinetActions';
@@ -23,6 +23,29 @@ export default function Home() {
   const [clientData, setClientData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showBadgeModal, setShowBadgeModal] = useState(false);
+  const [waitlistStatus, setWaitlistStatus] = useState<'idle' | 'submitting' | 'success'>('idle');
+
+  const handleWaitlistSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWaitlistStatus('submitting');
+    
+    const form = e.target as HTMLFormElement;
+    const formData = new FormData(form);
+
+    try {
+      await fetch('https://formspree.io/f/moqrpdyp', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json'
+        },
+        body: formData
+      });
+      setWaitlistStatus('success');
+    } catch (err) {
+      console.error('Form submission error:', err);
+      setWaitlistStatus('idle');
+    }
+  };
 
   const fetchData = () => {
     getClientData().then(data => {
@@ -89,8 +112,8 @@ export default function Home() {
               <StatusDot 
                 status={clientData?.isWorkerLive ? 'active' : 'paused'} 
                 label={clientData?.isWorkerLive 
-                  ? `Your intern is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
-                  : 'Your intern is offline'} 
+                  ? `Gmail Operator is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
+                  : 'Gmail Operator is offline'} 
               />
             </>
           ) : (
@@ -98,7 +121,10 @@ export default function Home() {
               <h2 className={styles.welcome}>The Foundational Worker</h2>
               <span className={styles.workerLabel}>Gmail Operator</span>
               <p className={styles.subtext}>
-                Email is the center of your business operations, where every opportunity begins. The Foundational Worker is the first of many specialized operators, serving as the essential starting point for your autonomous team. It securely monitors your Gmail to categorize incoming requests, draft replies and attach relevant documents—forming the critical bedrock that all future operators will build upon.
+                Email is the center of your business operations, where every opportunity begins. The Gmail Operator is the first of many specialized agents, serving as the essential starting point for your autonomous team.
+              </p>
+              <p className={styles.subtext}>
+                It securely monitors your Gmail to categorize incoming requests, draft replies and attach relevant documents—forming the critical bedrock that all future agents will build upon.
               </p>
               <div className={styles.ctaWrapper}>
                   <GoogleSignInButton 
@@ -111,17 +137,29 @@ export default function Home() {
                     <div className={styles.waitlistDivider}>
                       <span>New Here? Request Access</span>
                     </div>
-                    <form className={styles.waitlistForm} onSubmit={(e) => e.preventDefault()}>
-                      <input 
-                        type="email" 
-                        placeholder="Enter your email" 
-                        required 
-                        className={styles.waitlistInput}
-                      />
-                      <button type="submit" className={styles.waitlistButton}>
-                        Request Access
-                      </button>
-                    </form>
+                    {waitlistStatus === 'success' ? (
+                      <div className={styles.waitlistSuccess}>
+                        <span>✓ Request received. Once you get an approval email, return here and click 'Sign in with Google' to connect your Operator.</span>
+                      </div>
+                    ) : (
+                      <form className={styles.waitlistForm} onSubmit={handleWaitlistSubmit}>
+                        <input 
+                          type="email" 
+                          name="email"
+                          placeholder="Enter your email" 
+                          required 
+                          className={styles.waitlistInput}
+                          disabled={waitlistStatus === 'submitting'}
+                        />
+                        <button 
+                          type="submit" 
+                          className={styles.waitlistButton}
+                          disabled={waitlistStatus === 'submitting'}
+                        >
+                          {waitlistStatus === 'submitting' ? 'Requesting...' : 'Request Access'}
+                        </button>
+                      </form>
+                    )}
                   </div>
               </div>
             </div>
@@ -129,17 +167,7 @@ export default function Home() {
         </header>
 
         <>
-          {!isAuthenticated && !isApproved && (
-            <div className={styles.welcomeCardWrapper}>
-              <AccessRequestCard 
-                status={accessStatus} 
-                onEmailSubmit={async (email) => {
-                  const { submitAccessRequest } = await import('./actions');
-                  await submitAccessRequest(email);
-                }}
-              />
-            </div>
-          )}
+
 
           {isScanning ? (
             <div className={styles.welcomeCardWrapper}>

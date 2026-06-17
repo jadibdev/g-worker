@@ -56,12 +56,12 @@ export default function Sidebar({
       </div>
       <div className={styles.bottom}>
         <div className={styles.statusBox}>
-          <span className={styles.statusLabel}>INTERN STATUS</span>
+          <span className={styles.statusLabel}>OPERATOR STATUS</span>
           <ToggleSwitch checked={isWorkerLive && agentActive} onChange={onToggleAgent} disabled={disabled} />
           <div className={styles.statusIndicator}>
             <StatusDot 
               status={disabled ? 'paused' : (!isWorkerLive ? 'paused' : (agentActive ? 'active' : 'paused'))} 
-              label={disabled ? 'Locked' : (!isWorkerLive ? 'Offline' : (agentActive ? 'Active' : 'Paused'))} 
+              label={disabled ? 'Offline' : (!isWorkerLive ? 'Offline' : (agentActive ? 'Active' : 'Paused'))} 
             />
           </div>
         </div>

@@ -237,3 +237,32 @@
   }
 }
 
+.waitlistSuccess {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  padding: 16px;
+  background-color: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  border-radius: var(--radius-md);
+  color: #10b981;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+  animation: fadeIn var(--duration-fast) var(--ease-out);
+  line-height: 1.5;
+}
+
+.waitlistInput:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.waitlistButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
