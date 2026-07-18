@@ -39,7 +39,7 @@ export async function GET(request: Request) {
     const hasContext = !!existingClient?.businessContext;
     
     await store.saveClient(userId, {
-      refreshToken: tokens.refresh_token,
+      refreshToken: tokens.refresh_token || existingClient?.refreshToken,
       workerActive: true,
       email: email,
       name: name,
@@ -54,6 +54,7 @@ export async function GET(request: Request) {
         internal: false,
         spam: false
       },
+      ...(!existingClient ? { trialStartedAt: new Date().toISOString() } : {})
     });
 
     if (!hasContext) {

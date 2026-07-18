@@ -81,6 +81,10 @@ export default function Home() {
   const draftsSent = isAuthenticated ? (clientData.draftsSent || 0) : 0;
   const cabinetItems = isAuthenticated ? (clientData.cabinet || []) : [];
 
+  const trialStartedAt = isAuthenticated ? (clientData.trialStartedAt ? new Date(clientData.trialStartedAt).getTime() : 0) : 0;
+  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+  const isTrialExpired = isAuthenticated && (draftsCreated >= 50 || daysPassed > 14);
+
   if (isLoading) return <div className={styles.layout}></div>;
 
   const handleSaveContext = async (updatedContext: any) => {
@@ -168,8 +172,18 @@ export default function Home() {
 
         <>
 
-
-          {isScanning ? (
+          {isTrialExpired ? (
+            <div className={styles.welcomeCardWrapper}>
+              <div style={{ backgroundColor: '#fff', border: '1px solid #eab308', padding: '32px', borderRadius: '12px', textAlign: 'center', marginBottom: '32px', boxShadow: '0 4px 12px rgba(234, 179, 8, 0.1)' }}>
+                <h3 style={{ color: '#ca8a04', fontSize: '24px', fontWeight: 'bold', marginBottom: '16px' }}>Promoted to Full-Time!</h3>
+                <p style={{ color: '#333', fontSize: '16px', lineHeight: '1.6', maxWidth: '600px', margin: '0 auto' }}>
+                  Your internship is complete. Your Gmail Operator has successfully learned your business across its first 50 emails and is now ready to run autonomously.
+                  <br /><br />
+                  Please review your subscription to finalize its employment status.
+                </p>
+              </div>
+            </div>
+          ) : isScanning ? (
             <div className={styles.welcomeCardWrapper}>
               <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus} />
             </div>

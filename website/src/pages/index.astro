@@ -2,42 +2,36 @@
 import Base from '../layouts/Base.astro';
 import '../styles/global.css';
 import '../styles/sections.css';
-const brandName = 'Plaintext Ops';
 const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'http://localhost:3000';
 ---
 
-<Base title="Plaintext Ops — Practical Workflow Builds for Your Business">
+<Base title="PlainTextOps — Workers for Google Workspace">
 
 <!-- ===== NAV ===== -->
 <nav class="nav" id="nav">
   <div class="container nav__inner">
     <a href="/" class="nav__logo"><span class="logo__plain">plaintext</span><span class="logo__ops">ops</span></a>
-    <a href={dashboardUrl} class="btn btn--primary nav__cta">Hire Your First Intern</a>
+    <a href={dashboardUrl} class="btn btn--primary nav__cta">Hire Your First Worker</a>
   </div>
 </nav>
 
 <!-- ===== §1 HERO ===== -->
 <section class="hero section" id="hero">
   <div class="container container--narrow">
-    <span class="eyebrow reveal">Practical AI for real businesses</span>
     <h1 class="hero__headline reveal">
-      AI is not magic.<br/>
-      <span class="hero__accent">It is labor that actually learns.</span>
+      Hire Workers for Google Workspace.
     </h1>
     <p class="hero__sub reveal">
-      Most business owners know AI matters. Most have no idea where to hire it.
-    </p>
-    <p class="hero__sub reveal">
-      I help you find operational friction and hire specialized workers to handle it—built 
-      on Google's enterprise-grade infrastructure.
+      Your business already runs on Google Workspace.<br/>
+      Now it can employ workers.
     </p>
     <p class="hero__tagline reveal">
-      It starts with a walkthrough. It continues with your first intern.
+      Start with Email. Expand into Reporting, Documents, Meetings, and Scheduling as your business grows.
     </p>
     <div class="hero__actions reveal">
       <div class="hero__cta-container">
         <div class="hero__cta-primary-wrapper">
-          <a href={dashboardUrl} class="btn btn--primary">Hire Your First Intern</a>
+          <a href={dashboardUrl} class="btn btn--primary">Hire Your First Worker</a>
           <div class="no-card-badge">
             <svg class="no-card-badge__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect width="20" height="14" x="2" y="5" rx="2"/>
@@ -47,146 +41,195 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
             <span>No credit card required</span>
           </div>
         </div>
-        <a href="#book" class="btn btn--ghost">Book a Free Ops Walkthrough</a>
+        <a href="#workforce" class="btn btn--ghost" style="align-self: flex-start;">See How Workers Operate</a>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ===== §2 PROBLEM ===== -->
-<section class="problem section" id="problem">
+<!-- ===== §2 WHY GOOGLE WORKSPACE (TRUST) ===== -->
+<section class="problem section" id="ecosystem">
   <div class="container container--narrow">
-    <span class="eyebrow reveal">The real problem</span>
-    <h2 class="reveal">Most businesses do not have an AI problem.</h2>
+    <span class="eyebrow reveal">The Operating System</span>
+    <h2 class="reveal">Your business already has an operating system.</h2>
     <hr class="divider reveal" />
-    <div class="problem__grid reveal-stagger">
-      <div class="problem__item">
-        <p>They have too much <strong>manual work</strong> that should not exist.</p>
-      </div>
-      <div class="problem__item">
-        <p>They have too much <strong>follow-up</strong> that falls through the cracks.</p>
-      </div>
-      <div class="problem__item">
-        <p>They have too many <strong>bottlenecks</strong> that depend on one person remembering.</p>
-      </div>
-      <div class="problem__item">
-        <p>They have too much <strong>admin</strong> eating the hours that should go to real work.</p>
-      </div>
-    </div>
     <p class="problem__close reveal">
-      AI is not the product. AI is the tool.<br/>
-      The real product is <strong>removing expensive friction inside your business.</strong>
+      Gmail, Docs, Sheets, Calendar, and Drive already contain the operational knowledge of your business.
     </p>
-  </div>
-</section>
-
-<!-- ===== §3 FRICTION EXAMPLES ===== -->
-<section class="friction section" id="friction">
-  <div class="container">
-    <span class="eyebrow reveal">Sound familiar?</span>
-    <h2 class="reveal">The friction you already feel.</h2>
-    <hr class="divider reveal" />
-    <div class="friction__grid reveal-stagger">
-      <div class="friction__card">
-        <div class="friction__icon">📥</div>
-        <h4>Inbox chaos</h4>
-        <p>Customer requests get lost. Nobody follows up. Opportunities die in unread threads.</p>
-      </div>
-      <div class="friction__card">
-        <div class="friction__icon">🔁</div>
-        <h4>Repeated admin</h4>
-        <p>The same data entered three times. The same report rebuilt every week. People doing work software should be doing.</p>
-      </div>
-      <div class="friction__card">
-        <div class="friction__icon">📊</div>
-        <h4>Painful reporting</h4>
-        <p>Pulling numbers from five different places into one spreadsheet. Every. Single. Month.</p>
-      </div>
-      <div class="friction__card">
-        <div class="friction__icon">📅</div>
-        <h4>Scheduling breakdowns</h4>
-        <p>Coordination that requires four emails, two calls, and someone checking a whiteboard.</p>
-      </div>
-      <div class="friction__card">
-        <div class="friction__icon">📝</div>
-        <h4>Quoting delays</h4>
-        <p>Quotes that take days instead of hours because someone has to manually look up pricing, write it up, and send it.</p>
-      </div>
-      <div class="friction__card">
-        <div class="friction__icon">🚪</div>
-        <h4>Onboarding gaps</h4>
-        <p>New clients or employees get a scattered experience because the process lives in someone's head.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ===== §4 THE SYSTEM ===== -->
-<section class="system section" id="system">
-  <div class="container container--narrow">
-    <span class="eyebrow reveal">The infrastructure</span>
-    <h2 class="reveal">Built on Google. Your data stays there.</h2>
-    <hr class="divider reveal" />
-    <p class="system__intro reveal">
-      Every worker runs on Google's enterprise-grade infrastructure —
-      Gmail, Sheets, Docs, Calendar, Drive. The tools your business already uses.
-      Your data never leaves your Google environment.
-    </p>
-
-    <div class="system__layers reveal-stagger">
-      <div class="system__layer">
-        <div class="system__layer-label">The Worker</div>
-        <h4>AI handles the reasoning</h4>
-        <p>Classifying, routing, drafting, prioritising. Deciding what needs attention and what does not.</p>
-      </div>
-      <div class="system__layer">
-        <div class="system__layer-label">The Workforce</div>
-        <h4>Google handles the execution</h4>
-        <p>Sending, updating, filing, scheduling. Working inside the tools your team already knows.</p>
-      </div>
-      <div class="system__layer">
-        <div class="system__layer-label">The Manager</div>
-        <h4>You stay in control</h4>
-        <p>Your worker prepares the work. You approve it. Nothing runs without a human decision. Ever.</p>
-      </div>
-    </div>
-
-    <div class="system__trust reveal">
+    <div class="system__trust reveal" style="margin-top: var(--space-xl)">
       <blockquote>
-        Your data stays in Google. We request only the minimum permissions needed.
-        If you stop using us, nothing breaks — your Gmail, Sheets, and Calendar keep working exactly as they did before.
+        Workers simply operate inside those existing tools. Nothing changes. No migration. No new platform. No retraining. Only additional labor.
       </blockquote>
     </div>
   </div>
 </section>
 
-<!-- ===== §5 THE HIRING PATH ===== -->
+<!-- ===== §3 THE WORKFORCE (PRODUCT CARDS) ===== -->
+<section class="workforce section" id="workforce">
+  <div class="container">
+    <span class="eyebrow reveal">The Platform</span>
+    <h2 class="reveal">Meet The Workforce.</h2>
+    <hr class="divider reveal" />
+    
+    <div class="worker-grid reveal-stagger">
+      <!-- Email Worker -->
+      <div class="worker-card worker-card--active">
+        <div class="worker-card__header">
+          <div class="worker-card__title">
+            <span class="status-dot status-dot--green"></span>
+            <h3>Email Worker</h3>
+          </div>
+          <span class="badge badge--green">Available Today</span>
+        </div>
+        <div class="worker-card__body">
+          <div class="worker-detail">
+            <span class="worker-label">Workspace</span>
+            <span class="worker-value">Google Workspace (Gmail)</span>
+          </div>
+          <div class="worker-detail">
+            <span class="worker-label">Capabilities</span>
+            <ul class="worker-list">
+              <li>Draft Replies</li>
+              <li>Categorize Threads</li>
+              <li>Follow-up Tracking</li>
+              <li>Learn Business Context</li>
+            </ul>
+          </div>
+          <div class="worker-detail">
+            <span class="worker-label">Reports To</span>
+            <span class="worker-value">You</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sheets Worker -->
+      <div class="worker-card">
+        <div class="worker-card__header">
+          <div class="worker-card__title">
+            <span class="status-dot status-dot--amber"></span>
+            <h3>Sheets Worker</h3>
+          </div>
+          <span class="badge badge--amber">Coming Soon</span>
+        </div>
+        <div class="worker-card__body">
+          <p class="worker-desc">Automated reporting, data cleanup, and cross-sheet syncing.</p>
+        </div>
+      </div>
+
+      <!-- Docs Worker -->
+      <div class="worker-card">
+        <div class="worker-card__header">
+          <div class="worker-card__title">
+            <span class="status-dot status-dot--amber"></span>
+            <h3>Docs Worker</h3>
+          </div>
+          <span class="badge badge--amber">Coming Soon</span>
+        </div>
+        <div class="worker-card__body">
+          <p class="worker-desc">Contract drafting, proposal generation, and formatting.</p>
+        </div>
+      </div>
+
+      <!-- Calendar Worker -->
+      <div class="worker-card">
+        <div class="worker-card__header">
+          <div class="worker-card__title">
+            <span class="status-dot status-dot--amber"></span>
+            <h3>Calendar Worker</h3>
+          </div>
+          <span class="badge badge--amber">Coming Soon</span>
+        </div>
+        <div class="worker-card__body">
+          <p class="worker-desc">Complex scheduling and meeting coordination.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== §4 FLAGSHIP: EMAIL WORKER (THE EXPERIENCE) ===== -->
+<section class="system section" id="experience">
+  <div class="container container--narrow">
+    <span class="eyebrow reveal">The Flagship</span>
+    <h2 class="reveal">Every business starts with email.</h2>
+    <hr class="divider reveal" />
+    <p class="system__intro reveal">
+      Everything enters through email. Customer requests. Sales. Quotes. Support. Approvals. Every business already lives inside its inbox. Therefore, every workforce begins with Email.
+    </p>
+
+    <!-- System Diagram replacing fake UI -->
+    <div class="system-diagram reveal">
+      <div class="flow-node">Customer Email</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node flow-node--blue">Email Worker</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node flow-node--amber">Draft</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">Human Approval</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node flow-node--green">Send</div>
+    </div>
+
+    <div class="experience-quote reveal" style="margin-top: var(--space-2xl);">
+      <p>
+        Imagine opening Gmail Monday morning. Thirty routine emails already have drafts. Two customers require your attention. One quote waits for approval. Nothing has been sent. Everything is ready.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== §5 TRUST PROMISES ===== -->
+<section class="about section" id="trust">
+  <div class="container container--narrow">
+    <span class="eyebrow reveal">Security & Control</span>
+    <h2 class="reveal">Three promises only.</h2>
+    <hr class="divider reveal" />
+    <div class="about__principles reveal-stagger">
+      <div class="about__principle">
+        <div class="trust-icon">1</div>
+        <h4>Never Sends Without You</h4>
+        <p>The worker prepares drafts. You review and click send. Full control always remains in your hands.</p>
+      </div>
+      <div class="about__principle">
+        <div class="trust-icon">2</div>
+        <h4>Learns Your Business</h4>
+        <p>It reads your past interactions to learn your tone, your pricing, and your policies.</p>
+      </div>
+      <div class="about__principle">
+        <div class="trust-icon">3</div>
+        <h4>Your Data Stays in Google</h4>
+        <p>We don't migrate your data. The worker operates within your secure Google Workspace environment.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== §6 GROWING THE WORKFORCE (PRICING/UPSell) ===== -->
 <section class="paths section" id="start">
   <div class="container container--narrow">
-    <span class="eyebrow reveal">The hiring path</span>
-    <h2 class="reveal">How you hire your first intern.</h2>
+    <span class="eyebrow reveal">The Expansion</span>
+    <h2 class="reveal">Build Your Next Worker.</h2>
     <hr class="divider reveal" />
     <p class="hero__sub reveal" style="text-align: center; margin-inline: auto;">
-      I don't build generic software. I build custom workers for your specific operations. 
-      It all starts with an Ops Walkthrough.
+      Once the Email Worker proves its value, we design the next worker. 
+      You don't buy disconnected software seats—you pay a base salary and usage for the work actually completed.
     </p>
+    
     <div class="paths__grid reveal-stagger" style="grid-template-columns: 1fr;">
       <div class="paths__card paths__card--alt">
-        <div class="paths__label">The Foundational Intern</div>
-        <h3>Worker 1</h3>
+        <div class="paths__label">The Foundational Worker</div>
+        <h3>Hire The Email Worker</h3>
         <p>
-          Every business starts here. After our walkthrough, I build your first specialized 
-          intern to start handling basic tasks like email. They learn your business rules, your pricing, 
-          and your voice over their first 50 emails or 14 days, whichever comes first.
+          Start here. Relieve your inbox friction. Once you trust the system, we can discuss expanding your workforce into Reporting, Scheduling, or Document Drafting.
         </p>
-        <ul class="paths__list">
-          <li>50 emails or 14 days — try at no cost before you hire</li>
-          <li>Learns from your history to build custom context</li>
-          <li>Simple salary model: Base floor + per-task fee</li>
+        <ul class="worker-list" style="margin-top: var(--space-md);">
+          <li>Try for 14 days or 50 emails, whichever comes first</li>
+          <li>No upfront commitment required</li>
+          <li>Cancel anytime</li>
         </ul>
-        <div class="paths__cta-container">
+        <div class="paths__cta-container" style="margin-top: var(--space-lg);">
           <div class="paths__cta-primary-wrapper">
-            <a href={dashboardUrl} class="btn btn--primary">Hire Your First Intern</a>
+            <a href={dashboardUrl} class="btn btn--primary">Hire Your First Worker</a>
             <div class="no-card-badge">
               <svg class="no-card-badge__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect width="20" height="14" x="2" y="5" rx="2"/>
@@ -196,174 +239,10 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
               <span>No credit card required</span>
             </div>
           </div>
-          <a href="#book" class="btn btn--ghost">Book Your Walkthrough</a>
+          <a href="mailto:hello@plaintextops.com" class="btn btn--ghost" style="align-self: flex-start;">Contact the Builder</a>
         </div>
       </div>
     </div>
-  </div>
-</section>
-
-<!-- ===== §6 THE WALKTHROUGH PROCESS ===== -->
-<section class="walkthrough section" id="walkthrough">
-  <div class="container">
-    <span class="eyebrow reveal">The custom build process</span>
-    <h2 class="reveal">The Ops Walkthrough</h2>
-    <hr class="divider reveal" />
-    <p class="walkthrough__intro reveal">
-      I look at how your business actually runs and identify where a worker can help.
-    </p>
-    <div class="walkthrough__steps reveal-stagger">
-      <div class="walkthrough__step">
-        <div class="walkthrough__number">01</div>
-        <h3>Meet & Map</h3>
-        <p>We sit down. You show me your process. I identify where friction costs you money and time. No pitch—just honest assessment at no cost.</p>
-      </div>
-      <div class="walkthrough__step">
-        <div class="walkthrough__number">02</div>
-        <h3>Hire the Intern</h3>
-        <p>I build your first specialized Worker 1. They start as an intern, learning your rules and voice over their first 50 emails or 14 days, whichever comes first. You stay in control of every draft.</p>
-      </div>
-      <div class="walkthrough__step">
-        <div class="walkthrough__number">03</div>
-        <h3>Promote & Expand</h3>
-        <p>Once the intern has proven their value, you hire them full-time. We then identify the next worker to build to automate your next workflow.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ===== §6 HOW IT WORKS (DELIVERY) ===== -->
-<section class="delivery section" id="delivery">
-  <div class="container container--narrow">
-    <span class="eyebrow reveal">From walkthrough to working system</span>
-    <h2 class="reveal">The Path to Hire.</h2>
-    <hr class="divider reveal" />
-    <div class="delivery__timeline reveal-stagger">
-      <div class="delivery__item">
-        <span class="delivery__num">1</span>
-        <div>
-          <h4>Ops Walkthrough</h4>
-          <p>Map the workflow reality. Identify friction. Determine what should stay human.</p>
-        </div>
-      </div>
-      <div class="delivery__item">
-        <span class="delivery__num">2</span>
-        <div>
-          <h4>Hire the Intern</h4>
-          <p>I build your specialized Worker 1. They start learning your business on day one.</p>
-        </div>
-      </div>
-      <div class="delivery__item">
-        <span class="delivery__num">3</span>
-        <div>
-          <h4>Build Context</h4>
-          <p>The intern scans your history to understand your tone, your pricing, and your rules.</p>
-        </div>
-      </div>
-      <div class="delivery__item">
-        <span class="delivery__num">4</span>
-        <div>
-          <h4>Human Approval</h4>
-          <p>The worker prepares the work. You approve it. Nothing runs unsupervised during the internship.</p>
-        </div>
-      </div>
-      <div class="delivery__item">
-        <span class="delivery__num">5</span>
-        <div>
-          <h4>Promote to Full-Time</h4>
-          <p>Once trust is built, the worker moves to a full-time hire. You pay for work, not software.</p>
-        </div>
-      </div>
-      <div class="delivery__item">
-        <span class="delivery__num">6</span>
-        <div>
-          <h4>Expand the Workforce</h4>
-          <p>We build the next worker to remove the next piece of friction in your operations.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ===== §7 WHO I AM ===== -->
-<section class="about section" id="about">
-  <div class="container container--narrow">
-    <span class="eyebrow reveal">Who I am</span>
-    <h2 class="reveal">A builder. Not an agency.</h2>
-    <hr class="divider reveal" />
-    <div class="about__content reveal">
-      <p>
-        I am a solo developer who works hands-on with AI systems and software.
-      </p>
-      <p>
-        I help business owners figure out where AI can actually help — and where it cannot.
-        If there is a real opportunity, I build the first useful version.
-        If there is not, I will tell you.
-      </p>
-      <p>
-        No account managers. No layers. No fluff. Just direct work.
-      </p>
-    </div>
-    <div class="about__principles reveal-stagger">
-      <div class="about__principle">
-        <h4>Radical honesty</h4>
-        <p>If AI is not the answer, I will say so. No forced sale. No obligation.</p>
-      </div>
-      <div class="about__principle">
-        <h4>Your data, not mine</h4>
-        <p>Your data stays in Google. We request minimum permissions. Disconnect anytime — nothing breaks.</p>
-      </div>
-      <div class="about__principle">
-        <h4>Pay for work, not seats</h4>
-        <p>No subscriptions you forget about. No giant contracts. You pay a base salary to keep the worker active, then only for what they actually do.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ===== §8 CTA ===== -->
-<section class="cta section" id="book">
-  <div class="container container--narrow cta__inner">
-    <span class="eyebrow reveal">Let's get started</span>
-    <h2 class="reveal">Ready to remove some friction?</h2>
-    <hr class="divider reveal" />
-    <p class="reveal">
-      Book an ops walkthrough and I will identify your business friction and build your first 
-      specialized intern to handle it—at no cost.
-    </p>
-    <p class="reveal">
-      No pitch. No obligation. If AI is not the answer, I will say so.
-    </p>
-    <div class="cta__actions reveal">
-      <div class="cta__cta-container">
-        <div class="cta__cta-primary-wrapper">
-          <a href={dashboardUrl} class="btn btn--primary">Hire Your First Intern</a>
-          <div class="no-card-badge">
-            <svg class="no-card-badge__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="20" height="14" x="2" y="5" rx="2"/>
-              <line x1="2" y1="10" x2="22" y2="10"/>
-              <line x1="2" y1="2" x2="22" y2="22"/>
-            </svg>
-            <span>No credit card required</span>
-          </div>
-        </div>
-        <a href="mailto:hello@plaintextops.com" class="btn btn--ghost">Book a Free Walkthrough</a>
-      </div>
-    </div>
-    <p class="cta__note reveal">
-      Or email directly — <a href="mailto:hello@plaintextops.com">hello@plaintextops.com</a>
-    </p>
-  </div>
-</section>
-
-<!-- ===== §9 RADICAL HONESTY (SEO) ===== -->
-<section class="honesty section" id="honesty">
-  <div class="container container--narrow">
-    <p class="honesty__text reveal">
-      Yes, my workers are powered by AI. I just don't lead with that word because it's been 
-      hollowed out by hype. I call them workers because that's what they do: 
-      clock in, do the job, and clock out.
-    </p>
   </div>
 </section>
 

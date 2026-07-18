@@ -64,7 +64,7 @@ ${files.length > 0 ? files.map(f => `- ${f.name} (Type: ${f.type}, Description: 
 From: ${email.sender}
 Subject: ${email.subject}
 Body:
-${email.body}
+${email.body ? (email.body.length > 2500 ? email.body.substring(0, 2500) + '\\n...[TRUNCATED FOR LENGTH]' : email.body) : 'No body content.'}
 
 === INSTRUCTIONS ===
 Draft a reply directly as ${userName}.

@@ -98,6 +98,13 @@ export async function processEmail(emailData, client, deps = {}) {
   const userId = client.id;
   const s = deps.store || store;
   
+  // --- TRIAL LIMIT CHECK ---
+  // DISABLED FOR MARKETING VIDEO
+  const draftsCreated = client.draftsCreated || 0;
+  const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
+  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+  // -------------------------
+
   // Guard: Atomic check-and-set to prevent race conditions across parallel triggers
   if (s.acquireMessageLock) {
     const isLocked = await s.acquireMessageLock(userId, emailData.id);
@@ -348,18 +355,32 @@ export async function scanInbox(userId = "default-user") {
   }
 
   const threadsHandledThisLoop = new Set();
+  console.log(`DEBUG: iterating over ${messages.length} messages`);
   for (const msg of messages) {
-    if (threadsHandledThisLoop.has(msg.threadId)) continue;
+    if (threadsHandledThisLoop.has(msg.threadId)) {
+      console.log(`DEBUG: skipping ${msg.id} because thread handled`);
+      continue;
+    }
 
     const processedList = client.processedMessageIds || [];
-    if (processedList.includes(msg.id)) continue;
+    if (processedList.includes(msg.id)) {
+      console.log(`DEBUG: skipping ${msg.id} because already processed`);
+      continue;
+    }
 
     const msgData = await gmail.users.messages.get({ userId: 'me', id: msg.id, format: 'full' });
     const emailData = msgData.data;
 
+    console.log(`DEBUG: calling processEmail for ${msg.id}`);
     await processEmail(emailData, client, { gmail, store, cabinet, gemini });
+    
+    // Add a 12 second delay to prevent Vertex AI 429 Rate Limits when processing a burst of emails
+    console.log("Waiting 12 seconds to respect Google AI rate limits...");
+    await new Promise(resolve => setTimeout(resolve, 12000));
+    
     threadsHandledThisLoop.add(msg.threadId);
   }
+  console.log("DEBUG: scanInbox loop finished");
 }
 
 /**
