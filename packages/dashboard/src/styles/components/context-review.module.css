@@ -166,4 +166,7 @@
   .grid {
     grid-template-columns: 1fr;
   }
+  .card {
+    padding: var(--space-md);
+  }
 }

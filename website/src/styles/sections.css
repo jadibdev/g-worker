@@ -272,7 +272,8 @@
   font-family: var(--font-mono);
   font-size: var(--fs-small);
   color: var(--color-text-primary);
-  min-width: 200px;
+  width: 100%;
+  max-width: 240px;
   text-align: center;
 }
 
@@ -445,17 +446,32 @@
 }
 
 @media (max-width: 768px) {
+  :root {
+    --nav-height: 60px;
+  }
+
+  .nav__cta {
+    display: none;
+  }
+
   .hero__cta-container,
-.paths__cta-container {
+  .paths__cta-container {
     flex-direction: column;
     align-items: stretch;
     width: 100%;
   }
 
   .hero__cta-container .btn,
-.paths__cta-container .btn {
+  .paths__cta-container .btn {
     width: 100%;
     text-align: center;
+  }
+
+  .hero__cta-primary-wrapper,
+  .paths__cta-primary-wrapper {
+    align-items: center;
+    text-align: center;
+    width: 100%;
   }
 }
 

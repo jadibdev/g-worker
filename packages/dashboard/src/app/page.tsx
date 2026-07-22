@@ -33,7 +33,7 @@ export default function Home() {
     const formData = new FormData(form);
 
     try {
-      await fetch('https://formspree.io/f/moqrpdyp', {
+      await fetch('https://formspree.io/f/xlgqlnqb', {
         method: 'POST',
         headers: {
           'Accept': 'application/json'
@@ -122,13 +122,14 @@ export default function Home() {
             </>
           ) : (
             <div className={styles.previewHeader}>
-              <h2 className={styles.welcome}>The Foundational Worker</h2>
+              <h2 className={styles.welcome}>Hire Workers for Google Workspace.</h2>
               <span className={styles.workerLabel}>Gmail Operator</span>
               <p className={styles.subtext}>
-                Email is the center of your business operations, where every opportunity begins. The Gmail Operator is the first of many specialized agents, serving as the essential starting point for your autonomous team.
+                Your business already runs on Google Workspace.<br />
+                Now it can employ workers.
               </p>
-              <p className={styles.subtext}>
-                It securely monitors your Gmail to categorize incoming requests, draft replies and attach relevant documents—forming the critical bedrock that all future agents will build upon.
+              <p className={styles.subtext} style={{ fontWeight: '600', color: 'var(--color-text-primary)' }}>
+                Start with Email. Expand into Reporting, Documents, Meetings, and Scheduling as your business grows.
               </p>
               <div className={styles.ctaWrapper}>
                   <GoogleSignInButton 

@@ -214,3 +214,9 @@
   text-align: center;
   padding: 12px;
 }
+
+@media (max-width: 768px) {
+  .card {
+    padding: var(--space-md);
+  }
+}

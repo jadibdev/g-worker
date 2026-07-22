@@ -32,39 +32,66 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
       <div class="hero__cta-container">
         <div class="hero__cta-primary-wrapper">
           <a href={dashboardUrl} class="btn btn--primary">Hire Your First Worker</a>
-          <div class="no-card-badge">
-            <svg class="no-card-badge__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="20" height="14" x="2" y="5" rx="2"/>
-              <line x1="2" y1="10" x2="22" y2="10"/>
-              <line x1="2" y1="2" x2="22" y2="22"/>
-            </svg>
-            <span>No credit card required</span>
-          </div>
+          <p style="font-size: var(--fs-xs); color: var(--color-text-secondary); margin-top: 4px; line-height: 1.4;">
+            <strong>Starts on probation. Free for 50 emails or 14 days — whichever comes first.</strong><br/>
+            No credit card required.
+          </p>
         </div>
-        <a href="#workforce" class="btn btn--ghost" style="align-self: flex-start;">See How Workers Operate</a>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ===== §2 WHY GOOGLE WORKSPACE (TRUST) ===== -->
-<section class="problem section" id="ecosystem">
+<!-- ===== §2 THE EXPERIENCE (Outcome-focused) ===== -->
+<section class="system section" id="experience">
   <div class="container container--narrow">
-    <span class="eyebrow reveal">The Operating System</span>
-    <h2 class="reveal">Your business already has an operating system.</h2>
+    <span class="eyebrow reveal">The Experience</span>
+    <h2 class="reveal">Better mornings. Less manual work.</h2>
     <hr class="divider reveal" />
-    <p class="problem__close reveal">
-      Gmail, Docs, Sheets, Calendar, and Drive already contain the operational knowledge of your business.
+    
+    <div class="reveal" style="margin-bottom: var(--space-xl);">
+      <h3 style="font-size: 1.25rem; margin-bottom: var(--space-sm);">Every workforce begins with Email.</h3>
+      <p style="color: var(--color-text-secondary); line-height: 1.6; max-width: 60ch;">
+        Everything enters through your inbox. Customer requests. Sales. Support. Approvals. Once email is under control, the rest of your workforce naturally follows.
+      </p>
+    </div>
+
+    <p class="system__intro reveal">
+      Your team keeps using Gmail exactly as they do today. Except now, you open Gmail and most of the work is already waiting for your approval. Nothing forgotten. Everything ready.
     </p>
-    <div class="system__trust reveal" style="margin-top: var(--space-xl)">
-      <blockquote>
-        Workers simply operate inside those existing tools. Nothing changes. No migration. No new platform. No retraining. Only additional labor.
-      </blockquote>
+
+    <div class="system-diagram reveal">
+      <div class="flow-node">Customer Email</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node flow-node--blue">Email Worker</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node flow-node--amber">Draft Prepared</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">Human Approval</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node flow-node--green">Send</div>
     </div>
   </div>
 </section>
 
-<!-- ===== §3 THE WORKFORCE (PRODUCT CARDS) ===== -->
+<!-- ===== §3 TRUST: EVERY WORKER STARTS ON PROBATION ===== -->
+<section class="about section" id="trust">
+  <div class="container container--narrow">
+    <span class="eyebrow reveal">Security & Control</span>
+    <h2 class="reveal">Every Worker Starts On Probation.</h2>
+    <hr class="divider reveal" />
+    <div class="trust__copy reveal">
+      <p class="problem__close" style="margin-bottom: var(--space-md);">
+        Every worker begins by preparing work. Nothing happens automatically. Nothing is ever sent without your approval.
+      </p>
+      <p style="margin-top: var(--space-md); font-size: 1.25rem; line-height: 1.6; color: var(--color-text-secondary);">
+        As the worker learns your business and earns your trust, it becomes a permanent member of your workforce. This is not about AI. This is about building confidence.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== §4 THE PLATFORM (Meet the Workforce) ===== -->
 <section class="workforce section" id="workforce">
   <div class="container">
     <span class="eyebrow reveal">The Platform</span>
@@ -79,40 +106,59 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
             <span class="status-dot status-dot--green"></span>
             <h3>Email Worker</h3>
           </div>
-          <span class="badge badge--green">Available Today</span>
+          <span class="badge badge--green">Status: Available</span>
         </div>
         <div class="worker-card__body">
           <div class="worker-detail">
-            <span class="worker-label">Workspace</span>
-            <span class="worker-value">Google Workspace (Gmail)</span>
+            <span class="worker-label">Employment</span>
+            <span class="worker-value" style="font-weight: var(--fw-semibold);">Starts on probation</span>
           </div>
           <div class="worker-detail">
-            <span class="worker-label">Capabilities</span>
-            <ul class="worker-list">
-              <li>Draft Replies</li>
-              <li>Categorize Threads</li>
-              <li>Follow-up Tracking</li>
-              <li>Learn Business Context</li>
-            </ul>
+            <span class="worker-label">Included</span>
+            <span class="worker-value" style="color: var(--color-text-secondary);">50 emails or 14 days free</span>
+          </div>
+          <div class="worker-detail" style="margin-top: var(--space-sm);">
+            <span class="worker-label">Workspace</span>
+            <span class="worker-value">Google Workspace (Gmail)</span>
           </div>
           <div class="worker-detail">
             <span class="worker-label">Reports To</span>
             <span class="worker-value">You</span>
           </div>
+          <div class="worker-detail">
+            <span class="worker-label">Capabilities</span>
+            <ul class="worker-list">
+              <li>✓ Draft Replies</li>
+              <li>✓ Categorize Threads</li>
+              <li>✓ Follow-up Tracking</li>
+              <li>✓ Learn Business Context</li>
+            </ul>
+          </div>
         </div>
       </div>
 
-      <!-- Sheets Worker -->
+      <!-- Reporting Worker -->
       <div class="worker-card">
         <div class="worker-card__header">
           <div class="worker-card__title">
             <span class="status-dot status-dot--amber"></span>
-            <h3>Sheets Worker</h3>
+            <h3>Reporting Worker</h3>
           </div>
-          <span class="badge badge--amber">Coming Soon</span>
+          <span class="badge badge--amber">Status: Coming Soon</span>
         </div>
         <div class="worker-card__body">
-          <p class="worker-desc">Automated reporting, data cleanup, and cross-sheet syncing.</p>
+          <div class="worker-detail">
+            <span class="worker-label">Workspace</span>
+            <span class="worker-value">Google Workspace (Sheets)</span>
+          </div>
+          <div class="worker-detail">
+            <span class="worker-label">Capabilities</span>
+            <ul class="worker-list">
+              <li>Automated reporting</li>
+              <li>Data cleanup</li>
+              <li>Cross-sheet syncing</li>
+            </ul>
+          </div>
         </div>
       </div>
 
@@ -123,13 +169,24 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
             <span class="status-dot status-dot--amber"></span>
             <h3>Docs Worker</h3>
           </div>
-          <span class="badge badge--amber">Coming Soon</span>
+          <span class="badge badge--amber">Status: Coming Soon</span>
         </div>
         <div class="worker-card__body">
-          <p class="worker-desc">Contract drafting, proposal generation, and formatting.</p>
+          <div class="worker-detail">
+            <span class="worker-label">Workspace</span>
+            <span class="worker-value">Google Workspace (Docs)</span>
+          </div>
+          <div class="worker-detail">
+            <span class="worker-label">Capabilities</span>
+            <ul class="worker-list">
+              <li>Contract drafting</li>
+              <li>Proposal generation</li>
+              <li>Document formatting</li>
+            </ul>
+          </div>
         </div>
       </div>
-
+      
       <!-- Calendar Worker -->
       <div class="worker-card">
         <div class="worker-card__header">
@@ -137,111 +194,89 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
             <span class="status-dot status-dot--amber"></span>
             <h3>Calendar Worker</h3>
           </div>
-          <span class="badge badge--amber">Coming Soon</span>
+          <span class="badge badge--amber">Status: Coming Soon</span>
         </div>
         <div class="worker-card__body">
-          <p class="worker-desc">Complex scheduling and meeting coordination.</p>
+          <div class="worker-detail">
+            <span class="worker-label">Workspace</span>
+            <span class="worker-value">Google Workspace (Calendar)</span>
+          </div>
+          <div class="worker-detail">
+            <span class="worker-label">Capabilities</span>
+            <ul class="worker-list">
+              <li>Complex scheduling</li>
+              <li>Meeting coordination</li>
+            </ul>
+          </div>
         </div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ===== §4 FLAGSHIP: EMAIL WORKER (THE EXPERIENCE) ===== -->
-<section class="system section" id="experience">
-  <div class="container container--narrow">
-    <span class="eyebrow reveal">The Flagship</span>
-    <h2 class="reveal">Every business starts with email.</h2>
-    <hr class="divider reveal" />
-    <p class="system__intro reveal">
-      Everything enters through email. Customer requests. Sales. Quotes. Support. Approvals. Every business already lives inside its inbox. Therefore, every workforce begins with Email.
-    </p>
-
-    <!-- System Diagram replacing fake UI -->
-    <div class="system-diagram reveal">
-      <div class="flow-node">Customer Email</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node flow-node--blue">Email Worker</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node flow-node--amber">Draft</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">Human Approval</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node flow-node--green">Send</div>
-    </div>
-
-    <div class="experience-quote reveal" style="margin-top: var(--space-2xl);">
-      <p>
-        Imagine opening Gmail Monday morning. Thirty routine emails already have drafts. Two customers require your attention. One quote waits for approval. Nothing has been sent. Everything is ready.
-      </p>
-    </div>
-  </div>
-</section>
-
-<!-- ===== §5 TRUST PROMISES ===== -->
-<section class="about section" id="trust">
-  <div class="container container--narrow">
-    <span class="eyebrow reveal">Security & Control</span>
-    <h2 class="reveal">Three promises only.</h2>
-    <hr class="divider reveal" />
-    <div class="about__principles reveal-stagger">
-      <div class="about__principle">
-        <div class="trust-icon">1</div>
-        <h4>Never Sends Without You</h4>
-        <p>The worker prepares drafts. You review and click send. Full control always remains in your hands.</p>
-      </div>
-      <div class="about__principle">
-        <div class="trust-icon">2</div>
-        <h4>Learns Your Business</h4>
-        <p>It reads your past interactions to learn your tone, your pricing, and your policies.</p>
-      </div>
-      <div class="about__principle">
-        <div class="trust-icon">3</div>
-        <h4>Your Data Stays in Google</h4>
-        <p>We don't migrate your data. The worker operates within your secure Google Workspace environment.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ===== §6 GROWING THE WORKFORCE (PRICING/UPSell) ===== -->
+<!-- ===== §5 GROWING THE WORKFORCE (Expansion) ===== -->
 <section class="paths section" id="start">
   <div class="container container--narrow">
     <span class="eyebrow reveal">The Expansion</span>
     <h2 class="reveal">Build Your Next Worker.</h2>
     <hr class="divider reveal" />
-    <p class="hero__sub reveal" style="text-align: center; margin-inline: auto;">
-      Once the Email Worker proves its value, we design the next worker. 
-      You don't buy disconnected software seats—you pay a base salary and usage for the work actually completed.
+    <p class="system__intro reveal">
+      As the first worker proves its value, you build your next worker and gradually grow your workforce.
     </p>
+
+    <!-- Workforce Expansion Diagram -->
+    <div class="system-diagram reveal" style="align-items: flex-start; margin: var(--space-xl) auto; padding: var(--space-xl); background: var(--color-bg-secondary); border-radius: 8px;">
+      <h3 style="margin-bottom: var(--space-lg); font-size: 1.25rem;">Your Workforce</h3>
+      
+      <div class="flow-node flow-node--green" style="width: 100%; text-align: left; padding-left: var(--space-md);">✓ Email Worker</div>
+      <div class="flow-arrow" style="margin: var(--space-sm) auto var(--space-sm) var(--space-md);">↓</div>
+      
+      <div class="flow-node" style="width: 100%; text-align: left; padding-left: var(--space-md); color: var(--color-text-secondary); border-color: var(--color-border);">Reporting Worker</div>
+      <div class="flow-arrow" style="margin: var(--space-sm) auto var(--space-sm) var(--space-md);">↓</div>
+      
+      <div class="flow-node" style="width: 100%; text-align: left; padding-left: var(--space-md); color: var(--color-text-secondary); border-color: var(--color-border);">Docs Worker</div>
+      <div class="flow-arrow" style="margin: var(--space-sm) auto var(--space-sm) var(--space-md);">↓</div>
+      
+      <div class="flow-node" style="width: 100%; text-align: left; padding-left: var(--space-md); color: var(--color-text-secondary); border-color: var(--color-border);">Calendar Worker</div>
+    </div>
     
-    <div class="paths__grid reveal-stagger" style="grid-template-columns: 1fr;">
-      <div class="paths__card paths__card--alt">
-        <div class="paths__label">The Foundational Worker</div>
-        <h3>Hire The Email Worker</h3>
-        <p>
-          Start here. Relieve your inbox friction. Once you trust the system, we can discuss expanding your workforce into Reporting, Scheduling, or Document Drafting.
+  </div>
+</section>
+
+<!-- ===== §6 MEET THE BUILDER ===== -->
+<section class="builder section" id="builder" style="background-color: var(--color-bg-secondary); padding: var(--space-2xl) 0;">
+  <div class="container container--narrow">
+    <span class="eyebrow reveal">Direct Collaboration</span>
+    <h2 class="reveal">Meet the Builder.</h2>
+    <hr class="divider reveal" />
+    <div class="builder__copy reveal" style="margin-bottom: var(--space-xl); font-size: 1.125rem; line-height: 1.6;">
+      <p style="margin-bottom: var(--space-md);">
+        You'll always work directly with the person building your workers.
+      </p>
+      <p style="margin-bottom: var(--space-md); font-weight: 500; color: var(--color-text-primary);">
+        No account managers.<br/>
+        No project handoffs.<br/>
+        No agency layers.
+      </p>
+      <p style="margin-bottom: var(--space-xl);">
+        As your business grows, we'll build your workforce together—one worker at a time.
+      </p>
+
+      <h3 style="font-size: 1.125rem; color: var(--color-text-primary); margin-bottom: var(--space-sm);">Radical Honesty</h3>
+      <p style="color: var(--color-text-secondary); font-style: italic; border-left: 2px solid var(--color-border-subtle); padding-left: var(--space-sm);">
+        "If I don't believe another worker will genuinely improve your business, I'll tell you. I'd rather earn your trust than sell you something you don't need."
+      </p>
+    </div>
+    
+    <div class="hero__cta-container reveal">
+      <div class="hero__cta-primary-wrapper">
+        <a href={dashboardUrl} class="btn btn--primary">Hire Your First Worker</a>
+        <p style="font-size: var(--fs-xs); color: var(--color-text-secondary); margin-top: 4px; line-height: 1.4;">
+          <strong>Starts on probation. Free for 50 emails or 14 days.</strong><br/>
+          No credit card required.
         </p>
-        <ul class="worker-list" style="margin-top: var(--space-md);">
-          <li>Try for 14 days or 50 emails, whichever comes first</li>
-          <li>No upfront commitment required</li>
-          <li>Cancel anytime</li>
-        </ul>
-        <div class="paths__cta-container" style="margin-top: var(--space-lg);">
-          <div class="paths__cta-primary-wrapper">
-            <a href={dashboardUrl} class="btn btn--primary">Hire Your First Worker</a>
-            <div class="no-card-badge">
-              <svg class="no-card-badge__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect width="20" height="14" x="2" y="5" rx="2"/>
-                <line x1="2" y1="10" x2="22" y2="10"/>
-                <line x1="2" y1="2" x2="22" y2="22"/>
-              </svg>
-              <span>No credit card required</span>
-            </div>
-          </div>
-          <a href="mailto:hello@plaintextops.com" class="btn btn--ghost" style="align-self: flex-start;">Contact the Builder</a>
-        </div>
       </div>
+      <a href="/builder" class="btn btn--ghost" style="align-self: flex-start;">Meet the Builder</a>
     </div>
   </div>
 </section>

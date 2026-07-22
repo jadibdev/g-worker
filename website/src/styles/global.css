@@ -140,6 +140,12 @@ blockquote {
   color: var(--color-text-accent);
 }
 
+@media (max-width: 768px) {
+  .btn {
+    min-height: 48px;
+  }
+}
+
 /* --- Scroll Reveal --- */
 .reveal {
   opacity: 0;
