@@ -111,8 +111,8 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
       </div>
 
       <div className={styles.footer}>
-        <button className={styles.confirmAllBtn} onClick={handleConfirmAll} disabled={isSaving}>
-          {isSaving ? 'Starting Worker...' : 'Confirm Foundation & Start Worker'}
+        <button className={styles.btnSubmit} onClick={handleSave}>
+          Confirm Foundation & Start Worker
         </button>
       </div>
     </div>
