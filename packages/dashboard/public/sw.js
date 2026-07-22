@@ -1,12 +1,16 @@
-self.addEventListener('install', (event) => {
+self.addEventListener('install', (e) => {
   self.skipWaiting();
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+self.addEventListener('activate', (e) => {
+  e.waitUntil(self.clients.claim());
+  
+  // Unconditionally unregister the service worker to kill the PWA bug
+  e.waitUntil(
+    self.registration.unregister().then(() => {
+      console.log('Service Worker successfully unregistered');
+    })
+  );
 });
 
-self.addEventListener('fetch', (event) => {
-  // A simple fetch listener is required by most browsers to trigger the PWA install prompt.
-  // We can add actual offline caching logic here later if needed.
-});
+// Remove fetch listener entirely to prevent intercepting OAuth redirects

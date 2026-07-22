@@ -13,7 +13,6 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "Plaintext Ops Dashboard",
   description: "Manage your Plaintext Ops agent.",
-  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
