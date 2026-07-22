@@ -90,10 +90,8 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
   return (
     <div className={styles.card}>
       <div className={styles.header}>
-        <h2 className={styles.title}>Strategic Briefing</h2>
-        <p className={styles.intro}>
-          Your operator has completed a deep audit of your inbox. Here is the foundation it has built—please review and confirm these details to refine its drafting accuracy.
-        </p>
+        <h3 className={styles.title}>Strategic Briefing</h3>
+        <p className={styles.subtitle}>Your worker has completed a deep audit of your inbox. Here is the foundation it has built—please review and confirm these details to refine its drafting accuracy.</p>
       </div>
 
       <div className={styles.grid}>
@@ -113,8 +111,8 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
       </div>
 
       <div className={styles.footer}>
-        <button className={styles.btnSubmit} onClick={handleSave}>
-          Confirm Foundation & Start Operator
+        <button className={styles.confirmAllBtn} onClick={handleConfirmAll} disabled={isSaving}>
+          {isSaving ? 'Starting Worker...' : 'Confirm Foundation & Start Worker'}
         </button>
       </div>
     </div>

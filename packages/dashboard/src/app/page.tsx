@@ -118,14 +118,14 @@ export default function Home() {
               <StatusDot 
                 status={clientData?.isWorkerLive ? 'active' : 'paused'} 
                 label={clientData?.isWorkerLive 
-                  ? `Gmail Operator is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
-                  : 'Gmail Operator is offline'} 
+                  ? `Gmail Worker is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
+                  : 'Gmail Worker is offline'} 
               />
             </>
           ) : (
             <div className={styles.previewHeader}>
               <h2 className={styles.welcome}>Hire Workers for Google Workspace.</h2>
-              <span className={styles.workerLabel}>Gmail Operator</span>
+              <span className={styles.workerLabel}>Gmail Worker</span>
               <p className={styles.subtext}>
                 Your business already runs on Google Workspace.<br />
                 Now it can employ workers.
@@ -146,7 +146,7 @@ export default function Home() {
                     </div>
                     {waitlistStatus === 'success' ? (
                       <div className={styles.waitlistSuccess}>
-                        <span>✓ Request received. Once you get an approval email, return here and click 'Sign in with Google' to connect your Operator.</span>
+                        <span>✓ Request received. Once you get an approval email, return here and click 'Sign in with Google' to connect your Worker.</span>
                       </div>
                     ) : (
                       <form className={styles.waitlistForm} onSubmit={handleWaitlistSubmit}>
@@ -180,7 +180,7 @@ export default function Home() {
               <div style={{ backgroundColor: '#fff', border: '1px solid #eab308', padding: '32px', borderRadius: '12px', textAlign: 'center', marginBottom: '32px', boxShadow: '0 4px 12px rgba(234, 179, 8, 0.1)' }}>
                 <h3 style={{ color: '#ca8a04', fontSize: '24px', fontWeight: 'bold', marginBottom: '16px' }}>Promoted to Full-Time!</h3>
                 <p style={{ color: '#333', fontSize: '16px', lineHeight: '1.6', maxWidth: '600px', margin: '0 auto' }}>
-                  The probation period is complete. Your Gmail Operator has successfully learned your business across {isExpiredByDrafts ? 'its first 50 emails' : 'its 14-day probation period'} and is now ready to become a full-time employee.
+                  The probation period is complete. Your Gmail Worker has successfully learned your business across {isExpiredByDrafts ? 'its first 50 emails' : 'its 14-day probation period'} and is now ready to become a full-time employee.
                   <br /><br />
                   Please review your subscription to finalize its employment status.
                 </p>

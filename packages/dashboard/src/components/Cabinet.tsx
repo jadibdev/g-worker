@@ -63,20 +63,19 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <div className={styles.headerText}>
-          <p className={styles.subtitle}>Build your Operator's brain. The more context and historical documents you provide, the smarter and more autonomous your agent becomes.</p>
-        </div>
-        <div className={styles.uploadBtnWrapper}>
-          <label className={`${styles.uploadBtn} ${(isUploading || disabled) ? styles.disabled : ''}`}>
-            {isUploading ? 'UPLOADING...' : 'UPLOAD NEW DOCUMENT'}
-            <input 
-              type="file" 
-              onChange={handleFileUpload} 
-              disabled={isUploading || disabled} 
-              style={{ display: 'none' }}
-            />
-          </label>
-        </div>
+        <h2 className={styles.title}>Knowledge Cabinet</h2>
+        <p className={styles.subtitle}>Build your Worker's brain. The more context and historical documents you provide, the smarter and more autonomous your agent becomes.</p>
+      </div>
+      <div className={styles.uploadBtnWrapper}>
+        <label className={`${styles.uploadBtn} ${(isUploading || disabled) ? styles.disabled : ''}`}>
+          {isUploading ? 'UPLOADING...' : 'UPLOAD NEW DOCUMENT'}
+          <input 
+            type="file" 
+            onChange={handleFileUpload} 
+            disabled={isUploading || disabled} 
+            style={{ display: 'none' }}
+          />
+        </label>
       </div>
 
       <div className={styles.grid}>
@@ -103,9 +102,9 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
             </div>
           ))
         ) : (
-          <div className={styles.empty}>
-            <p className={styles.emptyTitle}>No context provided yet.</p>
-            <p className={styles.emptySub}>Upload your core business documents here to start training your Operator.</p>
+          <div className={styles.emptyState}>
+            <p className={styles.emptyText}>The cabinet is empty</p>
+            <p className={styles.emptySub}>Upload your core business documents here to start training your Worker.</p>
           </div>
         )}
       </div>

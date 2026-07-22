@@ -42,8 +42,8 @@ export default function ActivityItem({ id, category, description, timestamp }: A
             status === 'saved' ? (
               <span className={styles.savedBadge}>✓ Saved</span>
             ) : (
-              <button className={styles.subtleTeach} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach operator">
-                🎓 Teach Operator
+              <button className={styles.subtleTeach} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach worker">
+                🎓 Teach Worker
               </button>
             )
           ) : isApproved ? (
@@ -57,8 +57,8 @@ export default function ActivityItem({ id, category, description, timestamp }: A
               <button className={`${styles.pillBtn} ${styles.approve}`} onClick={handlePositive} title="Approve draft">
                 ✓ Approve
               </button>
-              <button className={`${styles.pillBtn} ${styles.teach}`} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach operator">
-                🎓 Teach Operator
+              <button className={`${styles.pillBtn} ${styles.teach}`} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach worker">
+                🎓 Teach Worker
               </button>
             </>
           )}
@@ -72,7 +72,7 @@ export default function ActivityItem({ id, category, description, timestamp }: A
         <div className={styles.correctionBox}>
           <textarea
             className={styles.input}
-            placeholder="What should the operator know for next time? (e.g. 'Always offer a 10% discount to commercial leads')"
+            placeholder="What should the worker know for next time? (e.g. 'Always offer a 10% discount to commercial leads')"
             value={correction}
             onChange={(e) => setCorrection(e.target.value)}
             rows={2}
