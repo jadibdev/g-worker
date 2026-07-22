@@ -34,7 +34,7 @@ export default function Sidebar({
         </div>
         
         <div className={styles.mobileToggle}>
-          <ToggleSwitch checked={isWorkerLive && agentActive} onChange={onToggleAgent} disabled={disabled} />
+          <ToggleSwitch checked={agentActive} onChange={onToggleAgent} disabled={disabled} />
           <div className={styles.mobileStatusDot}>
             <StatusDot 
               status={disabled ? 'paused' : (!isWorkerLive ? 'paused' : (agentActive ? 'active' : 'paused'))} 
@@ -68,7 +68,7 @@ export default function Sidebar({
       <div className={styles.bottom}>
         <div className={styles.statusBox}>
           <span className={styles.statusLabel}>OPERATOR STATUS</span>
-          <ToggleSwitch checked={isWorkerLive && agentActive} onChange={onToggleAgent} disabled={disabled} />
+          <ToggleSwitch checked={agentActive} onChange={onToggleAgent} disabled={disabled} />
           <div className={styles.statusIndicator}>
             <StatusDot 
               status={disabled ? 'paused' : (!isWorkerLive ? 'paused' : (agentActive ? 'active' : 'paused'))} 
