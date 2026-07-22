@@ -26,7 +26,10 @@ export default function PwaInstallPrompt() {
     // 3. Android/Chrome logic
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e);
+      const isMobile = /android|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(window.navigator.userAgent.toLowerCase());
+      if (isMobile) {
+        setDeferredPrompt(e);
+      }
     };
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
 
