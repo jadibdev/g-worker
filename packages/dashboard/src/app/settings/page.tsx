@@ -26,6 +26,8 @@ export default function Settings() {
 
   const [isWorkerLive, setIsWorkerLive] = useState(false);
   const [email, setEmail] = useState('');
+  const [draftsCreated, setDraftsCreated] = useState(0);
+  const [trialStartedAt, setTrialStartedAt] = useState<number>(0);
 
   useEffect(() => {
     const fetchData = () => {
@@ -36,6 +38,8 @@ export default function Settings() {
           setIsWorkerLive(data.isWorkerLive ?? false);
           setTone(data.tone || 'Professional & Warm');
           setEmail(data.email || 'user@example.com');
+          setDraftsCreated(data.draftsCreated || 0);
+          setTrialStartedAt(data.trialStartedAt ? new Date(data.trialStartedAt).getTime() : 0);
           if (data.categories) setCategories(data.categories);
         } else {
           setIsAuthenticated(false);
@@ -78,6 +82,11 @@ export default function Settings() {
 
   if (isLoading) return <div className={styles.layout}></div>;
 
+  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+  const daysRemaining = Math.max(0, 14 - Math.floor(daysPassed));
+  const timeProgress = ((14 - daysRemaining) / 14) * 100;
+  const draftsProgress = (draftsCreated / 50) * 100;
+
   return (
     <div className={styles.layout}>
       <Sidebar 
@@ -108,20 +117,20 @@ export default function Settings() {
               <div className={styles.statBox}>
                 <div className={styles.statHeader}>
                   <span className={styles.statLabel}>Time Remaining</span>
-                  <span className={styles.statValue}>12 <span className={styles.statLimit}>/ 14 Days</span></span>
+                  <span className={styles.statValue}>{daysRemaining} <span className={styles.statLimit}>/ 14 Days</span></span>
                 </div>
                 <div className={styles.progressBarBg}>
-                  <div className={styles.progressBarFill} style={{ width: `${(12/14)*100}%` }} />
+                  <div className={styles.progressBarFill} style={{ width: `${Math.min(100, timeProgress)}%` }} />
                 </div>
               </div>
 
               <div className={styles.statBox}>
                 <div className={styles.statHeader}>
                   <span className={styles.statLabel}>Drafts Generated</span>
-                  <span className={styles.statValue}>34 <span className={styles.statLimit}>/ 50 Emails</span></span>
+                  <span className={styles.statValue}>{draftsCreated} <span className={styles.statLimit}>/ 50 Emails</span></span>
                 </div>
                 <div className={styles.progressBarBg}>
-                  <div className={styles.progressBarFill} style={{ width: `${(34/50)*100}%` }} />
+                  <div className={styles.progressBarFill} style={{ width: `${Math.min(100, draftsProgress)}%` }} />
                 </div>
               </div>
             </div>
