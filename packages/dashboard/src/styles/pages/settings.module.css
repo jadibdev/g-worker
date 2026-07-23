@@ -186,6 +186,43 @@
   border-color: var(--color-text-primary);
 }
 
+.upgradeBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.upgradeSuccess {
+  margin-top: var(--space-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  background: rgba(34, 197, 94, 0.05);
+  border: 1px solid var(--color-success);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--color-text-primary);
+  animation: fadeIn var(--duration-med) var(--ease-out);
+}
+
+.upgradeSuccess strong {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.upgradeSuccess p {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.successIcon {
+  color: var(--color-success);
+  font-size: var(--fs-h4);
+  font-weight: 700;
+}
+
 .statsGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));

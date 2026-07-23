@@ -7,7 +7,7 @@ import PillSelector from '../../components/PillSelector';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusDot from '../../components/StatusDot';
 import styles from '../../styles/pages/settings.module.css';
-import { getMetadata, updateWorkerStatus, updateTone, updateCategories, disconnectClient } from '../actions';
+import { getMetadata, updateWorkerStatus, updateTone, updateCategories, disconnectClient, requestUpgradeDraft } from '../actions';
 
 export default function Settings() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -28,6 +28,8 @@ export default function Settings() {
   const [email, setEmail] = useState('');
   const [draftsCreated, setDraftsCreated] = useState(0);
   const [trialStartedAt, setTrialStartedAt] = useState<number>(0);
+  const [isDrafting, setIsDrafting] = useState(false);
+  const [draftSuccess, setDraftSuccess] = useState(false);
 
   useEffect(() => {
     const fetchData = () => {
@@ -80,6 +82,19 @@ export default function Settings() {
     }
   };
 
+  const handleUpgrade = async () => {
+    setIsDrafting(true);
+    setDraftSuccess(false);
+    try {
+      await requestUpgradeDraft();
+      setDraftSuccess(true);
+    } catch (err) {
+      console.error("Upgrade draft failed", err);
+      alert("Failed to create the draft. Please try again or email support@plaintextops.com directly.");
+    }
+    setIsDrafting(false);
+  };
+
   if (isLoading) return <div className={styles.layout}></div>;
 
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
@@ -120,12 +135,23 @@ export default function Settings() {
                     : "Your autonomous worker is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your business knowledge and Cabinet."}
                 </p>
                 {isTrialExpired && (
-                  <button 
-                    className={styles.upgradeBtn}
-                    onClick={() => window.location.href = 'mailto:support@plaintextops.com?subject=Upgrade%20to%20Full-Time%20Worker'}
-                  >
-                    Upgrade to Full-Time
-                  </button>
+                  draftSuccess ? (
+                    <div className={styles.upgradeSuccess}>
+                      <span className={styles.successIcon}>✓</span>
+                      <div>
+                        <strong>Draft Ready!</strong>
+                        <p>Go to your Gmail inbox to review and send the upgrade request.</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <button 
+                      className={styles.upgradeBtn}
+                      onClick={handleUpgrade}
+                      disabled={isDrafting}
+                    >
+                      {isDrafting ? 'Drafting Request...' : 'Upgrade to Full-Time'}
+                    </button>
+                  )
                 )}
               </div>
             </div>

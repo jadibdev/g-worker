@@ -434,3 +434,40 @@ export async function getPendingRequests() {
   }
   return store.getPendingClients();
 }
+
+export async function requestUpgradeDraft() {
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  
+  const client = await store.getClient(userId);
+  if (!client || !client.refreshToken) throw new Error("No client or refresh token");
+
+  const authClient = new GoogleOAuthClient();
+  authClient.setRefreshToken(client.refreshToken);
+  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() });
+
+  const userProfile = await gmail.users.getProfile({ userId: 'me' });
+  const userEmail = userProfile.data.emailAddress || 'me';
+
+  const body = `Hi PlaintextOps Team,\n\nMy Gmail Worker has reached the end of its probation period. It has been a great asset to my business, and I'd like to officially upgrade its employment to Full-Time status.\n\nPlease let me know what the next steps are.\n\nThanks!`;
+
+  const rawMessage = GmailUtils.makeEmail(
+    "support@plaintextops.com", 
+    userEmail, 
+    "Upgrade to Full-Time Worker", 
+    body, 
+    "", 
+    []
+  );
+
+  const draftRes = await gmail.users.drafts.create({
+    userId: 'me',
+    requestBody: {
+      message: {
+        raw: rawMessage,
+      }
+    }
+  });
+
+  return draftRes.data.id;
+}
