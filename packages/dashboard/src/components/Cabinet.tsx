@@ -63,7 +63,6 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h2 className={styles.title}>Knowledge Cabinet</h2>
         <p className={styles.subtitle}>Build your Worker's brain. The more context and historical documents you provide, the smarter and more autonomous your agent becomes.</p>
       </div>
       <div className={styles.uploadBtnWrapper}>
