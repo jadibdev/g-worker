@@ -175,18 +175,7 @@ export default function Home() {
 
         <>
 
-          {isTrialExpired ? (
-            <div className={styles.welcomeCardWrapper}>
-              <div style={{ backgroundColor: '#fff', border: '1px solid #eab308', padding: '32px', borderRadius: '12px', textAlign: 'center', marginBottom: '32px', boxShadow: '0 4px 12px rgba(234, 179, 8, 0.1)' }}>
-                <h3 style={{ color: '#ca8a04', fontSize: '24px', fontWeight: 'bold', marginBottom: '16px' }}>Promoted to Full-Time!</h3>
-                <p style={{ color: '#333', fontSize: '16px', lineHeight: '1.6', maxWidth: '600px', margin: '0 auto' }}>
-                  The probation period is complete. Your Gmail Worker has successfully learned your business across {isExpiredByDrafts ? 'its first 50 emails' : 'its 14-day probation period'} and is now ready to become a full-time employee.
-                  <br /><br />
-                  Please review your subscription to finalize its employment status.
-                </p>
-              </div>
-            </div>
-          ) : isScanning ? (
+          {isScanning ? (
             <div className={styles.welcomeCardWrapper}>
               <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus} />
             </div>
@@ -202,11 +191,22 @@ export default function Home() {
               <WelcomeCard isWorkerLive={clientData?.isWorkerLive} />
             </div>
           ) : isAuthenticated ? (
-            <section className={styles.statsRow}>
+            <>
+              {isTrialExpired && (
+                <div className={styles.subtleAlert}>
+                  <span className={styles.subtleAlertIcon}>✨</span>
+                  <span className={styles.subtleAlertText}>
+                    <strong>Ready for Full-Time.</strong> Your worker has successfully completed probation. 
+                    <a href="/settings" className={styles.subtleAlertLink}>Review deployment settings →</a>
+                  </span>
+                </div>
+              )}
+              <section className={styles.statsRow}>
               <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" />
               <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" />
               <StatCard label="DRAFTS SENT" number={draftsSent} period="Total" highlight />
             </section>
+            </>
           ) : null}
 
           <section className={styles.feedSection}>

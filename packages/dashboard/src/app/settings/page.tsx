@@ -87,6 +87,10 @@ export default function Settings() {
   const timeProgress = ((14 - daysRemaining) / 14) * 100;
   const draftsProgress = (draftsCreated / 50) * 100;
 
+  const isExpiredByDrafts = draftsCreated >= 50;
+  const isExpiredByDays = daysPassed > 14;
+  const isTrialExpired = isAuthenticated && (isExpiredByDrafts || isExpiredByDays);
+
   return (
     <div className={styles.layout}>
       <Sidebar 
@@ -105,11 +109,24 @@ export default function Settings() {
             <div className={styles.planHeader}>
               <div className={styles.planTitleWrapper}>
                 <div className={styles.planTitle}>
-                  Gmail Worker <span className={styles.planBadge}>Probation</span>
+                  Gmail Worker 
+                  <span className={isTrialExpired ? styles.planBadgeSuccess : styles.planBadge}>
+                    {isTrialExpired ? 'READY FOR HIRE' : 'PROBATION'}
+                  </span>
                 </div>
                 <p className={styles.planDesc}>
-                  Your autonomous worker is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your business knowledge and Cabinet.
+                  {isTrialExpired 
+                    ? "Your autonomous worker has successfully completed its probation period. It is now ready for full-time deployment. Please finalize its employment status to resume email drafting."
+                    : "Your autonomous worker is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your business knowledge and Cabinet."}
                 </p>
+                {isTrialExpired && (
+                  <button 
+                    className={styles.upgradeBtn}
+                    onClick={() => window.location.href = 'mailto:founders@plaintextops.com?subject=Upgrade%20to%20Full-Time%20Worker'}
+                  >
+                    Upgrade to Full-Time
+                  </button>
+                )}
               </div>
             </div>
 

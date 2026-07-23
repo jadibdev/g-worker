@@ -67,8 +67,50 @@
 }
 
 .welcomeCardWrapper {
-  margin-bottom: var(--space-2xl);
+  margin-bottom: var(--space-xl);
+  animation: slideDown var(--duration-med) var(--ease-out);
+}
+
+.subtleAlert {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  background: rgba(234, 179, 8, 0.05); /* very subtle amber tint */
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-md) var(--space-lg);
+  margin-bottom: var(--space-lg);
   animation: fadeIn var(--duration-med) var(--ease-out);
+}
+
+.subtleAlertIcon {
+  font-size: var(--fs-h4);
+}
+
+.subtleAlertText {
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.subtleAlertText strong {
+  color: var(--color-amber);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.subtleAlertLink {
+  color: var(--color-text-primary);
+  text-decoration: none;
+  font-weight: 500;
+  margin-left: 8px;
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--duration-fast);
+}
+
+.subtleAlertLink:hover {
+  border-bottom-color: var(--color-text-primary);
 }
 
 .statsRow {
