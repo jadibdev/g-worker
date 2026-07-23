@@ -441,6 +441,7 @@ export async function requestUpgradeDraft() {
   
   const client = await store.getClient(userId);
   if (!client || !client.refreshToken) throw new Error("No client or refresh token");
+  if (client.upgradeRequested) throw new Error("Upgrade already requested");
 
   const authClient = new GoogleOAuthClient();
   authClient.setRefreshToken(client.refreshToken);
@@ -468,6 +469,14 @@ export async function requestUpgradeDraft() {
       }
     }
   });
+
+  // Mark as requested in database so they can't spam it
+  await store.saveClient(userId, { 
+    upgradeRequested: true,
+    upgradeRequestedAt: new Date().toISOString()
+  });
+
+  revalidatePath('/settings');
 
   return draftRes.data.id;
 }

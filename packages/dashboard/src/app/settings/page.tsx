@@ -42,6 +42,9 @@ export default function Settings() {
           setEmail(data.email || 'user@example.com');
           setDraftsCreated(data.draftsCreated || 0);
           setTrialStartedAt(data.trialStartedAt ? new Date(data.trialStartedAt).getTime() : 0);
+          if (data.upgradeRequested) {
+            setDraftSuccess(true);
+          }
           if (data.categories) setCategories(data.categories);
         } else {
           setIsAuthenticated(false);
@@ -139,8 +142,8 @@ export default function Settings() {
                     <div className={styles.upgradeSuccess}>
                       <span className={styles.successIcon}>✓</span>
                       <div>
-                        <strong>Draft Ready!</strong>
-                        <p>Go to your Gmail inbox to review and send the upgrade request.</p>
+                        <strong>Upgrade Requested!</strong>
+                        <p>Your request has been sent to the PlainTextOps team. We will get back to you shortly.</p>
                       </div>
                     </div>
                   ) : (
