@@ -194,7 +194,6 @@ export default function Home() {
             <>
               {isTrialExpired && (
                 <div className={styles.subtleAlert}>
-                  <span className={styles.subtleAlertIcon}>✨</span>
                   <span className={styles.subtleAlertText}>
                     <strong>Ready for Full-Time.</strong> Your worker has successfully completed probation. 
                     <a href="/settings" className={styles.subtleAlertLink}>Review deployment settings →</a>
