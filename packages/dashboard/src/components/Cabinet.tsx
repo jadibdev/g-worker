@@ -66,7 +66,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
         <div className={styles.emptyDropzone}>
           <div className={styles.emptyIcon}>📂</div>
           <h3 className={styles.emptyTitle}>Expand your worker's context.</h3>
-          <p className={styles.emptySub}>Upload core business documents to train your agent.</p>
+          <p className={styles.emptySub}>The more business documents you upload, the more accurate your worker's drafts become.</p>
           
           <label className={`${styles.uploadBtnPrimary} ${(isUploading || disabled) ? styles.disabled : ''}`}>
             {isUploading ? 'UPLOADING...' : 'UPLOAD DOCUMENT'}
@@ -84,7 +84,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
       ) : (
         <>
           <div className={styles.headerCompact}>
-            <p className={styles.subtitleCompact}>Upload core business documents to train your worker.</p>
+            <p className={styles.subtitleCompact}>The more business documents you upload, the more accurate your worker's drafts become.</p>
             <label className={`${styles.uploadBtnSecondary} ${(isUploading || disabled) ? styles.disabled : ''}`}>
               {isUploading ? 'UPLOADING...' : '+ ADD DOCUMENT'}
               <input 
