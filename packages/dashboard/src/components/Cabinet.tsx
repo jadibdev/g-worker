@@ -65,7 +65,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
       {items.length === 0 ? (
         <div className={styles.emptyDropzone}>
           <div className={styles.emptyIcon}>📂</div>
-          <h3 className={styles.emptyTitle}>Expand your worker's memory.</h3>
+          <h3 className={styles.emptyTitle}>Expand your worker's context.</h3>
           <p className={styles.emptySub}>Upload core business documents to train your agent.</p>
           
           <label className={`${styles.uploadBtnPrimary} ${(isUploading || disabled) ? styles.disabled : ''}`}>
@@ -77,6 +77,9 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
               style={{ display: 'none' }}
             />
           </label>
+          <p className={styles.securityText}>
+            🔒 Secure & Private. Documents are encrypted and never used to train public models.
+          </p>
         </div>
       ) : (
         <>
