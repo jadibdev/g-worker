@@ -104,4 +104,107 @@
     margin-left: 0;
     padding: var(--space-lg) var(--space-md);
   }
+  .statsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Plan Details */
+.planHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--space-md);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.planTitleWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.planTitle {
+  font-family: var(--font-heading);
+  font-size: var(--fs-body);
+  color: var(--color-text-primary);
+  display: flex;
+  align-items: center;
+}
+
+.planBadge {
+  display: inline-block;
+  background: var(--color-amber);
+  color: var(--color-bg-primary);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 8px;
+}
+
+.planDesc {
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  margin-top: var(--space-xs);
+  max-width: 480px;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-lg);
+  margin-top: var(--space-md);
+}
+
+.statBox {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+}
+
+.statHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-sm);
+}
+
+.statLabel {
+  font-family: var(--font-heading);
+  font-size: var(--fs-xs);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.statValue {
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  color: var(--color-text-primary);
+}
+
+.statLimit {
+  color: var(--color-text-tertiary);
+  font-size: var(--fs-small);
+}
+
+.progressBarBg {
+  height: 6px;
+  background: var(--color-bg-surface);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: var(--space-sm);
+}
+
+.progressBarFill {
+  height: 100%;
+  background: var(--color-amber);
+  border-radius: 3px;
+  transition: width 0.5s ease-out;
 }

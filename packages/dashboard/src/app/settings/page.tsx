@@ -91,7 +91,43 @@ export default function Settings() {
         <h2 className={styles.pageTitle}>Settings</h2>
 
         <div className={styles.cardStack}>
-          {/* Card 1: Connection */}
+          {/* Card 1: Worker Plan & Limits */}
+          <SettingsCard title="WORKER & PLAN">
+            <div className={styles.planHeader}>
+              <div className={styles.planTitleWrapper}>
+                <div className={styles.planTitle}>
+                  Gmail Draft Worker <span className={styles.planBadge}>Probation</span>
+                </div>
+                <p className={styles.planDesc}>
+                  Your autonomous worker is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your Cabinet.
+                </p>
+              </div>
+            </div>
+
+            <div className={styles.statsGrid}>
+              <div className={styles.statBox}>
+                <div className={styles.statHeader}>
+                  <span className={styles.statLabel}>Time Remaining</span>
+                  <span className={styles.statValue}>12 <span className={styles.statLimit}>/ 14 Days</span></span>
+                </div>
+                <div className={styles.progressBarBg}>
+                  <div className={styles.progressBarFill} style={{ width: `${(12/14)*100}%` }} />
+                </div>
+              </div>
+
+              <div className={styles.statBox}>
+                <div className={styles.statHeader}>
+                  <span className={styles.statLabel}>Drafts Generated</span>
+                  <span className={styles.statValue}>34 <span className={styles.statLimit}>/ 50 Emails</span></span>
+                </div>
+                <div className={styles.progressBarBg}>
+                  <div className={styles.progressBarFill} style={{ width: `${(34/50)*100}%` }} />
+                </div>
+              </div>
+            </div>
+          </SettingsCard>
+
+          {/* Card 2: Connection */}
           <SettingsCard title="CONNECTION">
             {isAuthenticated ? (
               <>
