@@ -7,7 +7,7 @@
   flex-grow: 1;
   margin-left: 240px;
   padding: var(--space-3xl) var(--space-4xl);
-  max-width: var(--narrow-width);
+  max-width: 800px; /* Increased from narrow-width to allow more horizontal space */
 }
 
 .pageTitle {
@@ -151,12 +151,12 @@
   color: var(--color-text-secondary);
   line-height: 1.5;
   margin-top: var(--space-xs);
-  max-width: 480px;
+  max-width: 600px;
 }
 
 .statsGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: var(--space-lg);
   margin-top: var(--space-md);
 }
@@ -165,7 +165,7 @@
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
-  padding: var(--space-md);
+  padding: var(--space-lg);
 }
 
 .statHeader {
