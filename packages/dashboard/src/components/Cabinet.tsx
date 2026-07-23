@@ -61,52 +61,63 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
   };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.header}>
-        <p className={styles.subtitle}>Build your Worker's brain. The more context and historical documents you provide, the smarter and more autonomous your agent becomes.</p>
-      </div>
-      <div className={styles.uploadBtnWrapper}>
-        <label className={`${styles.uploadBtn} ${(isUploading || disabled) ? styles.disabled : ''}`}>
-          {isUploading ? 'UPLOADING...' : 'UPLOAD NEW DOCUMENT'}
-          <input 
-            type="file" 
-            onChange={handleFileUpload} 
-            disabled={isUploading || disabled} 
-            style={{ display: 'none' }}
-          />
-        </label>
-      </div>
-
-      <div className={styles.grid}>
-        {items.length > 0 ? (
-          items.map(item => (
-            <div key={item.id} className={styles.item}>
-              <div className={styles.itemIcon}>
-                {item.name.toLowerCase().endsWith('.pdf') ? '📄' : '📁'}
-              </div>
-              <div className={styles.itemInfo}>
-                <h4 className={styles.itemName}>{item.name}</h4>
-                <p className={styles.itemMeta}>
-                  {item.type} • {formatSize(item.size)} • {new Date(item.uploadedAt).toLocaleDateString()}
-                </p>
-                {item.description && <p className={styles.itemDesc}>{item.description}</p>}
-              </div>
-              <button 
-                className={styles.deleteBtn}
-                onClick={() => handleDelete(item.id)}
-                title="Remove from Cabinet"
-              >
-                ✕
-              </button>
-            </div>
-          ))
-        ) : (
-          <div className={styles.emptyState}>
-            <p className={styles.emptyText}>The cabinet is empty</p>
-            <p className={styles.emptySub}>Upload your core business documents here to start training your Worker.</p>
+    <div className={styles.wrapper}>
+      {items.length === 0 ? (
+        <div className={styles.emptyDropzone}>
+          <div className={styles.emptyIcon}>📂</div>
+          <h3 className={styles.emptyTitle}>Expand your worker's memory.</h3>
+          <p className={styles.emptySub}>Upload core business documents to train your agent.</p>
+          
+          <label className={`${styles.uploadBtnPrimary} ${(isUploading || disabled) ? styles.disabled : ''}`}>
+            {isUploading ? 'UPLOADING...' : 'UPLOAD DOCUMENT'}
+            <input 
+              type="file" 
+              onChange={handleFileUpload} 
+              disabled={isUploading || disabled} 
+              style={{ display: 'none' }}
+            />
+          </label>
+        </div>
+      ) : (
+        <>
+          <div className={styles.headerCompact}>
+            <p className={styles.subtitleCompact}>Upload core business documents to train your worker.</p>
+            <label className={`${styles.uploadBtnSecondary} ${(isUploading || disabled) ? styles.disabled : ''}`}>
+              {isUploading ? 'UPLOADING...' : '+ ADD DOCUMENT'}
+              <input 
+                type="file" 
+                onChange={handleFileUpload} 
+                disabled={isUploading || disabled} 
+                style={{ display: 'none' }}
+              />
+            </label>
           </div>
-        )}
-      </div>
+          
+          <div className={styles.grid}>
+            {items.map(item => (
+              <div key={item.id} className={styles.item}>
+                <div className={styles.itemIcon}>
+                  {item.name.toLowerCase().endsWith('.pdf') ? '📄' : '📁'}
+                </div>
+                <div className={styles.itemInfo}>
+                  <h4 className={styles.itemName}>{item.name}</h4>
+                  <p className={styles.itemMeta}>
+                    {item.type} • {formatSize(item.size)} • {new Date(item.uploadedAt).toLocaleDateString()}
+                  </p>
+                  {item.description && <p className={styles.itemDesc}>{item.description}</p>}
+                </div>
+                <button 
+                  className={styles.deleteBtn}
+                  onClick={() => handleDelete(item.id)}
+                  title="Remove from Cabinet"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
