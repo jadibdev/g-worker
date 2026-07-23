@@ -96,10 +96,10 @@ export default function Settings() {
             <div className={styles.planHeader}>
               <div className={styles.planTitleWrapper}>
                 <div className={styles.planTitle}>
-                  Gmail Draft Worker <span className={styles.planBadge}>Probation</span>
+                  Gmail Worker <span className={styles.planBadge}>Probation</span>
                 </div>
                 <p className={styles.planDesc}>
-                  Your autonomous worker is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your Cabinet.
+                  Your autonomous worker is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your business knowledge and Cabinet.
                 </p>
               </div>
             </div>
