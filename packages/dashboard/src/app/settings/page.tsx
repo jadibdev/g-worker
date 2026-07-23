@@ -122,7 +122,7 @@ export default function Settings() {
                 {isTrialExpired && (
                   <button 
                     className={styles.upgradeBtn}
-                    onClick={() => window.location.href = 'mailto:founders@plaintextops.com?subject=Upgrade%20to%20Full-Time%20Worker'}
+                    onClick={() => window.location.href = 'mailto:support@plaintextops.com?subject=Upgrade%20to%20Full-Time%20Worker'}
                   >
                     Upgrade to Full-Time
                   </button>
