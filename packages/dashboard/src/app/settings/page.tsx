@@ -111,7 +111,7 @@ export default function Settings() {
       <Sidebar 
         agentActive={isAuthenticated ? workerActive : false} 
         onToggleAgent={handleToggleWorker} 
-        disabled={!isAuthenticated} 
+        disabled={!isAuthenticated || isTrialExpired} 
         isWorkerLive={isWorkerLive}
       />
       

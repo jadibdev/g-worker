@@ -99,11 +99,23 @@ export async function processEmail(emailData, client, deps = {}) {
   const s = deps.store || store;
   
   // --- TRIAL LIMIT CHECK ---
-  // DISABLED FOR MARKETING VIDEO
   const draftsCreated = client.draftsCreated || 0;
   const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+
+  const isTrialExpired = draftsCreated >= 50 || daysPassed > 14;
+  if (isTrialExpired) {
+    console.log(`⏭️ Ignored (Trial Expired for ${userId})`);
+    return;
+  }
   // -------------------------
+
+  // --- WORKER ACTIVE CHECK ---
+  if (client.workerActive === false) {
+    console.log(`⏭️ Ignored (Worker toggled off by user ${userId})`);
+    return;
+  }
+  // ---------------------------
 
   // Guard: Atomic check-and-set to prevent race conditions across parallel triggers
   if (s.acquireMessageLock) {
