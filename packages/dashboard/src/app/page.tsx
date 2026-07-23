@@ -102,7 +102,7 @@ export default function Home() {
   return (
     <div className={styles.layout}>
       <Sidebar 
-        agentActive={isAuthenticated ? workerActive : false} 
+        agentActive={isAuthenticated && !isTrialExpired ? workerActive : false} 
         onToggleAgent={handleToggleWorker} 
         disabled={!isAuthenticated || isTrialExpired} 
         isWorkerLive={clientData?.isWorkerLive}

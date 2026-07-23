@@ -109,7 +109,7 @@ export default function Settings() {
   return (
     <div className={styles.layout}>
       <Sidebar 
-        agentActive={isAuthenticated ? workerActive : false} 
+        agentActive={isAuthenticated && !isTrialExpired ? workerActive : false} 
         onToggleAgent={handleToggleWorker} 
         disabled={!isAuthenticated || isTrialExpired} 
         isWorkerLive={isWorkerLive}
