@@ -135,13 +135,6 @@ export async function updateTone(tone: string) {
   revalidatePath('/settings');
 }
 
-export async function updateCategories(categories: Record<string, boolean>) {
-  const userId = await getUserId();
-  if (!userId) throw new Error("Unauthorized");
-  await store.saveClient(userId, { categories });
-  revalidatePath('/settings');
-}
-
 export async function disconnectClient() {
   const userId = await getUserId();
   if (!userId) return;

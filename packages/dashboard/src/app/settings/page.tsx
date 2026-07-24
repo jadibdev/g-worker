@@ -3,11 +3,10 @@
 import { useState, useEffect } from 'react';
 import Sidebar from '../../components/Sidebar';
 import SettingsCard from '../../components/SettingsCard';
-import PillSelector from '../../components/PillSelector';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusDot from '../../components/StatusDot';
 import styles from '../../styles/pages/settings.module.css';
-import { getMetadata, updateWorkerStatus, updateTone, updateCategories, disconnectClient, requestUpgradeDraft } from '../actions';
+import { getMetadata, updateWorkerStatus, updateTone, disconnectClient, requestUpgradeDraft } from '../actions';
 
 export default function Settings() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -15,14 +14,6 @@ export default function Settings() {
 
   const [workerActive, setWorkerActive] = useState(true);
   const [tone, setTone] = useState('Professional & Warm');
-  
-  const [categories, setCategories] = useState({
-    lead: true,
-    support: true,
-    newsletter: false,
-    internal: false,
-    spam: false
-  });
 
   const [isWorkerLive, setIsWorkerLive] = useState(false);
   const [email, setEmail] = useState('');
@@ -45,7 +36,6 @@ export default function Settings() {
           if (data.upgradeRequested) {
             setDraftSuccess(true);
           }
-          if (data.categories) setCategories(data.categories);
         } else {
           setIsAuthenticated(false);
         }
@@ -66,12 +56,6 @@ export default function Settings() {
   const handleToneChange = async (newTone: string) => {
     setTone(newTone);
     await updateTone(newTone);
-  };
-
-  const handleCategoryChange = async (key: string, value: boolean) => {
-    const newCategories = { ...categories, [key]: value };
-    setCategories(newCategories);
-    await updateCategories(newCategories);
   };
 
   const handleSignOut = async () => {

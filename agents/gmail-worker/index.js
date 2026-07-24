@@ -71,20 +71,25 @@ async function reconcileDrafts(gmail, store, userId, client) {
 }
 
 /**
- * Decides the action for a given email analysis and configuration.
+ * Decides the action for a given email analysis.
  * @param {object} analysis - The AI analysis result.
- * @param {string[]} enabledCategories - List of uppercase enabled categories.
  * @returns {'draft' | 'amber' | 'ignore'}
  */
-export function decideAction(analysis, enabledCategories) {
+export function decideAction(analysis) {
   if (!analysis || !analysis.isActionable) {
     return 'ignore';
   }
-  const isConfident = analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true;
+  
   const categoryUpper = (analysis.category || '').toUpperCase();
-  if (enabledCategories.includes(categoryUpper) && isConfident) {
+  if (categoryUpper === 'SPAM' || categoryUpper === 'NEWSLETTER') {
+    return 'ignore';
+  }
+
+  const isConfident = analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true;
+  if (isConfident) {
     return 'draft';
   }
+  
   return 'amber';
 }
 
@@ -168,21 +173,6 @@ export async function processEmail(emailData, client, deps = {}) {
   
   const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
   const tone = client.tone || "Professional & Warm";
-  const defaultCategories = {
-    lead: true,
-    support: true,
-    inquiry: true,
-    newsletter: false,
-    internal: false,
-    spam: false
-  };
-  const clientCategories = (client.categories && Object.keys(client.categories).length > 0)
-    ? client.categories
-    : defaultCategories;
-
-  const enabledCategories = Object.entries(clientCategories)
-    .filter(([_, enabled]) => enabled)
-    .map(([key]) => key.toUpperCase());
 
   const fullPrompt = PromptAssembler.assemble({
     userName: client.name || "The User",
@@ -191,7 +181,6 @@ export async function processEmail(emailData, client, deps = {}) {
     learnedRules: client.learnedRules || [],
     email: { sender: from, subject, body: bodyText },
     tone,
-    allowedCategories: enabledCategories.join(", "),
     cabinet: client.cabinet || [],
     representationMode: client.representationMode || 'individual'
   });
@@ -199,7 +188,7 @@ export async function processEmail(emailData, client, deps = {}) {
   const analysis = await gem.analyzeEmailWithContext(fullPrompt);
   console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
 
-  const action = decideAction(analysis, enabledCategories);
+  const action = decideAction(analysis);
 
   if (action === 'draft') {
     const attachments = [];
@@ -241,22 +230,9 @@ export async function processEmail(emailData, client, deps = {}) {
     
     let missingContextMessage = analysis.missingContext;
     const categoryUpper = (analysis.category || '').toUpperCase();
-    const isCategoryEnabled = enabledCategories.includes(categoryUpper);
 
-    if (!isCategoryEnabled) {
-      if (categoryUpper === 'INTERNAL') {
-        missingContextMessage = "This looks like an internal email. Would you like me to draft a reply for this?";
-      } else if (categoryUpper === 'NEWSLETTER') {
-        missingContextMessage = "This looks like a newsletter or announcement. Would you like me to draft a reply?";
-      } else if (categoryUpper === 'SPAM') {
-        missingContextMessage = "This looks like a spam email. Would you like me to draft a reply?";
-      } else {
-        missingContextMessage = `This looks like a ${(analysis.category || '').toLowerCase()} email. Would you like me to draft a reply?`;
-      }
-    } else {
-      if (!missingContextMessage || missingContextMessage === "null") {
-        missingContextMessage = "I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?";
-      }
+    if (!missingContextMessage || missingContextMessage === "null") {
+      missingContextMessage = "I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?";
     }
 
     await s.addActivity(userId, {
