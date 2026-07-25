@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import styles from '../styles/components/context-request.module.css';
 import { submitContextRule } from '../app/actions';
 
@@ -20,6 +20,25 @@ export default function ContextRequestCard({ activity, cabinetItems = [] }: Cont
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [showCabinetList, setShowCabinetList] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setAnswer(e.target.value);
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      // Limit max height to roughly 5 lines (120px) before scrolling
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 120)}px`;
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!isSubmitting && (answer.trim() || selectedFileIds.length > 0)) {
+        handleSubmit();
+      }
+    }
+  };
 
   const handleSubmit = async () => {
     if (!answer.trim() && selectedFileIds.length === 0) return;
@@ -104,35 +123,55 @@ export default function ContextRequestCard({ activity, cabinetItems = [] }: Cont
         </div>
       )}
 
-      <div className={styles.inputGroup}>
-        <input 
-          className={styles.input} 
+      <div className={styles.promptBar}>
+        <textarea 
+          ref={textareaRef}
+          className={styles.textarea} 
           placeholder="Type the answer here..." 
           value={answer}
-          onChange={e => setAnswer(e.target.value)}
+          onChange={handleTextareaChange}
+          onKeyDown={handleKeyDown}
           disabled={isSubmitting}
+          rows={1}
         />
         
-        <div className={styles.actions}>
-          <div className={styles.secondaryActions}>
+        <div className={styles.promptActions}>
+          <div className={styles.promptSecondaryActions}>
             <button 
-              className={styles.btnSecondary}
+              className={styles.iconBtn}
               onClick={() => setShowCabinetList(!showCabinetList)}
+              title="Add from Cabinet"
             >
-              📂 Cabinet
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+              </svg>
             </button>
-            <label className={`${styles.btnSecondary} ${isUploading ? styles.disabled : ''}`}>
-              {isUploading ? '...' : '📎 Upload'}
+            <label className={`${styles.iconBtn} ${isUploading ? styles.disabled : ''}`} title="Upload File">
+              {isUploading ? '⏳' : (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+                </svg>
+              )}
               <input type="file" onChange={handleDirectUpload} style={{ display: 'none' }} disabled={isUploading} />
             </label>
           </div>
 
           <button 
-            className={styles.btnSubmit} 
+            className={`${styles.btnSend} ${isSubmitting ? styles.loading : ''}`} 
             onClick={handleSubmit}
             disabled={isSubmitting || (!answer.trim() && selectedFileIds.length === 0)}
+            title="Send"
           >
-            {isSubmitting ? 'Submitting...' : 'Submit & Draft'}
+            {isSubmitting ? (
+              <svg className={styles.spinner} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
+              </svg>
+            ) : (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            )}
           </button>
         </div>
       </div>

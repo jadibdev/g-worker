@@ -31,26 +31,36 @@ async function reconcileDrafts(gmail, store, userId, client) {
 
   for (const p of pending) {
     try {
+      // 1. Check if the draft resource still exists in Gmail API
       const draft = await gmail.users.drafts.get({ userId: 'me', id: p.draftId }).catch(() => null);
       
       let isSent = false;
-      let threadId = p.threadId;
+      let isDeleted = false;
 
-      if (!draft) {
-        // Draft is gone, check thread for SENT message
-        const thread = await gmail.users.threads.get({ userId: 'me', id: p.threadId });
-        const messages = thread.data.messages || [];
-        isSent = messages.some(m => m.labelIds?.includes('SENT'));
-      } else {
-        // Draft still exists, but check if it has been tagged as SENT
+      // 2. Check if the thread has ANY sent message by us
+      const thread = await gmail.users.threads.get({ userId: 'me', id: p.threadId }).catch(() => null);
+      const messages = thread?.data?.messages || [];
+      const hasSentMessage = messages.some(m => m.labelIds?.includes('SENT'));
+
+      if (draft) {
+        // Draft still exists in Gmail! Check its labels just in case
         const labels = draft.data.message?.labelIds || [];
         if (labels.includes('SENT')) {
           isSent = true;
+        } else if (hasSentMessage && !labels.includes('DRAFT')) {
+          isSent = true;
+        }
+        // Otherwise, it's still sitting in Drafts folder, so leave it pending!
+      } else {
+        // Draft is gone from Gmail! It was either sent or discarded.
+        if (hasSentMessage) {
+          isSent = true;
+        } else {
+          isDeleted = true;
         }
       }
 
-      if (!draft || isSent) {
-
+      if (isSent || isDeleted) {
         if (isSent) {
           console.log(`✅ SUCCESS: Draft for "${p.subject}" was sent. Thread: ${p.threadId}`);
           await store.incrementAnalytics(userId, 'draftsSent');
@@ -186,6 +196,7 @@ export async function processEmail(emailData, client, deps = {}) {
   });
 
   const analysis = await gem.analyzeEmailWithContext(fullPrompt);
+  await s.incrementAnalytics(userId, 'emailsAnalyzed');
   console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
 
   const action = decideAction(analysis);
@@ -379,6 +390,20 @@ export async function handlePubSubNotification(notificationData, client, deps = 
   const s = deps.store || store;
   const userId = client.id;
   
+  // 1. Update heartbeat (THE CIRCUIT BREAKER)
+  try {
+    await s.updateHeartbeat(userId);
+  } catch (hbErr) {
+    console.error(`[Heartbeat] Failed to update heartbeat for ${userId}`, hbErr);
+  }
+  
+  // 1.5. Reconcile Sent Drafts
+  try {
+    await reconcileDrafts(g, s, userId, client);
+  } catch (e) {
+    console.error(`[Pub/Sub] Error reconciling drafts for ${userId}:`, e.message);
+  }
+  
   if (!client.historyId) {
     console.log(`[Pub/Sub] No historyId found for ${userId}, skipping partial sync.`);
     return;
@@ -444,7 +469,7 @@ const server = http.createServer(async (req, res) => {
   console.log(`📥 [HTTP] Request received: ${req.method} ${req.url}`);
 
   // 1. Health check route (unauthenticated for Cloud Run)
-  if (req.method === 'GET' && (req.url === '/' || req.url === '/health')) {
+  if (req.method === 'GET' && req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('ok');
     return;

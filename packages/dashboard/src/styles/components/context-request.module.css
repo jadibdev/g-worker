@@ -52,52 +52,118 @@
   line-height: var(--lh-body);
 }
 
-.inputGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.input {
-  width: 100%;
+.promptBar {
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   padding: var(--space-sm);
-  color: var(--color-text-primary);
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  outline: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  transition: border-color 0.2s ease;
 }
 
-.input:focus {
+.promptBar:focus-within {
   border-color: var(--color-amber);
 }
 
-.btnSubmit {
-  background: var(--color-amber);
-  color: white;
+.textarea {
+  width: 100%;
+  background: transparent;
   border: none;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
-  padding: var(--space-sm);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+  padding: var(--space-xs);
+  overflow-y: hidden;
+}
+
+.textarea::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.promptActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: var(--space-xs);
+}
+
+.promptSecondaryActions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.iconBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--color-text-tertiary);
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-out);
+  transition: all 0.2s ease;
 }
 
-.btnSubmit:hover {
-  background: var(--color-google-subtle);
-  transform: translateY(-1px);
+.iconBtn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-secondary);
 }
 
-.btnSubmit:disabled {
+.iconBtn.disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.btnSend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-amber);
+  color: #1a1a1a;
+  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btnSend:hover:not(:disabled) {
+  background: #f0a500;
+  transform: scale(1.05);
+}
+
+.btnSend:disabled {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-tertiary);
+  cursor: not-allowed;
   transform: none;
+}
+
+.btnSend.loading {
+  opacity: 0.9;
+  background: var(--color-bg-tertiary);
+  color: var(--color-amber);
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
 }
 
 .attachmentStrip {
@@ -132,35 +198,7 @@
   color: var(--color-red);
 }
 
-.actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.secondaryActions {
-  display: flex;
-  gap: 8px;
-}
-
-.btnSecondary {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 6px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btnSecondary:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--color-text-primary);
-}
+/* Removed old action styles */
 
 .cabinetSelector {
   margin-top: 16px;
