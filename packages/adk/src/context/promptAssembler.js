@@ -35,8 +35,9 @@ export class PromptAssembler {
 === SYSTEM IDENTITY & BEHAVIORS ===
 ${identity}
 
-=== ADDITIONAL CONTEXT ===
-When you need more information from ${userName} to draft a reply (the missingContext field), address them directly as your boss using "you" and "your". Never refer to ${userName} in the third person or use their full name when talking to them.
+=== ADDITIONAL CONTEXT & PRONOUN RULES ===
+When you need more information or authorization from ${userName} (the dashboard operator) to draft a reply (in the missingContext field), address them directly as your boss using "you" and "your". 
+CRITICAL RULE: Never refer to the external email sender as "you". The person who sent the CURRENT EMAIL must ALWAYS be referred to in the third person as "the sender", "the client", or by their name (${contact?.name || email.sender}). Only ${userName} is addressed as "you". Never refer to ${userName} in the third person or use their full name when talking to them.
 
 === BUSINESS CONTEXT ===
 ${biz.businessDescription || 'A business owner managing relationships and operations.'}

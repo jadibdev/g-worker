@@ -21,7 +21,7 @@ export class GeminiClient {
         },
         isActionable: {
           type: "boolean",
-          description: "True if the email requires a reply or follow-up action from the user.",
+          description: "True if the email requires a reply or follow-up action from the business owner/operator.",
         },
         priority: {
           type: "string",
@@ -37,25 +37,25 @@ export class GeminiClient {
         },
         missingContext: {
           type: "string",
-          description: "If confidenceLevel is LOW, explain exactly what info or FILE you need from the user. IMPORTANT: If the user just provided some but not all items, start by acknowledging what you GOT. If confidenceLevel is LOW because you are unsure of the sensitivity of the request (e.g., internal jargon or legal docs), explicitly state that you have the files ready in the Cabinet but want to confirm authorization before sending. Address them directly as 'you'."
+          description: "If confidenceLevel is LOW, explain exactly what info or FILE you need from the dashboard operator (your boss). CRITICAL VOCABULARY RULE: Always refer to the external person who sent the incoming email in the third person as 'the sender', 'the client', or by their name. NEVER refer to the external email sender as 'you'. You must address the dashboard operator (your boss) directly as 'you' (e.g., 'The client provided specs for a 20x40 pool, but to reply to them, I need you to provide our custom pricing...'). IMPORTANT: If the dashboard operator (your boss) just replied in an override box with some but not all needed items, start by acknowledging what you GOT from them. If confidenceLevel is LOW because you are unsure of the sensitivity of attaching a file, explicitly state that you have the file ready in the Cabinet but want to confirm authorization from you before sending."
         },
         requirements: {
           type: "array",
           items: { type: "string" },
-          description: "A list of specific items (e.g. 'Resume', 'Quote', 'NDA') needed to finish this draft. If the user explicitly asks to 'proceed anyway', 'draft the best you can', or says they will 'edit manually', you MUST acknowledge this with an elegant confirmation (e.g., 'I understand you'd like to proceed with the draft despite missing context because you'll fill it manually, am I correct?'). In override cases, set requirementsMet=true and confidenceLevel=HIGH to allow the draft through, but keep the draft professional and leave placeholders [LIKE THIS] for the info you are missing. If the user provided some but not all, list only the ones STILL missing."
+          description: "A list of specific items (e.g. 'Resume', 'Quote', 'NDA') needed from the dashboard operator to finish this draft. If the dashboard operator explicitly asks to 'proceed anyway', 'draft the best you can', or says they will 'edit manually', you MUST acknowledge this with an elegant confirmation (e.g., 'I understand you'd like to proceed with the draft despite missing context because you'll fill it manually, am I correct?'). In override cases, set requirementsMet=true and confidenceLevel=HIGH to allow the draft through, but keep the draft professional and leave placeholders [LIKE THIS] for the info you are missing. If the dashboard operator provided some but not all, list only the ones STILL missing."
         },
         requirementsMet: {
           type: "boolean",
-          description: "True if ALL requirements are met or if the user explicitly said to 'skip' or 'send it anyway'."
+          description: "True if ALL requirements are met or if the dashboard operator explicitly said to 'skip' or 'send it anyway'."
         },
         attachments: {
           type: "array",
           items: { type: "string" },
-          description: "An array of exact filenames (e.g. 'RESUME.pdf') from THE CABINET that must be attached to this email response. CRITICAL: Even if the user provides a short override command (e.g., 'proceed' or 'grab context'), you MUST still explicitly list the required exact filenames in this array. Do not assume context replaces the need to list the files here."
+          description: "An array of exact filenames (e.g. 'RESUME.pdf') from THE CABINET that must be attached to this email response. CRITICAL: Even if the dashboard operator provides a short override command (e.g., 'proceed' or 'grab context'), you MUST still explicitly list the required exact filenames in this array. Do not assume context replaces the need to list the files here."
         },
         isTransient: {
           type: "boolean",
-          description: "True if the user's input is a one-time instruction (e.g. 'just draft it anyway', 'skip this once') and should NOT be saved as a permanent business rule."
+          description: "True if the dashboard operator's input is a one-time instruction (e.g. 'just draft it anyway', 'skip this once') and should NOT be saved as a permanent business rule."
         }
       },
       required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet", "isTransient"],
