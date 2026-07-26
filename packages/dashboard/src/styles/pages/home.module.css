@@ -40,9 +40,7 @@
   margin-bottom: var(--space-xs); /* small extra space before CTA buttons */
 }
 
-.ctaWrapper {
-  max-width: 300px;
-}
+
 
 .welcome {
   font-family: var(--font-heading);
@@ -62,15 +60,57 @@
   letter-spacing: var(--ls-caps);
   padding: 4px 12px;
   border-radius: 9999px;
-  background: rgba(212, 163, 89, 0.1);
-  color: var(--color-text-accent);
-  border: 1px solid rgba(212, 163, 89, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--color-text-primary);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   font-weight: var(--fw-semibold);
 }
 
 .welcomeCardWrapper {
-  margin-bottom: var(--space-2xl);
+  margin-bottom: var(--space-xl);
+  animation: slideDown var(--duration-med) var(--ease-out);
+}
+
+.subtleAlert {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  background: rgba(234, 179, 8, 0.05); /* very subtle amber tint */
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-md) var(--space-lg);
+  margin-bottom: var(--space-lg);
   animation: fadeIn var(--duration-med) var(--ease-out);
+}
+
+.subtleAlertIcon {
+  font-size: var(--fs-h4);
+}
+
+.subtleAlertText {
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.subtleAlertText strong {
+  color: var(--color-amber);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.subtleAlertLink {
+  color: var(--color-text-primary);
+  text-decoration: none;
+  font-weight: 500;
+  margin-left: 8px;
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--duration-fast);
+}
+
+.subtleAlertLink:hover {
+  border-bottom-color: var(--color-text-primary);
 }
 
 .statsRow {
@@ -122,7 +162,8 @@
   }
   .main {
     margin-left: 0;
-    padding: var(--space-lg) var(--space-md);
+    margin-top: 60px; /* Account for fixed top bar */
+    padding: var(--space-lg) var(--space-md) 100px var(--space-md); /* Extra bottom padding for fixed tab bar */
   }
   .statsRow {
     grid-template-columns: 1fr;
@@ -132,16 +173,139 @@
 .ctaWrapper {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
+  margin-top: 16px;
 }
 
 .approvedBadge {
-  color: #10b981;
+  color: var(--color-green);
   font-size: 0.85rem;
   font-weight: 600;
-  background: rgba(16, 185, 129, 0.1);
+  background: var(--color-green-bg);
   padding: 4px 12px;
   border-radius: 20px;
-  border: 1px solid rgba(16, 185, 129, 0.2);
+  border: 1px solid var(--color-green);
+}
+
+.waitlistSection {
+  width: 100%;
+  max-width: 420px;
+  margin-top: var(--space-xs);
+}
+
+.waitlistDivider {
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: var(--ls-caps);
+  width: 100%;
+  margin-bottom: var(--space-md);
+}
+
+.waitlistDivider::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid var(--color-border);
+  margin-left: var(--space-sm);
+}
+
+.waitlistForm {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+}
+
+.waitlistInput {
+  flex: 1;
+  min-width: 0;
+  background-color: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  padding: 12px var(--space-sm);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.waitlistInput:focus {
+  outline: none;
+  border-color: var(--color-text-primary);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
+}
+
+.waitlistInput::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.waitlistButton {
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  padding: 12px var(--space-md);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.waitlistButton:hover {
+  background-color: var(--color-bg-elevated);
+  border-color: var(--color-text-primary);
+  color: var(--color-text-primary);
+  transform: translateY(-1px);
+}
+
+.waitlistButton:active {
+  transform: translateY(0);
+}
+
+@media (max-width: 480px) {
+  .waitlistForm {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-xs);
+  }
+  .waitlistButton {
+    text-align: center;
+  }
+}
+
+.waitlistSuccess {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  padding: 16px;
+  background-color: var(--color-green-bg);
+  border: 1px solid var(--color-green);
+  border-radius: var(--radius-md);
+  color: var(--color-green);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+  animation: fadeIn var(--duration-fast) var(--ease-out);
+  line-height: 1.5;
+}
+
+.waitlistInput:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.waitlistButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }

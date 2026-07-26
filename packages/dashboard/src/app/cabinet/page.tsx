@@ -39,13 +39,19 @@ export default function CabinetPage() {
 
   const cabinetItems = isAuthenticated ? (clientData.cabinet || []) : [];
 
+  const draftsCreated = clientData?.draftsCreated || 0;
+  const trialStartedAt = clientData?.trialStartedAt ? new Date(clientData.trialStartedAt).getTime() : 0;
+  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+  const isTrialExpired = draftsCreated >= 50 || daysPassed > 14;
+
   return (
     <div className={styles.layout}>
       <Sidebar 
-        agentActive={isAuthenticated ? workerActive : false} 
+        agentActive={isAuthenticated && !isTrialExpired ? workerActive : false} 
         onToggleAgent={handleToggleWorker} 
-        disabled={!isAuthenticated} 
+        disabled={!isAuthenticated || isTrialExpired} 
         isWorkerLive={clientData?.isWorkerLive}
+        activeTab="cabinet"
       />
       
       <main className={styles.main}>
@@ -54,8 +60,8 @@ export default function CabinetPage() {
           <StatusDot 
             status={clientData?.isWorkerLive ? 'active' : 'paused'} 
             label={clientData?.isWorkerLive 
-              ? `Your intern is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
-              : 'Your intern is offline'} 
+              ? `Gmail Worker is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
+              : 'Gmail Worker is offline'} 
           />
         </header>
 

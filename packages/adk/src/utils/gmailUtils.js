@@ -80,3 +80,18 @@ export function makeEmail(to, from, subject, message, messageId, attachments = [
   const rawMime = lines.filter(line => line !== null && line !== undefined).join('\r\n');
   return Buffer.from(rawMime).toString('base64url');
 }
+
+export function getMimeType(filename) {
+  const ext = filename.split('.').pop()?.toLowerCase();
+  switch (ext) {
+    case 'pdf': return 'application/pdf';
+    case 'doc': return 'application/msword';
+    case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case 'txt': return 'text/plain';
+    case 'png': return 'image/png';
+    case 'jpg':
+    case 'jpeg': return 'image/jpeg';
+    default: return 'application/octet-stream';
+  }
+}
+

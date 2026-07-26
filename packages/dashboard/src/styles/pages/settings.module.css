@@ -7,7 +7,7 @@
   flex-grow: 1;
   margin-left: 240px;
   padding: var(--space-3xl) var(--space-4xl);
-  max-width: var(--narrow-width);
+  max-width: 800px; /* Increased from narrow-width to allow more horizontal space */
 }
 
 .pageTitle {
@@ -104,4 +104,179 @@
     margin-left: 0;
     padding: var(--space-lg) var(--space-md);
   }
+  .statsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Plan Details */
+.planHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--space-md);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.planTitleWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.planTitle {
+  font-family: var(--font-heading);
+  font-size: var(--fs-body);
+  color: var(--color-text-primary);
+  display: flex;
+  align-items: center;
+}
+
+.planBadge {
+  display: inline-block;
+  background: var(--color-amber);
+  color: var(--color-bg-primary);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 8px;
+}
+
+.planBadgeSuccess {
+  display: inline-block;
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-left: 8px;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.1);
+}
+
+.planDesc {
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  margin-top: var(--space-xs);
+  max-width: 600px;
+}
+
+.upgradeBtn {
+  margin-top: var(--space-md);
+  padding: var(--space-sm) var(--space-lg);
+  background: rgba(16, 185, 129, 0.05);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-heading);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  align-self: flex-start;
+}
+
+.upgradeBtn:hover {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.5);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.15);
+}
+
+.upgradeBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.upgradeSuccess {
+  margin-top: var(--space-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  background: rgba(34, 197, 94, 0.05);
+  border: 1px solid var(--color-success);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--color-text-primary);
+  animation: fadeIn var(--duration-med) var(--ease-out);
+}
+
+.upgradeSuccess strong {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.upgradeSuccess p {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.successIcon {
+  color: var(--color-success);
+  font-size: var(--fs-h4);
+  font-weight: 700;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--space-lg);
+  margin-top: var(--space-md);
+}
+
+.statBox {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-lg);
+}
+
+.statHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-sm);
+}
+
+.statLabel {
+  font-family: var(--font-heading);
+  font-size: var(--fs-xs);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.statValue {
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  color: var(--color-text-primary);
+}
+
+.statLimit {
+  color: var(--color-text-tertiary);
+  font-size: var(--fs-small);
+}
+
+.progressBarBg {
+  height: 6px;
+  background: var(--color-bg-surface);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: var(--space-sm);
+}
+
+.progressBarFill {
+  height: 100%;
+  background: var(--color-amber);
+  border-radius: 3px;
+  transition: width 0.5s ease-out;
 }

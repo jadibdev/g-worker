@@ -15,9 +15,12 @@ export default function InternBadgeModal({ isOpen, onConfirm, onClose }: InternB
     <div className={styles.overlay} onClick={onClose}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         <div className={styles.header}>
-          <h3 className={styles.title}>Let's give your AI Intern their badge.</h3>
+          <div className={styles.iconWrapper}>
+            <div className={styles.badgeIcon}>🧑‍💻</div>
+          </div>
+          <h3 className={styles.title}>Let's give your Worker its badge.</h3>
           <p className={styles.subtitle}>
-            To be useful, your new intern needs access to the office. In the next step, you will be asked to grant them:
+            In the next step, you will grant your new agent access to the mailroom:
           </p>
         </div>
 

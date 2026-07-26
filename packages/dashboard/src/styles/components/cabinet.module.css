@@ -1,58 +1,136 @@
-.container {
-  background: var(--card-bg, #1a1a1a);
-  border: 1px solid var(--border-color, #333);
-  border-radius: 12px;
-  padding: 24px;
+.wrapper {
   margin-bottom: 24px;
+  /* Removed container box styling to let it breathe */
 }
 
-.header {
+/* Empty State (Dropzone) */
+.emptyDropzone {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
-  margin-bottom: 32px;
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  transition: background 0.2s ease;
 }
 
-.headerText {
-  max-width: 600px;
+.emptyDropzone:hover {
+  background: rgba(255, 255, 255, 0.04);
 }
 
-.subtitle {
-  font-size: 14px;
-  color: var(--color-text-secondary, #888);
-  margin: 0;
-  line-height: 1.5;
+.emptyIcon {
+  font-size: 32px;
+  margin-bottom: 16px;
+  opacity: 0.8;
 }
 
-.uploadBtnWrapper {
-  display: flex;
-  gap: 12px;
+.emptyTitle {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  margin: 0 0 8px 0;
 }
 
-.uploadBtn {
-  background: var(--accent-gold, #b8860b);
-  color: #000;
-  padding: 10px 20px;
-  border-radius: 6px;
+.emptySub {
+  font-size: 15px;
+  color: var(--color-text-secondary);
+  margin: 0 0 24px 0;
+}
+
+.securityText {
   font-size: 12px;
+  color: var(--color-text-tertiary);
+  margin: 24px 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  opacity: 0.8;
+}
+
+.uploadBtnPrimary {
+  background: var(--color-amber);
+  color: var(--color-bg-primary);
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s ease;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  display: inline-block;
 }
 
-.uploadBtn:hover {
-  filter: brightness(1.2);
+.uploadBtnPrimary:hover {
+  filter: brightness(1.1);
   transform: translateY(-1px);
 }
 
-.uploadBtn.disabled {
+.uploadBtnPrimary.disabled,
+.uploadBtnSecondary.disabled {
   opacity: 0.5;
   cursor: not-allowed;
   transform: none;
 }
 
+/* Header when items exist */
+.headerCompact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 32px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+@media (max-width: 768px) {
+  .headerCompact {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+}
+
+.subtitleCompact {
+  font-size: 15px;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.uploadBtnSecondary {
+  background: rgba(245, 158, 11, 0.05);
+  color: var(--color-amber);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-block;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.uploadBtnSecondary:hover {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.5);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.15);
+}
+
+@media (max-width: 768px) {
+  .uploadBtnSecondary {
+    width: 100%;
+    padding: 12px;
+  }
+}
+
+/* Grid & Items */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -94,7 +172,7 @@
 .itemName {
   font-size: 15px;
   font-weight: 500;
-  color: #fff;
+  color: var(--color-text-primary);
   margin: 0 0 4px 0;
   white-space: nowrap;
   overflow: hidden;
@@ -103,13 +181,13 @@
 
 .itemMeta {
   font-size: 12px;
-  color: #666;
+  color: var(--color-text-tertiary);
   margin: 0 0 8px 0;
 }
 
 .itemDesc {
   font-size: 13px;
-  color: #999;
+  color: var(--color-text-secondary);
   margin: 0;
   line-height: 1.4;
   display: -webkit-box;
@@ -124,7 +202,7 @@
   right: 12px;
   background: none;
   border: none;
-  color: #444;
+  color: var(--color-text-tertiary);
   font-size: 14px;
   cursor: pointer;
   padding: 4px;
@@ -138,29 +216,6 @@
 }
 
 .deleteBtn:hover {
-  color: #ff4444;
-  background: rgba(255, 68, 68, 0.1);
-}
-
-.empty {
-  grid-column: 1 / -1;
-  padding: 48px;
-  text-align: center;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px dashed rgba(255, 255, 255, 0.05);
-  border-radius: 12px;
-  color: #666;
-}
-
-.emptyTitle {
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--color-text-secondary, #888);
-  margin: 0;
-}
-
-.emptySub {
-  font-size: 14px;
-  color: var(--color-text-tertiary, #666);
-  margin: 8px 0 0 0;
+  color: var(--color-red);
+  background: var(--color-red-bg);
 }

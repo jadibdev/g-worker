@@ -32,6 +32,17 @@ export default function Sidebar({
         <div className={styles.logoWrapper}>
           <Logo small />
         </div>
+        
+        <div className={styles.mobileToggle}>
+          <ToggleSwitch checked={agentActive && !disabled} onChange={onToggleAgent} disabled={disabled} />
+          <div className={styles.mobileStatusDot}>
+            <StatusDot 
+              status={disabled ? 'paused' : (!isWorkerLive ? 'paused' : (agentActive ? 'active' : 'paused'))} 
+              label="" 
+            />
+          </div>
+        </div>
+
         <nav className={styles.nav}>
           <Link 
             href="/"
@@ -56,12 +67,12 @@ export default function Sidebar({
       </div>
       <div className={styles.bottom}>
         <div className={styles.statusBox}>
-          <span className={styles.statusLabel}>INTERN STATUS</span>
-          <ToggleSwitch checked={isWorkerLive && agentActive} onChange={onToggleAgent} disabled={disabled} />
+          <span className={styles.statusLabel}>WORKER STATUS</span>
+          <ToggleSwitch checked={agentActive && !disabled} onChange={onToggleAgent} disabled={disabled} />
           <div className={styles.statusIndicator}>
             <StatusDot 
               status={disabled ? 'paused' : (!isWorkerLive ? 'paused' : (agentActive ? 'active' : 'paused'))} 
-              label={disabled ? 'Locked' : (!isWorkerLive ? 'Offline' : (agentActive ? 'Active' : 'Paused'))} 
+              label={agentActive && !disabled ? 'Active' : 'Not Active'} 
             />
           </div>
         </div>

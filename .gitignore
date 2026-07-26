@@ -8,3 +8,8 @@ packages/dashboard/data/
 gcp-key.json
 *-key.json
 scratch/
+client_secret_*.json
+*.pdf
+logs.txt
+logs.json
+

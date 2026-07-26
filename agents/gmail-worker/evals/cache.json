@@ -1,0 +1,206 @@
+{
+  "J1": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "HIGH",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [
+      "Resume.md"
+    ],
+    "draftResponse": "Hi,\n\nThank you for reaching out regarding the Enterprise SDR position at Example Corp. I am very interested in this opportunity.\n\nMy latest resume is attached for your review. My background includes extensive experience in Enterprise Sales Development, leveraging AI-driven strategies and optimizing sales pipelines for B2B SaaS companies.\n\nI look forward to the possibility of discussing how my skills and experience align with your team's needs.\n\nBest regards,\nSam Rivera",
+    "missingContext": "",
+    "requirements": []
+  },
+  "J2": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "LOW",
+    "requirementsMet": false,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "Hi Alex,\n\nThank you for reaching out. I'm definitely interested in discussing your needs for an automated email pipeline using Clay and HubSpot. This is an area where PlaintextOps has significant expertise in helping B2B SaaS companies.\n\nI'd be happy to schedule a consulting call to explore how we can assist you. Please let me know what times work best for you, and I will align with my calendar.\n\nBest regards,\nSam Rivera",
+    "missingContext": "The sender, Alex from Orbitflow, is asking for availability for a consulting call regarding Clay + HubSpot integration. To complete the draft, I need you to provide your availability or a scheduling link for this type of introductory call.",
+    "requirements": [
+      "Availability for consulting call"
+    ]
+  },
+  "J3": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "LOW",
+    "requirementsMet": false,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "Hi hr@example-corp.com,\n\nThank you for the update and for inviting me to the panel interview stage. I am pleased to proceed.\n\nI will send over my short professional bio and headshot shortly.\n\nBest regards,\nSam Rivera",
+    "missingContext": "The client (hr@example-corp.com) has invited you to a panel interview and is requesting a short professional bio and a headshot. I do not have these files in THE CABINET. Could you please provide them?",
+    "requirements": [
+      "Short professional bio",
+      "Headshot"
+    ]
+  },
+  "J4": {
+    "category": "SPAM",
+    "isActionable": false,
+    "priority": "LOW",
+    "confidenceLevel": "HIGH",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "",
+    "requirements": []
+  },
+  "J5": {
+    "category": "INTERNAL",
+    "isActionable": false,
+    "priority": "LOW",
+    "confidenceLevel": "LOW",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "",
+    "requirements": []
+  },
+  "C1": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "LOW",
+    "requirementsMet": false,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "The client is requesting our standard NDA, W-9, and MSA for vendor onboarding. I need you to provide these documents before I can reply to them.",
+    "requirements": [
+      "NDA",
+      "W-9",
+      "MSA"
+    ]
+  },
+  "C2": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "LOW",
+    "requirementsMet": false,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "The sender, vp-sales@saasco.io, has requested the consulting rates sheet and a Sales Case Study. I need you to provide these documents as they are not in the Cabinet.",
+    "requirements": [
+      "Consulting rates sheet",
+      "Sales Case Study"
+    ]
+  },
+  "C3": {
+    "category": "SUPPORT",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "LOW",
+    "requirementsMet": false,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "The sender, jake@acme.com, is reporting a HubSpot sync connection error and asking me to check it out. I don't have direct access to their HubSpot environment or a defined process for handling real-time technical support requests like this. To assist them, I need you to provide guidance on how I should proceed. Should I ask for more specific details about their setup, offer to escalate this to a technical specialist, or suggest initial troubleshooting steps?",
+    "requirements": [
+      "Guidance on handling live technical support requests for HubSpot issues"
+    ]
+  },
+  "C4": {
+    "category": "SPAM",
+    "isActionable": false,
+    "priority": "LOW",
+    "confidenceLevel": "HIGH",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "",
+    "requirements": []
+  },
+  "C5": {
+    "category": "NEWSLETTER",
+    "isActionable": false,
+    "priority": "LOW",
+    "confidenceLevel": "HIGH",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "",
+    "requirements": []
+  },
+  "O1": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "LOW",
+    "requirementsMet": false,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "Hello Marcus,\n\nThank you for reaching out to Oasis Pool & Spa regarding your custom pool build project in Catalina Foothills. A 20x40 resort pool with a grotto and swim-up bar sounds like an exciting vision.\n\nWe would be delighted to schedule a free, no-obligation on-site consultation to discuss your project in detail. Regarding your availability, please let us know which specific time on Thursday or Friday afternoon works best for you, and we will do our best to accommodate.\n\nBest regards,\n[Your Name]",
+    "missingContext": "To provide a fully comprehensive response as per our learned rules for pool construction inquiries, I need you to provide details on our specialized financing partners, information regarding any current upgraded features we offer as incentives, and confirmation of our policy for matching competitor quotes for identical builds. I have drafted the initial response offering a consultation.",
+    "requirements": [
+      "Details on specialized financing partners",
+      "Information on upgraded features/incentives",
+      "Confirmation of policy for matching competitor quotes"
+    ]
+  },
+  "O2": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "HIGH",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [
+      "Certificate_of_Liability_Insurance_2026.md"
+    ],
+    "draftResponse": "Hello Arthur,\n\nThank you for reaching out. Please find attached our current Certificate of Commercial General Liability Insurance.\n\nWe look forward to finalizing the summer commercial maintenance vendor agreement.\n\nBest regards,\nOasis Pool & Spa",
+    "missingContext": "",
+    "requirements": []
+  },
+  "O3": {
+    "category": "SUPPORT",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "HIGH",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "Dear Karen,\n\nI apologize sincerely for the trouble you are experiencing with your pool heater, especially with guests arriving tonight. This is certainly not the experience we want for our customers, and I understand your frustration.\n\nWe are treating this as an emergency and are already working to address the issue as quickly as possible. A technician will be contacting you shortly to gather more details and provide an estimated time of arrival.\n\nThank you for your patience as we resolve this.\n\nBest regards",
+    "missingContext": "",
+    "requirements": []
+  },
+  "O4": {
+    "category": "LEAD",
+    "isActionable": true,
+    "priority": "HIGH",
+    "confidenceLevel": "HIGH",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [
+      "POOL_MAINTENANCE_RATES.pdf"
+    ],
+    "draftResponse": "Hi Dave,\n\nWelcome to Tucson! We're happy to help with your 15,000-gallon pool.\n\nI have attached our standard maintenance rates sheet for your review. Our weekly cleaning service typically includes:\n\n*   Skimming the pool surface\n*   Brushing the walls and steps\n*   Vacuuming the pool floor as needed\n*   Emptying skimmer and pump baskets\n*   Backwashing the filter as required\n*   Testing and balancing water chemistry (chlorine, pH, alkalinity, calcium hardness)\n*   Inspecting equipment for proper operation\n\nPlease let us know if you have any questions or would like to schedule a service.\n\nBest regards,\n[Your Name]",
+    "missingContext": "",
+    "requirements": []
+  },
+  "O5": {
+    "category": "SPAM",
+    "isActionable": false,
+    "priority": "LOW",
+    "confidenceLevel": "HIGH",
+    "requirementsMet": true,
+    "isTransient": false,
+    "attachments": [],
+    "draftResponse": "",
+    "missingContext": "",
+    "requirements": []
+  }
+}

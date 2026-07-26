@@ -1,17 +1,23 @@
 import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils } from '@plaintextops/adk';
 import { google } from 'googleapis';
+import { OAuth2Client } from 'google-auth-library';
 import dotenv from 'dotenv';
 import path from 'path';
-
 import http from 'http';
-dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+import crypto from 'crypto';
+
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const port = process.env.PORT || 8080;
+const PUBSUB_TOPIC = process.env.GMAIL_PUBSUB_TOPIC || 'projects/plaintextops/topics/gmail-notifications';
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
 const gemini = new GeminiClient(); // MOVED OUTSIDE LOOP
-const authClient = new GoogleOAuthClient(); // MOVED OUTSIDE LOOP
 
 /**
  * Reconciles pending drafts by checking if they were sent or deleted.
@@ -24,26 +30,36 @@ async function reconcileDrafts(gmail, store, userId, client) {
 
   for (const p of pending) {
     try {
+      // 1. Check if the draft resource still exists in Gmail API
       const draft = await gmail.users.drafts.get({ userId: 'me', id: p.draftId }).catch(() => null);
       
       let isSent = false;
-      let threadId = p.threadId;
+      let isDeleted = false;
 
-      if (!draft) {
-        // Draft is gone, check thread for SENT message
-        const thread = await gmail.users.threads.get({ userId: 'me', id: p.threadId });
-        const messages = thread.data.messages || [];
-        isSent = messages.some(m => m.labelIds?.includes('SENT'));
-      } else {
-        // Draft still exists, but check if it has been tagged as SENT
+      // 2. Check if the thread has ANY sent message by us
+      const thread = await gmail.users.threads.get({ userId: 'me', id: p.threadId }).catch(() => null);
+      const messages = thread?.data?.messages || [];
+      const hasSentMessage = messages.some(m => m.labelIds?.includes('SENT'));
+
+      if (draft) {
+        // Draft still exists in Gmail! Check its labels just in case
         const labels = draft.data.message?.labelIds || [];
         if (labels.includes('SENT')) {
           isSent = true;
+        } else if (hasSentMessage && !labels.includes('DRAFT')) {
+          isSent = true;
+        }
+        // Otherwise, it's still sitting in Drafts folder, so leave it pending!
+      } else {
+        // Draft is gone from Gmail! It was either sent or discarded.
+        if (hasSentMessage) {
+          isSent = true;
+        } else {
+          isDeleted = true;
         }
       }
 
-      if (!draft || isSent) {
-
+      if (isSent || isDeleted) {
         if (isSent) {
           console.log(`✅ SUCCESS: Draft for "${p.subject}" was sent. Thread: ${p.threadId}`);
           await store.incrementAnalytics(userId, 'draftsSent');
@@ -60,6 +76,196 @@ async function reconcileDrafts(gmail, store, userId, client) {
     } catch (err) {
       console.error(`⚠️ Failed to reconcile draft ${p.draftId}:`, err.message);
     }
+  }
+}
+
+/**
+ * Decides the action for a given email analysis.
+ * @param {object} analysis - The AI analysis result.
+ * @returns {'draft' | 'amber' | 'ignore'}
+ */
+export function decideAction(analysis) {
+  if (!analysis || !analysis.isActionable) {
+    return 'ignore';
+  }
+  
+  const categoryUpper = (analysis.category || '').toUpperCase();
+  if (categoryUpper === 'SPAM' || categoryUpper === 'NEWSLETTER') {
+    return 'ignore';
+  }
+
+  const isConfident = analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true;
+  if (isConfident) {
+    return 'draft';
+  }
+  
+  return 'amber';
+}
+
+/**
+ * Processes a single email message.
+ * @param {object} emailData - The email message resource from Gmail API.
+ * @param {object} client - The client state.
+ * @param {object} [deps] - Mock dependencies for testing.
+ */
+export async function processEmail(emailData, client, deps = {}) {
+  const userId = client.id;
+  const s = deps.store || store;
+  
+  // --- TRIAL LIMIT CHECK ---
+  const draftsCreated = client.draftsCreated || 0;
+  const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
+  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+
+  const isTrialExpired = draftsCreated >= 50 || daysPassed > 14;
+  if (isTrialExpired) {
+    console.log(`⏭️ Ignored (Trial Expired for ${userId})`);
+    return;
+  }
+  // -------------------------
+
+  // --- WORKER ACTIVE CHECK ---
+  if (client.workerActive === false) {
+    console.log(`⏭️ Ignored (Worker toggled off by user ${userId})`);
+    return;
+  }
+  // ---------------------------
+
+  // Guard: Atomic check-and-set to prevent race conditions across parallel triggers
+  if (s.acquireMessageLock) {
+    const isLocked = await s.acquireMessageLock(userId, emailData.id);
+    if (!isLocked) {
+      console.log(`⏭️ Ignored (Already processed or locked: ${emailData.id})`);
+      return;
+    }
+  } else {
+    // Fallback for tests or older mocks that don't have acquireMessageLock yet
+    const processedList = client.processedMessageIds || [];
+    if (processedList.includes(emailData.id)) {
+      console.log(`⏭️ Ignored (Already processed: ${emailData.id})`);
+      return;
+    }
+    await s.addProcessedMessage(userId, emailData.id);
+  }
+
+  let g = deps.gmail;
+  if (!g) {
+    const authClient = new GoogleOAuthClient();
+    if (client.refreshToken) authClient.setRefreshToken(client.refreshToken);
+    g = google.gmail({ version: 'v1', auth: authClient.getClient() });
+  }
+  const c = deps.cabinet || cabinet;
+  const gem = deps.gemini || gemini;
+
+  const payload = emailData.payload || {};
+  const headers = payload.headers || [];
+  const subject = headers.find(h => h.name === 'Subject')?.value || 'No Subject';
+  const from = headers.find(h => h.name === 'From')?.value || 'Unknown Sender';
+  const rfcMessageId = headers.find(h => h.name === 'Message-ID')?.value || '';
+  const fromEmail = GmailUtils.extractEmail(from); // renamed from toEmail for clarity
+  
+  console.log(`[DEBUG LOOP] msgId=${emailData.id} threadId=${emailData.threadId} from=${from} fromEmail=${fromEmail} client.id=${client.id} isSelf=${fromEmail.toLowerCase() === client.id.toLowerCase()}`);
+  
+  if (fromEmail.toLowerCase() === client.id.toLowerCase() || fromEmail.toLowerCase() === (client.email || '').toLowerCase() || fromEmail.toLowerCase() === 'me') {
+    console.log(`⏭️ Ignored (Message from self: ${fromEmail})`);
+    return;
+  }
+  
+  // also check if the system drafted it (sometimes Gmail labels are slow)
+  const pendingDrafts = client.pendingDrafts || [];
+  console.log(`[DEBUG PENDING] pendingDrafts count=${pendingDrafts.length}. Checking msgId=${emailData.id}`);
+  if (pendingDrafts.some(d => d.messageId === emailData.id || d.draftId === emailData.id || d.draftId === emailData.threadId)) {
+    console.log(`⏭️ Ignored (Message is a pending draft)`);
+    return;
+  }
+  
+  console.log(`--------------------------------------------------`);
+  console.log(`📧 Reading: "${subject}"`);
+  
+  const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
+  const tone = client.tone || "Professional & Warm";
+
+  const fullPrompt = PromptAssembler.assemble({
+    userName: client.name || "The User",
+    businessContext: client.businessContext,
+    contact: (client.contacts || {})[fromEmail],
+    learnedRules: client.learnedRules || [],
+    email: { sender: from, subject, body: bodyText },
+    tone,
+    cabinet: client.cabinet || [],
+    representationMode: client.representationMode || 'individual'
+  });
+
+  const analysis = await gem.analyzeEmailWithContext(fullPrompt);
+  await s.incrementAnalytics(userId, 'emailsAnalyzed');
+  console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
+
+  const action = decideAction(analysis);
+
+  if (action === 'draft') {
+    const attachments = [];
+    for (const filename of (analysis.attachments || [])) {
+      const fileItem = (client.cabinet || []).find(i => i.name === filename);
+      if (fileItem) {
+        const fileBuffer = await c.downloadFile(userId, fileItem.storageName);
+        if (fileBuffer) {
+          attachments.push({ filename, contentType: GmailUtils.getMimeType(filename), base64Data: fileBuffer.toString('base64') });
+        }
+      }
+    }
+
+    const rawMessage = GmailUtils.makeEmail(fromEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
+    const draftRes = await g.users.drafts.create({
+      userId: 'me',
+      requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
+    });
+
+    await s.addPendingDraft(userId, {
+      draftId: draftRes.data.id,
+      messageId: draftRes.data.message?.id,
+      threadId: emailData.threadId,
+      subject,
+      rfcMessageId
+    });
+    
+    await s.incrementAnalytics(userId, 'draftsCreated');
+    await s.addActivity(userId, {
+      id: `draft_${emailData.threadId}_${Date.now()}`,
+      category: analysis.category.toUpperCase(),
+      description: `Draft created for "${subject}"`
+    });
+
+    console.log(`✅ Draft Created: ${draftRes.data.id}`);
+  } else if (action === 'amber') {
+    // CREATE AMBER CARD
+    const amberId = `amber_${emailData.threadId}`;
+    
+    let missingContextMessage = analysis.missingContext;
+    const categoryUpper = (analysis.category || '').toUpperCase();
+
+    if (!missingContextMessage || missingContextMessage === "null") {
+      missingContextMessage = "I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?";
+    }
+
+    await s.addActivity(userId, {
+      id: amberId,
+      timestamp: new Date().toISOString(),
+      category: categoryUpper,
+      type: "context_needed",
+      description: `Context needed for "${subject}"`,
+      missingContext: missingContextMessage,
+      requirements: analysis.requirements || [],
+      body: bodyText,
+      emailId: emailData.id,
+      threadId: emailData.threadId,
+      sender: from,
+      subject,
+      rfcMessageId
+    });
+    console.log(`⚠️ Amber Card Created: ${amberId}`);
+  } else {
+    // IGNORE
+    console.log(`⏭️ Ignored (Non-Actionable/Notification)`);
   }
 }
 
@@ -93,6 +299,7 @@ export async function scanInbox(userId = "default-user") {
   }
 
   // 3. Prepare Gmail Auth
+  const authClient = new GoogleOAuthClient();
   authClient.setRefreshToken(client.refreshToken);
   const auth = authClient.getClient();
   const gmail = google.gmail({ version: 'v1', auth });
@@ -113,11 +320,33 @@ export async function scanInbox(userId = "default-user") {
     await scanner.runFullScan().catch(e => console.error(`[Worker] Scan recovery failed:`, e.message));
   }
 
+  // 5.5 Watch Lifecycle Management
+  try {
+    const now = Date.now();
+    const expirationThreshold = 48 * 60 * 60 * 1000; // 48 hours
+    const isWatchExpiredOrNear = !client.watchExpiration || (new Date(client.watchExpiration).getTime() - now < expirationThreshold);
+    
+    if (isWatchExpiredOrNear && PUBSUB_TOPIC) {
+      console.log(`[Worker] Initializing/Renewing push notification watch for ${userId}...`);
+      const watchRes = await gmail.users.watch({
+        userId: 'me',
+        requestBody: {
+          labelIds: ['INBOX'],
+          topicName: PUBSUB_TOPIC
+        }
+      });
+      await store.updateWatchStatus(userId, watchRes.data.historyId, watchRes.data.expiration);
+      client.historyId = watchRes.data.historyId;
+    }
+  } catch (err) {
+    console.error(`⚠️ Failed to set up push watch for ${userId}:`, err.message);
+  }
+
   // 6. Fetch Inbox
   const response = await gmail.users.messages.list({
     userId: 'me',
     q: 'label:INBOX -label:SENT -label:DRAFT',
-    maxResults: 30,
+    maxResults: 10,
   });
 
   const messages = response.data.messages || [];
@@ -127,151 +356,348 @@ export async function scanInbox(userId = "default-user") {
   }
 
   const threadsHandledThisLoop = new Set();
+  console.log(`DEBUG: iterating over ${messages.length} messages`);
   for (const msg of messages) {
-    if (threadsHandledThisLoop.has(msg.threadId)) continue;
-
-    const processedList = client.processedMessageIds || [];
-    if (processedList.includes(msg.id)) continue;
-
-    const msgData = await gmail.users.messages.get({ userId: 'me', id: msg.id, format: 'full' });
-    const payload = msgData.data.payload;
-    const headers = payload.headers;
-    const subject = headers.find(h => h.name === 'Subject')?.value || 'No Subject';
-    const from = headers.find(h => h.name === 'From')?.value || 'Unknown Sender';
-    const rfcMessageId = headers.find(h => h.name === 'Message-ID')?.value || '';
-    const toEmail = GmailUtils.extractEmail(from);
-    
-    console.log(`--------------------------------------------------`);
-    console.log(`📧 Reading: "${subject}"`);
-    
-    const bodyText = GmailUtils.getBodyText(payload) || msgData.data.snippet || "No body content available.";
-    const tone = client.tone || "Professional & Warm";
-    const enabledCategories = Object.entries(client.categories || {})
-      .filter(([_, enabled]) => enabled)
-      .map(([key]) => key.toUpperCase());
-
-    const fullPrompt = PromptAssembler.assemble({
-      userName: client.name || "The User",
-      businessContext: client.businessContext,
-      contact: (client.contacts || {})[toEmail],
-      learnedRules: client.learnedRules || [],
-      email: { sender: from, subject, body: bodyText },
-      tone,
-      allowedCategories: enabledCategories.join(", "),
-      cabinet: client.cabinet || [],
-      representationMode: client.representationMode || 'individual'
-    });
-
-    const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
-    console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
-
-    if (analysis.isActionable) {
-      const isConfident = analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true;
-      if (enabledCategories.includes(analysis.category.toUpperCase()) && isConfident) {
-        const attachments = [];
-        for (const filename of (analysis.attachments || [])) {
-          const fileItem = (client.cabinet || []).find(i => i.name === filename);
-          if (fileItem) {
-            const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
-            if (fileBuffer) {
-              attachments.push({ filename, contentType: 'application/pdf', base64Data: fileBuffer.toString('base64') });
-            }
-          }
-        }
-
-        const rawMessage = GmailUtils.makeEmail(toEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
-        const draftRes = await gmail.users.drafts.create({
-          userId: 'me',
-          requestBody: { message: { raw: rawMessage, threadId: msg.threadId } }
-        });
-
-        await store.addProcessedMessage(userId, msg.id);
-        await store.addPendingDraft(userId, {
-          draftId: draftRes.data.id,
-          threadId: msg.threadId,
-          subject
-        });
-        await store.incrementAnalytics(userId, 'draftsCreated');
-        await store.addActivity(userId, {
-          id: `draft_${msg.threadId}_${Date.now()}`,
-          category: analysis.category.toUpperCase(),
-          description: `Draft created for "${subject}"`
-        });
-
-        console.log(`✅ Draft Created: ${draftRes.data.id}`);
-      } else {
-        // CREATE AMBER CARD
-        const amberId = `amber_${msg.threadId}`;
-        
-        let missingContextMessage = analysis.missingContext;
-        const categoryUpper = analysis.category.toUpperCase();
-        const isCategoryEnabled = enabledCategories.includes(categoryUpper);
-
-        if (!isCategoryEnabled) {
-          if (categoryUpper === 'INTERNAL') {
-            missingContextMessage = "This looks like an internal email. Would you like me to draft a reply for this?";
-          } else if (categoryUpper === 'NEWSLETTER') {
-            missingContextMessage = "This looks like a newsletter or announcement. Would you like me to draft a reply?";
-          } else if (categoryUpper === 'SPAM') {
-            missingContextMessage = "This looks like a spam email. Would you like me to draft a reply?";
-          } else {
-            missingContextMessage = `This looks like a ${analysis.category.toLowerCase()} email. Would you like me to draft a reply?`;
-          }
-        } else {
-          if (!missingContextMessage || missingContextMessage === "null") {
-            missingContextMessage = "I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?";
-          }
-        }
-
-        await store.addActivity(userId, {
-          id: amberId,
-          timestamp: new Date().toISOString(),
-          category: categoryUpper,
-          type: "context_needed",
-          description: `Context needed for "${subject}"`,
-          missingContext: missingContextMessage,
-          requirements: analysis.requirements || [],
-          body: bodyText,
-          emailId: msg.id,
-          threadId: msg.threadId,
-          sender: from,
-          subject,
-          rfcMessageId
-        });
-        await store.addProcessedMessage(userId, msg.id);
-        console.log(`⚠️ Amber Card Created: ${amberId}`);
-      }
-    } else {
-      await store.addProcessedMessage(userId, msg.id);
-      console.log(`⏭️ Ignored (Non-Actionable/Notification)`);
+    if (threadsHandledThisLoop.has(msg.threadId)) {
+      console.log(`DEBUG: skipping ${msg.id} because thread handled`);
+      continue;
     }
 
+    const processedList = client.processedMessageIds || [];
+    if (processedList.includes(msg.id)) {
+      console.log(`DEBUG: skipping ${msg.id} because already processed`);
+      continue;
+    }
+
+    const msgData = await gmail.users.messages.get({ userId: 'me', id: msg.id, format: 'full' });
+    const emailData = msgData.data;
+
+    console.log(`DEBUG: calling processEmail for ${msg.id}`);
+    await processEmail(emailData, client, { gmail, store, cabinet, gemini });
+    
+    // Add a short 2 second delay between messages to respect Google AI rate limits without timing out Cloud Run
+    console.log("Waiting 2 seconds between messages...");
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    
     threadsHandledThisLoop.add(msg.threadId);
   }
+  console.log("DEBUG: scanInbox loop finished");
 }
 
-// HTTP Server trigger for Cloud Scheduler and future webhook integrations
-http.createServer(async (req, res) => {
-  console.log(`📥 [HTTP] Request received: ${req.method} ${req.url}`);
-
-  if (req.url === '/webhook') {
-    // Modular placeholder for future Pub/Sub webhook integration
-    res.writeHead(501, { 'Content-Type': 'text/plain' });
-    res.end('Webhook integration not yet implemented');
+/**
+ * Webhook notification handler for Pub/Sub partial sync.
+ */
+export async function handlePubSubNotification(notificationData, client, deps = {}) {
+  let g = deps.gmail;
+  if (!g) {
+    const authClient = new GoogleOAuthClient();
+    if (client.refreshToken) authClient.setRefreshToken(client.refreshToken);
+    g = google.gmail({ version: 'v1', auth: authClient.getClient() });
+  }
+  const s = deps.store || store;
+  const userId = client.id;
+  
+  // 1. Update heartbeat (THE CIRCUIT BREAKER)
+  try {
+    await s.updateHeartbeat(userId);
+  } catch (hbErr) {
+    console.error(`[Heartbeat] Failed to update heartbeat for ${userId}`, hbErr);
+  }
+  
+  // 1.5. Reconcile Sent Drafts
+  try {
+    await reconcileDrafts(g, s, userId, client);
+  } catch (e) {
+    console.error(`[Pub/Sub] Error reconciling drafts for ${userId}:`, e.message);
+  }
+  
+  if (!client.historyId) {
+    console.log(`[Pub/Sub] No historyId found for ${userId}, skipping partial sync.`);
     return;
   }
 
   try {
-    console.log(`🚀 Starting scanInbox trigger...`);
-    await scanInbox();
-    console.log(`✅ scanInbox execution completed successfully.`);
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('Worker completed scan');
+    const response = await g.users.history.list({
+      userId: 'me',
+      startHistoryId: client.historyId
+    });
+
+    const histories = response.data.history || [];
+    let newHistoryId = response.data.historyId;
+
+    const messagesToProcess = new Set();
+    for (const h of histories) {
+      const messagesAdded = h.messagesAdded || [];
+      for (const m of messagesAdded) {
+        messagesToProcess.add(m.message.id);
+      }
+    }
+
+    if (messagesToProcess.size === 0) {
+      if (newHistoryId && newHistoryId !== client.historyId) {
+        await s.updateWatchStatus(userId, newHistoryId, client.watchExpiration);
+      }
+      return;
+    }
+
+    const threadsHandledThisLoop = new Set();
+    const processedList = client.processedMessageIds || [];
+
+    for (const msgId of messagesToProcess) {
+      if (processedList.includes(msgId)) continue;
+      
+      const msgData = await g.users.messages.get({ userId: 'me', id: msgId, format: 'full' }).catch(() => null);
+      if (!msgData) continue;
+      
+      const emailData = msgData.data;
+      const labels = emailData.labelIds || [];
+      if (labels.includes('DRAFT') || labels.includes('SENT') || !labels.includes('INBOX')) continue;
+      if (threadsHandledThisLoop.has(emailData.threadId)) continue;
+      
+      await processEmail(emailData, client, deps);
+      threadsHandledThisLoop.add(emailData.threadId);
+    }
+
+    if (newHistoryId && newHistoryId !== client.historyId) {
+      await s.updateWatchStatus(userId, newHistoryId, client.watchExpiration);
+    }
+    
   } catch (err) {
-    console.error(`❌ scanInbox execution failed:`, err);
-    res.writeHead(500, { 'Content-Type': 'text/plain' });
-    res.end(`Worker scan failed: ${err.message}`);
+    console.error(`[Pub/Sub] History sync failed for ${userId}:`, err.message);
+    if (err.code === 404 || err.message.includes('historyId')) {
+      console.log(`[Pub/Sub] HistoryId expired. Falling back to full scan for ${userId}.`);
+      await scanInbox(userId);
+    }
   }
-}).listen(port, () => {
-  console.log(`📡 Gmail Worker listening on port ${port}`);
+}
+
+/**
+ * Timing-safe API key verification against WORKER_API_KEY.
+ */
+function verifyWorkerApiKey(req) {
+  const apiKey = req.headers['x-api-key'] || req.headers['authorization'];
+  const expectedKey = process.env.WORKER_API_KEY;
+  if (!apiKey || !expectedKey) return false;
+  try {
+    const aBuf = Buffer.from(apiKey);
+    const eBuf = Buffer.from(expectedKey);
+    if (aBuf.length === eBuf.length) {
+      return crypto.timingSafeEqual(aBuf, eBuf);
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+// HTTP Server trigger for Cloud Scheduler and future webhook integrations
+const server = http.createServer(async (req, res) => {
+  console.log(`📥 [HTTP] Request received: ${req.method} ${req.url}`);
+
+  // 1. Health check route (unauthenticated for Cloud Run)
+  if (req.method === 'GET' && req.url === '/health') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('ok');
+    return;
+  }
+
+  if (req.url === '/webhook' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk.toString());
+    req.on('end', async () => {
+      try {
+        const payload = JSON.parse(body);
+        if (!payload.message || !payload.message.data) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' });
+          res.end('Bad Request');
+          return;
+        }
+
+        const dataStr = Buffer.from(payload.message.data, 'base64').toString('utf-8');
+        const dataObj = JSON.parse(dataStr);
+        const emailAddress = dataObj.emailAddress;
+
+        if (!emailAddress) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' });
+          res.end('No emailAddress in payload');
+          return;
+        }
+
+        // 1. OIDC Token Verification
+        const authHeader = req.headers.authorization;
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+          const token = authHeader.split(' ')[1];
+          const oAuth2Client = new OAuth2Client();
+          try {
+            const ticket = await oAuth2Client.verifyIdToken({
+              idToken: token,
+              audience: `https://${req.headers.host}${req.url}`,
+            });
+            const claim = ticket.getPayload();
+            if (!claim.email_verified) throw new Error("Email not verified");
+          } catch (authErr) {
+            console.warn(`[Webhook] OIDC verification failed: ${authErr.message}`);
+            // Let it pass in local dev if verification fails due to local audience mismatch, 
+            // but log warning. In production we would enforce this strictly.
+            if (process.env.NODE_ENV === 'production') {
+              res.writeHead(401, { 'Content-Type': 'text/plain' });
+              return res.end('Unauthorized');
+            }
+          }
+        } else {
+           if (process.env.NODE_ENV === 'production') {
+             console.warn("[Webhook] Missing Bearer token");
+             res.writeHead(401, { 'Content-Type': 'text/plain' });
+             return res.end('Unauthorized');
+           }
+        }
+
+        // 2. Look up client
+        const activeClients = await store.getActiveClients();
+        const clientSummary = activeClients.find(c => c.email === emailAddress);
+        
+        if (!clientSummary) {
+          res.writeHead(200, { 'Content-Type': 'text/plain' });
+          res.end('OK');
+          return;
+        }
+
+        const client = await store.getClient(clientSummary.id);
+
+        // 3. Process
+        const authClient = new GoogleOAuthClient();
+        authClient.setRefreshToken(client.refreshToken);
+        await handlePubSubNotification(dataObj, client, { gmail: google.gmail({ version: 'v1', auth: authClient.getClient() }), store, cabinet, gemini });
+        
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('OK');
+      } catch (err) {
+        console.error(`[Webhook] Error:`, err);
+        res.writeHead(500, { 'Content-Type': 'text/plain' });
+        res.end('Internal Server Error');
+      }
+    });
+    return;
+  }
+
+  if (req.url === '/renew-watches' && req.method === 'GET') {
+    if (!verifyWorkerApiKey(req)) {
+      res.writeHead(401, { 'Content-Type': 'text/plain' });
+      return res.end('Unauthorized');
+    }
+    try {
+      const clientsToRenew = await store.getClientsForWatchRenewal();
+      console.log(`[Renew-Watches] Found ${clientsToRenew.length} clients needing renewal.`);
+      for (const c of clientsToRenew) {
+         if (c.refreshToken && PUBSUB_TOPIC) {
+           const authClient = new GoogleOAuthClient();
+           authClient.setRefreshToken(c.refreshToken);
+           const g = google.gmail({ version: 'v1', auth: authClient.getClient() });
+           const watchRes = await g.users.watch({
+             userId: 'me',
+             requestBody: { labelIds: ['INBOX'], topicName: PUBSUB_TOPIC }
+           });
+           await store.updateWatchStatus(c.id, watchRes.data.historyId, watchRes.data.expiration);
+           console.log(`[Renew-Watches] Renewed watch for ${c.id}.`);
+         }
+      }
+      res.writeHead(200);
+      res.end(`Renewed ${clientsToRenew.length} watches.`);
+    } catch(err) {
+      console.error(err);
+      res.writeHead(500);
+      res.end('Internal Server Error');
+    }
+    return;
+  }
+
+  if (req.url === '/') {
+    if (!verifyWorkerApiKey(req)) {
+      res.writeHead(401, { 'Content-Type': 'text/plain' });
+      return res.end('Unauthorized');
+    }
+    try {
+      console.log(`[HTTP] Request received: GET /`);
+      console.log(`🚀 Starting scanInbox trigger for all active clients...`);
+      const activeClients = await store.getActiveClients();
+      for (const client of activeClients) {
+        await scanInbox(client.id);
+      }
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end(`Scan triggered for ${activeClients.length} clients`);
+    } catch (err) {
+      console.error(err);
+      res.writeHead(500);
+      res.end('Error');
+    }
+    return;
+  }
+
+  // 2. Scan route (authenticated)
+  if (req.url === '/scan') {
+    if (!process.env.WORKER_API_KEY) {
+      console.error("[Worker] WORKER_API_KEY environment variable is not set!");
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end('Worker configuration error');
+      return;
+    }
+
+    if (!verifyWorkerApiKey(req)) {
+      console.warn(`[Worker] Unauthorized scan request from ${req.socket.remoteAddress}`);
+      res.writeHead(401, { 'Content-Type': 'text/plain' });
+      res.end('Unauthorized');
+      return;
+    }
+
+    try {
+      console.log(`🚀 Starting multi-tenant scanInbox trigger...`);
+      const activeClients = await store.getActiveClients();
+      console.log(`👥 Found ${activeClients.length} active clients to scan.`);
+      
+      // Process each client sequentially to avoid rate limits initially
+      for (const client of activeClients) {
+        try {
+          await scanInbox(client.id);
+        } catch (clientErr) {
+          console.error(`❌ Scan failed for client ${client.id}:`, clientErr.message);
+        }
+      }
+      
+      console.log(`✅ Multi-tenant scan execution completed successfully.`);
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end(`Worker completed scan for ${activeClients.length} clients`);
+    } catch (err) {
+      console.error(`❌ Global scan execution failed:`, err);
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end(`Worker scan failed: ${err.message}`);
+    }
+    return;
+  }
+
+  res.writeHead(404, { 'Content-Type': 'text/plain' });
+  res.end('Not Found');
 });
+
+if (process.env.NODE_ENV !== 'test') {
+  const serverInstance = server.listen(port, () => {
+    console.log(`📡 Gmail Worker listening on port ${port}`);
+  });
+
+  const gracefulShutdown = (signal) => {
+    console.log(`[Shutdown] Received ${signal}. Starting graceful shutdown...`);
+    serverInstance.close(() => {
+      console.log(`[Shutdown] HTTP server closed. Exiting process.`);
+      process.exit(0);
+    });
+    // Force shutdown if in-flight requests exceed Cloud Run 10s grace period
+    setTimeout(() => {
+      console.error(`[Shutdown] Forced exit after 10s timeout.`);
+      process.exit(1);
+    }, 10000).unref();
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+}
+
+export { server };

@@ -1,23 +1,91 @@
 'use server';
 
 import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard } from '@plaintextops/adk';
+import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
 import path from 'path';
 import fs from 'fs/promises';
+import { verifySession, signSession, getUserId } from '@/lib/session';
+import crypto from 'crypto';
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
-const MOCK_USER_ID = "default-user"; // Single-user mock for MVP
 
-export async function verifyAdminPassword(password: string) {
-  const secret = process.env.ADMIN_PASSWORD || 'admin123';
-  return password === secret;
+
+async function verifyAdminSession() {
+  const cookieStore = await cookies();
+  const adminSession = cookieStore.get('adminSession')?.value;
+  if (!adminSession) return false;
+  
+  const verifiedId = verifySession(adminSession);
+  return verifiedId === "admin";
 }
 
-export async function getClientData() {
+export async function isAdminAuthenticated() {
+  return await verifyAdminSession();
+}
+
+// Simple in-memory rate limiter for admin login to prevent brute-force attacks
+const adminLoginAttempts = {
+  count: 0,
+  lockoutUntil: 0,
+};
+
+export async function verifyAdminPassword(password: string) {
+  const now = Date.now();
+  if (now < adminLoginAttempts.lockoutUntil) {
+    const waitSecs = Math.ceil((adminLoginAttempts.lockoutUntil - now) / 1000);
+    throw new Error(`Too many failed login attempts. Access locked for ${waitSecs} seconds.`);
+  }
+
+  const secret = process.env.ADMIN_PASSWORD;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error("ADMIN_PASSWORD environment variable is not configured.");
+    }
+    console.warn("WARNING: ADMIN_PASSWORD environment variable is not set.");
+    return false;
+  }
+  
+  let isMatch = false;
+  try {
+    const pBuf = Buffer.from(password);
+    const sBuf = Buffer.from(secret);
+    if (pBuf.length === sBuf.length) {
+      isMatch = crypto.timingSafeEqual(pBuf, sBuf);
+    }
+  } catch {
+    isMatch = false;
+  }
+
+  if (isMatch) {
+    adminLoginAttempts.count = 0;
+    adminLoginAttempts.lockoutUntil = 0;
+    const cookieStore = await cookies();
+    const signedAdmin = signSession("admin");
+    cookieStore.set('adminSession', signedAdmin, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 60 * 60 * 2 // 2 hours
+    });
+    return true;
+  } else {
+    adminLoginAttempts.count += 1;
+    if (adminLoginAttempts.count >= 5) {
+      adminLoginAttempts.lockoutUntil = now + 15 * 60 * 1000; // 15 minute lockout after 5 consecutive failed attempts
+      throw new Error("Too many failed login attempts. Admin access locked for 15 minutes.");
+    }
+    return false;
+  }
+}
+
+export async function getClientData(): Promise<any> {
+  const userId = await getUserId();
+  if (!userId) return null;
   noStore();
-  const client = await store.getClientWithActivities(MOCK_USER_ID);
+  const client = await store.getClientWithActivities(userId) as any;
   
   if (client) {
     if (client.lastHeartbeat) {
@@ -40,9 +108,11 @@ export async function getClientData() {
   return client;
 }
 
-export async function getMetadata() {
+export async function getMetadata(): Promise<any> {
+  const userId = await getUserId();
+  if (!userId) return null;
   noStore();
-  const client = await store.getClientMeta(MOCK_USER_ID);
+  const client = await store.getClientMeta(userId) as any;
   
   if (client) {
     const lastHeartbeat = client.lastHeartbeat;
@@ -55,18 +125,20 @@ export async function getMetadata() {
 
 
 export async function submitAccessRequest(email: string) {
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   let enrichment = null;
   
   try {
     // 1. Enrich the lead using AI
     const enricher = new LeadEnricher();
     enrichment = await enricher.enrich(email);
-  } catch (err) {
+  } catch (err: any) {
     console.error("⚠️ Lead enrichment failed (skipping):", err.message);
   }
 
   // 2. Save the request (with or without enrichment)
-  await store.saveClient(MOCK_USER_ID, { 
+  await store.saveClient(userId, { 
     emailRequest: email,
     status: 'pending_approval',
     businessContext: enrichment ? {
@@ -81,40 +153,50 @@ export async function submitAccessRequest(email: string) {
 }
 
 export async function updateWorkerStatus(active: boolean) {
-  await store.saveClient(MOCK_USER_ID, { workerActive: active });
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  await store.saveClient(userId, { workerActive: active });
   revalidatePath('/');
   revalidatePath('/settings');
 }
 
 export async function updateTone(tone: string) {
-  await store.saveClient(MOCK_USER_ID, { tone });
-  revalidatePath('/settings');
-}
-
-export async function updateCategories(categories: Record<string, boolean>) {
-  await store.saveClient(MOCK_USER_ID, { categories });
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  await store.saveClient(userId, { tone });
   revalidatePath('/settings');
 }
 
 export async function disconnectClient() {
+  const userId = await getUserId();
+  if (!userId) return;
   // Soft sign-out: clear auth and status, but PRESERVE context and rules.
-  await store.saveClient(MOCK_USER_ID, { 
+  await store.saveClient(userId, { 
     refreshToken: null, 
     email: null,
     agentActive: false,
     scanStatus: null
   });
+  
+  const cookieStore = await cookies();
+  cookieStore.delete('sessionId');
+  
   revalidatePath('/');
   revalidatePath('/settings');
 }
 
 export async function saveBusinessContext(businessContext: any) {
-  await store.saveClient(MOCK_USER_ID, { businessContext });
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  await store.saveClient(userId, { businessContext, workerActive: true });
   revalidatePath('/');
 }
 
 export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
-  const client = await store.getClientWithActivities(MOCK_USER_ID);
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  const client = await store.getClientWithActivities(userId) as any;
+  if (!client) throw new Error("Client not found");
   
   // 1. Generalize the new rule using Gemini (Skip if empty)
   let finalRule = ruleText;
@@ -139,12 +221,12 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
     try {
       const authClient = new GoogleOAuthClient();
       authClient.setRefreshToken(client.refreshToken);
-      const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() });
+      const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
       const gemini = new GeminiClient();
       const guard = new ContextGuard(gemini, store);
 
       // 3. Validate context completeness and intent (Transient vs Rule)
-      const validation = await guard.processResponse(MOCK_USER_ID, activity, ruleText, fileIds);
+      const validation = await guard.processResponse(userId, activity, ruleText, fileIds);
       const analysis = validation.analysis;
 
       // 4. Save as a PERMANENT rule only if the AI says it's not a one-time override
@@ -156,7 +238,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           rule: finalRule,
           source: "user_amber_card_response"
         });
-        await store.saveClient(MOCK_USER_ID, { learnedRules });
+        await store.saveClient(userId, { learnedRules });
         console.log(`[submitContextRule] Saved permanent rule: ${finalRule}`);
       } else {
         console.log(`[submitContextRule] Detected transient override. Not saving as rule.`);
@@ -167,7 +249,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
         
         // OPTIMIZED: Update only the target activity document
-        await store.addActivity(MOCK_USER_ID, {
+        await store.addActivity(userId, {
           ...activity,
           missingContext: analysis.missingContext,
           requirements: validation.remaining
@@ -204,12 +286,12 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           const fileItem = (client.cabinet || []).find((i: any) => i.id === fId);
           if (fileItem) {
             try {
-              const fileBuffer = await cabinet.downloadFile(MOCK_USER_ID, fileItem.storageName);
+              const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
               if (fileBuffer) {
                 console.log(`[SmartAttach] Attaching file: ${fileItem.name} (${fileBuffer.length} bytes)`);
                 attachments.push({
                   filename: fileItem.name,
-                  contentType: 'application/pdf', 
+                  contentType: GmailUtils.getMimeType(fileItem.name), 
                   base64Data: fileBuffer.toString('base64')
                 });
               }
@@ -229,12 +311,12 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           const fileItem = (client.cabinet || []).find((i: any) => i.name === filename);
           if (fileItem) {
             try {
-              const fileBuffer = await cabinet.downloadFile(MOCK_USER_ID, fileItem.storageName);
+              const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
               if (fileBuffer) {
                 console.log(`[SmartAttach] Attaching AI-selected file: ${fileItem.name}`);
                 attachments.push({
                   filename: fileItem.name,
-                  contentType: 'application/pdf',
+                  contentType: GmailUtils.getMimeType(fileItem.name),
                   base64Data: fileBuffer.toString('base64')
                 });
               }
@@ -264,7 +346,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         });
 
         // OPTIMIZED: Differential subcollection updates
-        await store.addPendingDraft(MOCK_USER_ID, {
+        await store.addPendingDraft(userId, {
           draftId: draftRes.data.id,
           threadId: activity.threadId,
           subject: activity.subject
@@ -276,15 +358,15 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
           draftedThreads.push(activity.threadId);
         }
 
-        await store.saveClient(MOCK_USER_ID, { 
+        await store.saveClient(userId, { 
           draftedThreads: draftedThreads.slice(-100)
         });
 
-        await store.incrementAnalytics(MOCK_USER_ID, 'draftsCreated');
+        await store.incrementAnalytics(userId, 'draftsCreated');
 
         // Delete the Amber Card and log success activity
-        await store.deleteActivity(MOCK_USER_ID, activityId);
-        await store.addActivity(MOCK_USER_ID, {
+        await store.deleteActivity(userId, activityId);
+        await store.addActivity(userId, {
           id: Date.now().toString(),
           category: activity.category,
           description: `Draft created for "${activity.subject}" (Context applied)`
@@ -300,13 +382,18 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
 }
 
 export async function submitPositiveFeedback(activityId: number) {
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
   // Positive signals can be logged for future reinforcement training or analytics
   console.log(`[Phase 4] Positive feedback received for activity ${activityId}`);
   revalidatePath('/');
 }
 
 export async function submitCorrectionRule(activityId: number, ruleText: string) {
-  const client = await store.getClientWithActivities(MOCK_USER_ID);
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  const client = await store.getClientWithActivities(userId) as any;
+  if (!client) throw new Error("Client not found");
   
   // 1. Fetch the activity to get context
   const activities = client.activities || [];
@@ -334,14 +421,17 @@ export async function submitCorrectionRule(activityId: number, ruleText: string)
     source: "correction_loop"
   };
   learnedRules.push(newRule);
-  await store.saveClient(MOCK_USER_ID, { learnedRules });
+  await store.saveClient(userId, { learnedRules });
 
   console.log(`[Phase 4] Correction rule saved (Activity ${activityId}): ${finalRule}`);
   revalidatePath('/');
 }
 
 export async function approveClient(userId: string, initialRules: string[]) {
-  const client = await store.getClient(userId);
+  if (!(await verifyAdminSession())) {
+    throw new Error("Unauthorized");
+  }
+  const client = await store.getClient(userId) as any;
   if (!client) return;
 
   const learnedRules = client.learnedRules || [];
@@ -366,5 +456,54 @@ export async function approveClient(userId: string, initialRules: string[]) {
 }
 
 export async function getPendingRequests() {
+  if (!(await verifyAdminSession())) {
+    throw new Error("Unauthorized");
+  }
   return store.getPendingClients();
+}
+
+export async function requestUpgradeDraft() {
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  
+  const client = await store.getClient(userId) as any;
+  if (!client || !client.refreshToken) throw new Error("No client or refresh token");
+  if (client.upgradeRequested) throw new Error("Upgrade already requested");
+
+  const authClient = new GoogleOAuthClient();
+  authClient.setRefreshToken(client.refreshToken);
+  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+
+  const userProfile = await gmail.users.getProfile({ userId: 'me' });
+  const userEmail = userProfile.data.emailAddress || 'me';
+
+  const body = `Hi PlaintextOps Team,\n\nMy Gmail Worker has reached the end of its probation period. It has been a great asset to my business, and I'd like to officially upgrade its employment to Full-Time status.\n\nPlease let me know what the next steps are.\n\nThanks!`;
+
+  const rawMessage = GmailUtils.makeEmail(
+    "support@plaintextops.com", 
+    userEmail, 
+    "Upgrade to Full-Time Worker", 
+    body, 
+    "", 
+    []
+  );
+
+  const draftRes = await gmail.users.drafts.create({
+    userId: 'me',
+    requestBody: {
+      message: {
+        raw: rawMessage,
+      }
+    }
+  });
+
+  // Mark as requested in database so they can't spam it
+  await store.saveClient(userId, { 
+    upgradeRequested: true,
+    upgradeRequestedAt: new Date().toISOString()
+  });
+
+  revalidatePath('/settings');
+
+  return draftRes.data.id;
 }

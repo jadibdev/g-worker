@@ -1,17 +1,22 @@
 import { NextResponse } from 'next/server';
 import { GoogleOAuthClient, ClientStore, InboxScanner, GeminiClient } from '@plaintextops/adk';
+import { signSession } from '@/lib/session';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
 
+  const protocol = request.headers.get('x-forwarded-proto') || 'https';
+  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
+  const baseUrl = host ? `${protocol}://${host}` : request.url;
+
   if (!code) {
-    return NextResponse.redirect(new URL('/', request.url));
+    return NextResponse.redirect(new URL('/', baseUrl));
   }
 
   try {
     const authClient = new GoogleOAuthClient();
-    const tokens = await authClient.getTokensFromCode(code);
+    const tokens = await authClient.getTokensFromCode(code) as any;
     
     // Use the access token to get the user's Gmail address
     const profileRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
@@ -26,21 +31,30 @@ export async function GET(request: Request) {
     // Use the new ClientStore
     const store = new ClientStore();
     
-    // In V1, we still mock the ID as "default-user" to keep it simple,
-    // but we save the real email and name to the store.
-    const userId = "default-user";
+    // Use the email as the unique user ID (Firebase supports email strings as doc IDs)
+    const userId = email.toLowerCase();
     
     // Check if the user is already onboarded (has business context)
-    const existingClient = await store.getClient(userId);
+    const existingClient = await store.getClient(userId) as any;
     const hasContext = !!existingClient?.businessContext;
     
     await store.saveClient(userId, {
-      refreshToken: tokens.refresh_token,
-      agentActive: true,
+      refreshToken: tokens.refresh_token || existingClient?.refreshToken,
+      workerActive: true,
       email: email,
       name: name,
       // Only set default tone if not already set
       tone: existingClient?.tone || 'Professional & Warm',
+      // Only set default categories if not already set
+      categories: existingClient?.categories || {
+        lead: true,
+        support: true,
+        inquiry: true,
+        newsletter: false,
+        internal: false,
+        spam: false
+      },
+      ...(!existingClient ? { trialStartedAt: new Date().toISOString() } : {})
     });
 
     if (!hasContext) {
@@ -53,9 +67,17 @@ export async function GET(request: Request) {
       await store.saveClient(userId, { scanStatus: 'complete' });
     }
 
-    return NextResponse.redirect(new URL('/', request.url));
+    const response = NextResponse.redirect(new URL('/', baseUrl));
+    const signedSession = signSession(userId);
+    response.cookies.set('sessionId', signedSession, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 30 // 30 days
+    });
+    return response;
   } catch (error) {
     console.error("Auth Callback Error:", error);
-    return NextResponse.redirect(new URL('/?error=auth_failed', request.url));
+    return NextResponse.redirect(new URL('/?error=auth_failed', baseUrl));
   }
 }

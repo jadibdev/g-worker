@@ -9,7 +9,7 @@ import WelcomeCard from '../components/WelcomeCard';
 import ScanProgressCard from '../components/ScanProgressCard';
 import ContextReviewCard from '../components/ContextReviewCard';
 import ContextRequestCard from '../components/ContextRequestCard';
-import AccessRequestCard from '../components/AccessRequestCard';
+
 import styles from '../styles/pages/home.module.css';
 import Cabinet from '../components/Cabinet';
 import { uploadToCabinet } from './cabinetActions';
@@ -23,19 +23,60 @@ export default function Home() {
   const [clientData, setClientData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showBadgeModal, setShowBadgeModal] = useState(false);
+  const [waitlistStatus, setWaitlistStatus] = useState<'idle' | 'submitting' | 'success'>('idle');
+
+  const handleWaitlistSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWaitlistStatus('submitting');
+    
+    const form = e.target as HTMLFormElement;
+    const formData = new FormData(form);
+
+    try {
+      await fetch('https://formspree.io/f/xlgqlnqb', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json'
+        },
+        body: formData
+      });
+      setWaitlistStatus('success');
+    } catch (err) {
+      console.error('Form submission error:', err);
+      setWaitlistStatus('idle');
+    }
+  };
 
   const fetchData = () => {
     getClientData().then(data => {
       setClientData(data);
       if (data) setWorkerActive(data.workerActive ?? true);
       setIsLoading(false);
+    }).catch(err => {
+      console.error("Failed to fetch client data", err);
+      setIsLoading(false);
     });
   };
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 5000); // Poll every 5s for real-time feel
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        fetchData();
+      }
+    }, 5000); // Poll every 5s for real-time feel only when tab is visible
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchData();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   const handleToggleWorker = async (active: boolean) => {
@@ -55,6 +96,12 @@ export default function Home() {
   const draftsSent = isAuthenticated ? (clientData.draftsSent || 0) : 0;
   const cabinetItems = isAuthenticated ? (clientData.cabinet || []) : [];
 
+  const trialStartedAt = isAuthenticated ? (clientData.trialStartedAt ? new Date(clientData.trialStartedAt).getTime() : 0) : 0;
+  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+  const isExpiredByDrafts = draftsCreated >= 50;
+  const isExpiredByDays = daysPassed > 14;
+  const isTrialExpired = isAuthenticated && (isExpiredByDrafts || isExpiredByDays);
+
   if (isLoading) return <div className={styles.layout}></div>;
 
   const handleSaveContext = async (updatedContext: any) => {
@@ -63,15 +110,16 @@ export default function Home() {
 
   // Access Control
   const accessStatus = clientData?.status;
-  const isApproved = accessStatus === 'approved';
+  // Always allow sign-in attempts from the landing page. Approval is checked post-authentication if needed.
+  const isApproved = !isAuthenticated ? true : (accessStatus === 'approved');
   const isPending = accessStatus === 'pending_approval';
 
   return (
     <div className={styles.layout}>
       <Sidebar 
-        agentActive={isAuthenticated ? workerActive : false} 
+        agentActive={isAuthenticated && !isTrialExpired ? workerActive : false} 
         onToggleAgent={handleToggleWorker} 
-        disabled={!isAuthenticated} 
+        disabled={!isAuthenticated || isTrialExpired} 
         isWorkerLive={clientData?.isWorkerLive}
       />
       
@@ -85,42 +133,62 @@ export default function Home() {
               <StatusDot 
                 status={clientData?.isWorkerLive ? 'active' : 'paused'} 
                 label={clientData?.isWorkerLive 
-                  ? `Your intern is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
-                  : 'Your intern is offline'} 
+                  ? `Gmail Worker is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
+                  : 'Gmail Worker is offline'} 
               />
             </>
           ) : (
             <div className={styles.previewHeader}>
-              <h2 className={styles.welcome}>The Foundational Intern</h2>
-              <span className={styles.workerLabel}>Worker 1</span>
+              <h2 className={styles.welcome}>Hire Workers for Google Workspace.</h2>
+              <span className={styles.workerLabel}>Gmail Worker</span>
               <p className={styles.subtext}>
-                Email is the center of your business operations, where every opportunity begins. The Foundational Intern is the first of many specialized agents, serving as the essential starting point for your autonomous team. It securely monitors your Gmail to categorize incoming requests, draft replies and attach relevant documents—forming the critical bedrock that all future workers will build upon.
+                Your business already runs on Google Workspace.<br />
+                Now it can employ workers.
+              </p>
+              <p className={styles.subtext} style={{ fontWeight: '600', color: 'var(--color-text-primary)' }}>
+                Start with Email. Expand into Reporting, Documents, Meetings, and Scheduling as your business grows.
               </p>
               <div className={styles.ctaWrapper}>
-                 {isApproved && <p className={styles.approvedBadge}>✓ Access Approved</p>}
                   <GoogleSignInButton 
                      disabled={!isApproved} 
                      onClick={() => {
                        if (isApproved) setShowBadgeModal(true);
                      }} 
                   />
+                  <div className={styles.waitlistSection}>
+                    <div className={styles.waitlistDivider}>
+                      <span>New Here? Request Access</span>
+                    </div>
+                    {waitlistStatus === 'success' ? (
+                      <div className={styles.waitlistSuccess}>
+                        <span>✓ Request received. Once you get an approval email, return here and click 'Sign in with Google' to connect your Worker.</span>
+                      </div>
+                    ) : (
+                      <form className={styles.waitlistForm} onSubmit={handleWaitlistSubmit}>
+                        <input 
+                          type="email" 
+                          name="email"
+                          placeholder="Enter your email" 
+                          required 
+                          className={styles.waitlistInput}
+                          disabled={waitlistStatus === 'submitting'}
+                        />
+                        <button 
+                          type="submit" 
+                          className={styles.waitlistButton}
+                          disabled={waitlistStatus === 'submitting'}
+                        >
+                          {waitlistStatus === 'submitting' ? 'Requesting...' : 'Request Access'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
               </div>
             </div>
           )}
         </header>
 
         <>
-          {!isAuthenticated && !isApproved && (
-            <div className={styles.welcomeCardWrapper}>
-              <AccessRequestCard 
-                status={accessStatus} 
-                onEmailSubmit={async (email) => {
-                  const { submitAccessRequest } = await import('./actions');
-                  await submitAccessRequest(email);
-                }}
-              />
-            </div>
-          )}
 
           {isScanning ? (
             <div className={styles.welcomeCardWrapper}>
@@ -138,11 +206,21 @@ export default function Home() {
               <WelcomeCard isWorkerLive={clientData?.isWorkerLive} />
             </div>
           ) : isAuthenticated ? (
-            <section className={styles.statsRow}>
+            <>
+              {isTrialExpired && (
+                <div className={styles.subtleAlert}>
+                  <span className={styles.subtleAlertText}>
+                    <strong>Ready for Full-Time.</strong> Your worker has successfully completed probation. 
+                    <a href="/settings" className={styles.subtleAlertLink}>Review deployment settings →</a>
+                  </span>
+                </div>
+              )}
+              <section className={styles.statsRow}>
               <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" />
               <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" />
               <StatCard label="DRAFTS SENT" number={draftsSent} period="Total" highlight />
             </section>
+            </>
           ) : null}
 
           <section className={styles.feedSection}>
@@ -165,7 +243,7 @@ export default function Home() {
               ) : (
                 <p className={styles.emptyFeed}>
                   {!isAuthenticated 
-                    ? "Sign in to hire this intern for 50 emails or 14 days, whichever comes first, at $0 and evaluate if they are a good fit for your business."
+                    ? "Request access above to hire this worker as an intern for 50 emails or 14 days, whichever comes first, at $0 and evaluate if they are a good fit for your business."
                     : emailsAnalyzed > 0
                       ? "Your intern checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
                       : "Drafts will appear here as they are created."}

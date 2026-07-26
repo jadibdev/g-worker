@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getPendingRequests, approveClient, verifyAdminPassword } from '../actions';
+import { getPendingRequests, approveClient, verifyAdminPassword, isAdminAuthenticated } from '../actions';
 import styles from '../../styles/pages/admin.module.css';
 
 export default function AdminPage() {
@@ -24,6 +24,10 @@ export default function AdminPage() {
   useEffect(() => {
     if (isAuthenticated) {
       getPendingRequests().then(setRequests);
+    } else {
+      isAdminAuthenticated().then(valid => {
+        if (valid) setIsAuthenticated(true);
+      });
     }
   }, [isAuthenticated]);
 

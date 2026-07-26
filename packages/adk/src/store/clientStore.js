@@ -42,6 +42,7 @@ export class ClientStore {
       
       return {
         ...doc.data(),
+        id: doc.id,
         activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() }))
       };
     } catch (err) {
@@ -70,6 +71,7 @@ export class ClientStore {
       
       return {
         ...data,
+        id: doc.id,
         activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() })),
         processedMessageIds: processedSnapshot.docs.map(d => d.id),
         pendingDrafts: draftsSnapshot.docs.map(d => ({ id: d.id, ...d.data() })),
@@ -155,6 +157,23 @@ export class ClientStore {
     }
   }
 
+  async acquireMessageLock(userId, messageId) {
+    try {
+      const docRef = this.collection.doc(userId).collection('processedMessages').doc(messageId);
+      return await this.db.runTransaction(async (t) => {
+        const doc = await t.get(docRef);
+        if (doc.exists) {
+          return false; // Already processed/locked
+        }
+        t.set(docRef, { processedAt: new Date().toISOString() });
+        return true; // Successfully acquired lock
+      });
+    } catch (err) {
+      console.error(`[ClientStore] Error acquiring lock for message ${messageId}:`, err.message);
+      return false; // Fail safe to prevent duplicates
+    }
+  }
+
   async incrementAnalytics(userId, field) {
     try {
       const increment = Firestore.FieldValue.increment(1);
@@ -221,6 +240,7 @@ export class ClientStore {
     try {
       const snapshot = await this.collection
         .where('workerActive', '==', true)
+        .where('refreshToken', '!=', null)
         .get();
       return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     } catch (err) {
@@ -250,6 +270,32 @@ export class ClientStore {
       return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     } catch (err) {
       console.error(`[ClientStore] Error listing clients:`, err.message);
+      return [];
+    }
+  }
+
+  async updateWatchStatus(userId, historyId, expirationTimestamp) {
+    try {
+      await this.collection.doc(userId).set({
+        historyId: historyId ? historyId.toString() : null,
+        watchExpiration: expirationTimestamp,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+    } catch (err) {
+      console.error(`[ClientStore] Error updating watch status for ${userId}:`, err.message);
+    }
+  }
+
+  async getClientsForWatchRenewal(thresholdMs = 48 * 60 * 60 * 1000) {
+    try {
+      const now = Date.now();
+      const activeClients = await this.getActiveClients();
+      return activeClients.filter(c => {
+        if (!c.watchExpiration) return true;
+        return (new Date(c.watchExpiration).getTime() - now) < thresholdMs;
+      });
+    } catch (err) {
+      console.error(`[ClientStore] Error getting watch renewal clients:`, err.message);
       return [];
     }
   }

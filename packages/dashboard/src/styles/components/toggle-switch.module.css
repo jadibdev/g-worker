@@ -36,7 +36,7 @@
 }
 
 .toggle.on {
-  background-color: var(--color-cta);
+  background-color: var(--color-green);
 }
 
 .toggle.off {

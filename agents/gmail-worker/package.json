@@ -3,9 +3,17 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "evals:smoke": "node evals/run_evals.js --smoke",
+    "evals:record": "node evals/run_evals.js --record"
   },
   "dependencies": {
-    "@plaintextops/adk": "*"
+    "@plaintextops/adk": "*",
+    "google-auth-library": "^10.6.2"
+  },
+  "devDependencies": {
+    "vitest": "^3.0.0"
   }
 }

@@ -18,14 +18,20 @@ export class PromptAssembler {
     const rules = learnedRules || [];
     const files = cabinet || [];
 
+    const rawSignOff = (biz.signOff || '').trim();
+    const isPlaceholderSignOff = !rawSignOff || ['unknown', 'n/a', 'none', 'null', 'undefined', 'your name'].includes(rawSignOff.toLowerCase());
+    const signOffLine = isPlaceholderSignOff 
+      ? `Sign off as: "Best regards${userName ? `,\\n${userName}` : (biz.businessName ? `,\\n${biz.businessName}` : '')}"` 
+      : `Sign off as: "${rawSignOff}"`;
+
     // Process identity template
     let identity = workerIdentity;
     try {
       identity = identity
-        .replace('{{userName}}', userName || 'the user')
-        .replace('{{businessName}}', biz.businessName || 'their business')
-        .replace('{{industry}}', biz.industry || 'Unknown')
-        .replace('{{representationMode}}', representationMode || 'individual');
+        .replaceAll('{{userName}}', userName || 'the user')
+        .replaceAll('{{businessName}}', biz.businessName || 'their business')
+        .replaceAll('{{industry}}', biz.industry || 'Unknown')
+        .replaceAll('{{representationMode}}', representationMode || 'individual');
     } catch (err) {
       console.warn("Could not process worker_identity, falling back to default persona.");
       identity = "You are an elite AI personal assistant.";
@@ -35,14 +41,15 @@ export class PromptAssembler {
 === SYSTEM IDENTITY & BEHAVIORS ===
 ${identity}
 
-=== ADDITIONAL CONTEXT ===
-When you need more information from ${userName} to draft a reply (the missingContext field), address them directly as your boss using "you" and "your". Never refer to ${userName} in the third person or use their full name when talking to them.
+=== ADDITIONAL CONTEXT & PRONOUN RULES ===
+When you need more information or authorization from ${userName} (the dashboard operator) to draft a reply (in the missingContext field), address them directly as your boss using "you" and "your". 
+CRITICAL RULE: Never refer to the external email sender as "you". The person who sent the CURRENT EMAIL must ALWAYS be referred to in the third person as "the sender", "the client", or by their name (${contact?.name || email.sender}). Only ${userName} is addressed as "you". Never refer to ${userName} in the third person or use their full name when talking to them.
 
 === BUSINESS CONTEXT ===
 ${biz.businessDescription || 'A business owner managing relationships and operations.'}
 Role: ${biz.role || 'Unknown'}
 Industry: ${biz.industry || 'Unknown'}
-Sign off as: "${biz.signOff || 'Best regards'}"
+${signOffLine}
 Key rules:
 ${(biz.keyInstructions || []).map(r => `- ${r}`).join('\n')}
 
@@ -64,7 +71,7 @@ ${files.length > 0 ? files.map(f => `- ${f.name} (Type: ${f.type}, Description: 
 From: ${email.sender}
 Subject: ${email.subject}
 Body:
-${email.body}
+${email.body ? (email.body.length > 2500 ? email.body.substring(0, 2500) + '\\n...[TRUNCATED FOR LENGTH]' : email.body) : 'No body content.'}
 
 === INSTRUCTIONS ===
 Draft a reply directly as ${userName}.
@@ -80,7 +87,8 @@ ACTIONABILITY INSTRUCTION:
 You should only draft a response if the email falls into a category that requires ${userName}'s attention (e.g. Lead, Support, Professional Inquiry).
 - **SKIP NOTIFICATIONS**: If an email is a decision notification (e.g. job rejection, receipt, confirmation, automated update) and requires no follow-up, it is NOT actionable. Set confidenceLevel to LOW and isActionable to false.
 - **NO ROBOT TALK**: Never address the user using meta-logic or system terms like "needs more rules", "category error", or "actionable email". Always speak in business terms (e.g., "I need your pricing for this request" or "I'm missing the specific project dates").
-- If it is a newsletter, automated notification, internal blast, or spam, set confidenceLevel to LOW and indicate why no draft is needed.
+- **NEWSLETTERS & SPAM**: If it is an automated marketing blast, newsletter, or explicit spam, set isActionable to false.
+- **COLD OUTREACH**: If an email appears to be a cold sales pitch, a vague inquiry, or you are unsure if it is spam or a valid business opportunity, categorize it as INQUIRY and set confidenceLevel to LOW so the user can review it.
 
 
 === FORMATTING STANDARDS ===
@@ -88,7 +96,7 @@ You should only draft a response if the email falls into a category that require
 2. One newline after the greeting (e.g., "Hi Sarah,").
 3. Double newlines (a full empty line) between all paragraphs in the body.
 4. Double newlines between the last body paragraph and the sign-off phrase (e.g., "Best Regards,").
-5. IMPORTANT: If the sign-off includes a name (e.g., "Best Regards, MJ"), the name must go on its own NEW line below the valediction.
+5. IMPORTANT: If the sign-off includes a name (e.g., "Best Regards, [Name]"), the name must go on its own NEW line below the valediction. NEVER invent or borrow initials or names not present in the user's profile.
 
 === DISCRETION & COMMON SENSE RULES ===
 1. LEARNED RULES ARE OPTIONAL TOOLS, NOT MANDATES: Use the "Learned Rules" section for context, but ONLY include details (like availability or pricing) if they are DIRECTLY requested or strictly necessary to answer the sender. 

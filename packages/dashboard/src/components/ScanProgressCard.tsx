@@ -20,7 +20,7 @@ export default function ScanProgressCard({ progress, status }: ScanProgressCardP
         <h3 className={styles.title}>Getting to know your business</h3>
       </div>
       
-      <p className={styles.body}>
+      <p className={styles.subtitle}>
         Your worker is scanning your inbox history to understand your business context and relationships. This usually takes 2-3 minutes.
       </p>
 
@@ -37,8 +37,8 @@ export default function ScanProgressCard({ progress, status }: ScanProgressCardP
         </div>
       </div>
 
-      <p className={styles.footer}>
-        Once complete, your worker will start drafting with full context of who you are and who you talk to.
+      <p className={styles.footerText}>
+        Once complete, your worker will begin drafting with full context of your business operations and key relationships.
       </p>
     </div>
   );
