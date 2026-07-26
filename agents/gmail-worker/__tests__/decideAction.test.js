@@ -59,24 +59,24 @@ describe('gmail-worker - decideAction truth table', () => {
       expect(decideAction(analysis, enabledCategories)).toBe('amber');
     });
 
-    it('returns amber if category is disabled, even with HIGH confidence and requirements met', () => {
+    it('returns ignore if category is SPAM, even with HIGH confidence and requirements met', () => {
       const analysis = {
         isActionable: true,
-        category: 'SPAM', // SPAM is not in enabledCategories
+        category: 'SPAM',
         confidenceLevel: 'HIGH',
         requirementsMet: true
       };
-      expect(decideAction(analysis, enabledCategories)).toBe('amber');
+      expect(decideAction(analysis, enabledCategories)).toBe('ignore');
     });
 
-    it('returns amber if category is disabled and confidence is LOW', () => {
+    it('returns ignore if category is NEWSLETTER', () => {
       const analysis = {
         isActionable: true,
         category: 'NEWSLETTER',
         confidenceLevel: 'LOW',
         requirementsMet: false
       };
-      expect(decideAction(analysis, enabledCategories)).toBe('amber');
+      expect(decideAction(analysis, enabledCategories)).toBe('ignore');
     });
   });
 });

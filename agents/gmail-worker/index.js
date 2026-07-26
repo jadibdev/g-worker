@@ -18,7 +18,6 @@ const PUBSUB_TOPIC = process.env.GMAIL_PUBSUB_TOPIC || 'projects/plaintextops/to
 const store = new ClientStore();
 const cabinet = new CabinetStore();
 const gemini = new GeminiClient(); // MOVED OUTSIDE LOOP
-const authClient = new GoogleOAuthClient(); // MOVED OUTSIDE LOOP
 
 /**
  * Reconciles pending drafts by checking if they were sent or deleted.
@@ -149,10 +148,12 @@ export async function processEmail(emailData, client, deps = {}) {
     await s.addProcessedMessage(userId, emailData.id);
   }
 
-  if (!deps.gmail && client.refreshToken) {
-    authClient.setRefreshToken(client.refreshToken);
+  let g = deps.gmail;
+  if (!g) {
+    const authClient = new GoogleOAuthClient();
+    if (client.refreshToken) authClient.setRefreshToken(client.refreshToken);
+    g = google.gmail({ version: 'v1', auth: authClient.getClient() });
   }
-  const g = deps.gmail || google.gmail({ version: 'v1', auth: authClient.getClient() });
   const c = deps.cabinet || cabinet;
   const gem = deps.gemini || gemini;
 
@@ -298,6 +299,7 @@ export async function scanInbox(userId = "default-user") {
   }
 
   // 3. Prepare Gmail Auth
+  const authClient = new GoogleOAuthClient();
   authClient.setRefreshToken(client.refreshToken);
   const auth = authClient.getClient();
   const gmail = google.gmail({ version: 'v1', auth });
@@ -344,7 +346,7 @@ export async function scanInbox(userId = "default-user") {
   const response = await gmail.users.messages.list({
     userId: 'me',
     q: 'label:INBOX -label:SENT -label:DRAFT',
-    maxResults: 100,
+    maxResults: 10,
   });
 
   const messages = response.data.messages || [];
@@ -373,9 +375,9 @@ export async function scanInbox(userId = "default-user") {
     console.log(`DEBUG: calling processEmail for ${msg.id}`);
     await processEmail(emailData, client, { gmail, store, cabinet, gemini });
     
-    // Add a 12 second delay to prevent Vertex AI 429 Rate Limits when processing a burst of emails
-    console.log("Waiting 12 seconds to respect Google AI rate limits...");
-    await new Promise(resolve => setTimeout(resolve, 12000));
+    // Add a short 2 second delay between messages to respect Google AI rate limits without timing out Cloud Run
+    console.log("Waiting 2 seconds between messages...");
+    await new Promise(resolve => setTimeout(resolve, 2000));
     
     threadsHandledThisLoop.add(msg.threadId);
   }
@@ -386,7 +388,12 @@ export async function scanInbox(userId = "default-user") {
  * Webhook notification handler for Pub/Sub partial sync.
  */
 export async function handlePubSubNotification(notificationData, client, deps = {}) {
-  const g = deps.gmail || google.gmail({ version: 'v1', auth: authClient.getClient() });
+  let g = deps.gmail;
+  if (!g) {
+    const authClient = new GoogleOAuthClient();
+    if (client.refreshToken) authClient.setRefreshToken(client.refreshToken);
+    g = google.gmail({ version: 'v1', auth: authClient.getClient() });
+  }
   const s = deps.store || store;
   const userId = client.id;
   
@@ -539,6 +546,7 @@ const server = http.createServer(async (req, res) => {
         const client = await store.getClient(clientSummary.id);
 
         // 3. Process
+        const authClient = new GoogleOAuthClient();
         authClient.setRefreshToken(client.refreshToken);
         await handlePubSubNotification(dataObj, client, { gmail: google.gmail({ version: 'v1', auth: authClient.getClient() }), store, cabinet, gemini });
         
@@ -564,6 +572,7 @@ const server = http.createServer(async (req, res) => {
       console.log(`[Renew-Watches] Found ${clientsToRenew.length} clients needing renewal.`);
       for (const c of clientsToRenew) {
          if (c.refreshToken && PUBSUB_TOPIC) {
+           const authClient = new GoogleOAuthClient();
            authClient.setRefreshToken(c.refreshToken);
            const g = google.gmail({ version: 'v1', auth: authClient.getClient() });
            const watchRes = await g.users.watch({
@@ -585,6 +594,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.url === '/') {
+    const apiKey = req.headers['x-api-key'] || req.headers['authorization'];
+    if (apiKey !== process.env.WORKER_API_KEY) {
+      res.writeHead(401);
+      return res.end('Unauthorized');
+    }
     try {
       console.log(`[HTTP] Request received: GET /`);
       console.log(`🚀 Starting scanInbox trigger for all active clients...`);
