@@ -7,6 +7,7 @@ import { google } from 'googleapis';
 import path from 'path';
 import fs from 'fs/promises';
 import { verifySession, signSession, getUserId } from '@/lib/session';
+import crypto from 'crypto';
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
@@ -25,7 +26,19 @@ export async function isAdminAuthenticated() {
   return await verifyAdminSession();
 }
 
+// Simple in-memory rate limiter for admin login to prevent brute-force attacks
+const adminLoginAttempts = {
+  count: 0,
+  lockoutUntil: 0,
+};
+
 export async function verifyAdminPassword(password: string) {
+  const now = Date.now();
+  if (now < adminLoginAttempts.lockoutUntil) {
+    const waitSecs = Math.ceil((adminLoginAttempts.lockoutUntil - now) / 1000);
+    throw new Error(`Too many failed login attempts. Access locked for ${waitSecs} seconds.`);
+  }
+
   const secret = process.env.ADMIN_PASSWORD;
   if (!secret) {
     if (process.env.NODE_ENV === 'production') {
@@ -35,7 +48,20 @@ export async function verifyAdminPassword(password: string) {
     return false;
   }
   
-  if (password === secret) {
+  let isMatch = false;
+  try {
+    const pBuf = Buffer.from(password);
+    const sBuf = Buffer.from(secret);
+    if (pBuf.length === sBuf.length) {
+      isMatch = crypto.timingSafeEqual(pBuf, sBuf);
+    }
+  } catch {
+    isMatch = false;
+  }
+
+  if (isMatch) {
+    adminLoginAttempts.count = 0;
+    adminLoginAttempts.lockoutUntil = 0;
     const cookieStore = await cookies();
     const signedAdmin = signSession("admin");
     cookieStore.set('adminSession', signedAdmin, {
@@ -45,15 +71,21 @@ export async function verifyAdminPassword(password: string) {
       maxAge: 60 * 60 * 2 // 2 hours
     });
     return true;
+  } else {
+    adminLoginAttempts.count += 1;
+    if (adminLoginAttempts.count >= 5) {
+      adminLoginAttempts.lockoutUntil = now + 15 * 60 * 1000; // 15 minute lockout after 5 consecutive failed attempts
+      throw new Error("Too many failed login attempts. Admin access locked for 15 minutes.");
+    }
+    return false;
   }
-  return false;
 }
 
-export async function getClientData() {
+export async function getClientData(): Promise<any> {
   const userId = await getUserId();
   if (!userId) return null;
   noStore();
-  const client = await store.getClientWithActivities(userId);
+  const client = await store.getClientWithActivities(userId) as any;
   
   if (client) {
     if (client.lastHeartbeat) {
@@ -76,11 +108,11 @@ export async function getClientData() {
   return client;
 }
 
-export async function getMetadata() {
+export async function getMetadata(): Promise<any> {
   const userId = await getUserId();
   if (!userId) return null;
   noStore();
-  const client = await store.getClientMeta(userId);
+  const client = await store.getClientMeta(userId) as any;
   
   if (client) {
     const lastHeartbeat = client.lastHeartbeat;
@@ -101,7 +133,7 @@ export async function submitAccessRequest(email: string) {
     // 1. Enrich the lead using AI
     const enricher = new LeadEnricher();
     enrichment = await enricher.enrich(email);
-  } catch (err) {
+  } catch (err: any) {
     console.error("⚠️ Lead enrichment failed (skipping):", err.message);
   }
 
@@ -163,7 +195,8 @@ export async function saveBusinessContext(businessContext: any) {
 export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
-  const client = await store.getClientWithActivities(userId);
+  const client = await store.getClientWithActivities(userId) as any;
+  if (!client) throw new Error("Client not found");
   
   // 1. Generalize the new rule using Gemini (Skip if empty)
   let finalRule = ruleText;
@@ -188,7 +221,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
     try {
       const authClient = new GoogleOAuthClient();
       authClient.setRefreshToken(client.refreshToken);
-      const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() });
+      const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
       const gemini = new GeminiClient();
       const guard = new ContextGuard(gemini, store);
 
@@ -359,7 +392,8 @@ export async function submitPositiveFeedback(activityId: number) {
 export async function submitCorrectionRule(activityId: number, ruleText: string) {
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
-  const client = await store.getClientWithActivities(userId);
+  const client = await store.getClientWithActivities(userId) as any;
+  if (!client) throw new Error("Client not found");
   
   // 1. Fetch the activity to get context
   const activities = client.activities || [];
@@ -397,7 +431,7 @@ export async function approveClient(userId: string, initialRules: string[]) {
   if (!(await verifyAdminSession())) {
     throw new Error("Unauthorized");
   }
-  const client = await store.getClient(userId);
+  const client = await store.getClient(userId) as any;
   if (!client) return;
 
   const learnedRules = client.learnedRules || [];
@@ -432,13 +466,13 @@ export async function requestUpgradeDraft() {
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   
-  const client = await store.getClient(userId);
+  const client = await store.getClient(userId) as any;
   if (!client || !client.refreshToken) throw new Error("No client or refresh token");
   if (client.upgradeRequested) throw new Error("Upgrade already requested");
 
   const authClient = new GoogleOAuthClient();
   authClient.setRefreshToken(client.refreshToken);
-  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() });
+  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
 
   const userProfile = await gmail.users.getProfile({ userId: 'me' });
   const userEmail = userProfile.data.emailAddress || 'me';

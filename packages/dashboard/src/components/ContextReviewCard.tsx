@@ -37,8 +37,8 @@ export default function ContextReviewCard({ businessContext, onSave }: ContextRe
     onSave({
       ...businessContext,
       ...context,
-      keyInstructions: context.keyInstructions.split(',').map(s => s.trim()).filter(Boolean),
-      commonTopics: context.commonTopics.split(',').map(s => s.trim()).filter(Boolean),
+      keyInstructions: String(context.keyInstructions || '').split(',').map((s: string) => s.trim()).filter(Boolean),
+      commonTopics: String(context.commonTopics || '').split(',').map((s: string) => s.trim()).filter(Boolean),
       source: 'user-confirmed'
     });
   };

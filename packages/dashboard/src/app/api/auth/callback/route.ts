@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 
   try {
     const authClient = new GoogleOAuthClient();
-    const tokens = await authClient.getTokensFromCode(code);
+    const tokens = await authClient.getTokensFromCode(code) as any;
     
     // Use the access token to get the user's Gmail address
     const profileRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     const userId = email.toLowerCase();
     
     // Check if the user is already onboarded (has business context)
-    const existingClient = await store.getClient(userId);
+    const existingClient = await store.getClient(userId) as any;
     const hasContext = !!existingClient?.businessContext;
     
     await store.saveClient(userId, {

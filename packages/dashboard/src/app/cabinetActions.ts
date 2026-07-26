@@ -24,7 +24,7 @@ export async function uploadToCabinet(formData: FormData) {
   }
 
   try {
-    const client = await store.getClient(userId);
+    const client = await store.getClient(userId) as any;
     if (!client) return { error: "Client not found" };
 
     const timestamp = Date.now();
@@ -71,7 +71,7 @@ export async function removeFromCabinet(fileId: string) {
   const userId = await getUserId();
   if (!userId) return { error: "Unauthorized" };
   try {
-    const client = await store.getClient(userId);
+    const client = await store.getClient(userId) as any;
     if (!client) return { error: "Client not found" };
 
     const currentCabinet = client.cabinet || [];
@@ -101,6 +101,6 @@ export async function removeFromCabinet(fileId: string) {
 export async function getCabinetItems() {
   const userId = await getUserId();
   if (!userId) return [];
-  const client = await store.getClient(userId);
+  const client = await store.getClient(userId) as any;
   return client?.cabinet || [];
 }

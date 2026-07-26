@@ -679,9 +679,25 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (process.env.NODE_ENV !== 'test') {
-  server.listen(port, () => {
+  const serverInstance = server.listen(port, () => {
     console.log(`📡 Gmail Worker listening on port ${port}`);
   });
+
+  const gracefulShutdown = (signal) => {
+    console.log(`[Shutdown] Received ${signal}. Starting graceful shutdown...`);
+    serverInstance.close(() => {
+      console.log(`[Shutdown] HTTP server closed. Exiting process.`);
+      process.exit(0);
+    });
+    // Force shutdown if in-flight requests exceed Cloud Run 10s grace period
+    setTimeout(() => {
+      console.error(`[Shutdown] Forced exit after 10s timeout.`);
+      process.exit(1);
+    }, 10000).unref();
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 }
 
 export { server };
