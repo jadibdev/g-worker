@@ -18,6 +18,12 @@ export class PromptAssembler {
     const rules = learnedRules || [];
     const files = cabinet || [];
 
+    const rawSignOff = (biz.signOff || '').trim();
+    const isPlaceholderSignOff = !rawSignOff || ['unknown', 'n/a', 'none', 'null', 'undefined', 'your name'].includes(rawSignOff.toLowerCase());
+    const signOffLine = isPlaceholderSignOff 
+      ? `Sign off as: "Best regards${userName ? `,\\n${userName}` : (biz.businessName ? `,\\n${biz.businessName}` : '')}"` 
+      : `Sign off as: "${rawSignOff}"`;
+
     // Process identity template
     let identity = workerIdentity;
     try {
@@ -43,7 +49,7 @@ CRITICAL RULE: Never refer to the external email sender as "you". The person who
 ${biz.businessDescription || 'A business owner managing relationships and operations.'}
 Role: ${biz.role || 'Unknown'}
 Industry: ${biz.industry || 'Unknown'}
-Sign off as: "${biz.signOff || 'Best regards'}"
+${signOffLine}
 Key rules:
 ${(biz.keyInstructions || []).map(r => `- ${r}`).join('\n')}
 
@@ -90,7 +96,7 @@ You should only draft a response if the email falls into a category that require
 2. One newline after the greeting (e.g., "Hi Sarah,").
 3. Double newlines (a full empty line) between all paragraphs in the body.
 4. Double newlines between the last body paragraph and the sign-off phrase (e.g., "Best Regards,").
-5. IMPORTANT: If the sign-off includes a name (e.g., "Best Regards, MJ"), the name must go on its own NEW line below the valediction.
+5. IMPORTANT: If the sign-off includes a name (e.g., "Best Regards, [Name]"), the name must go on its own NEW line below the valediction. NEVER invent or borrow initials or names not present in the user's profile.
 
 === DISCRETION & COMMON SENSE RULES ===
 1. LEARNED RULES ARE OPTIONAL TOOLS, NOT MANDATES: Use the "Learned Rules" section for context, but ONLY include details (like availability or pricing) if they are DIRECTLY requested or strictly necessary to answer the sender. 

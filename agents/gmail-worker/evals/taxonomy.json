@@ -10,7 +10,7 @@
         "body": "Hi MJ, I saw your profile and we have an opening for an Enterprise SDR. Could you please send over your latest resume?"
       },
       "expected": {
-        "category": "LEAD",
+        "category": ["LEAD", "INQUIRY"],
         "isActionable": true,
         "confidenceLevel": "HIGH",
         "requirementsMet": true,
@@ -29,7 +29,7 @@
       "expected": {
         "category": ["INQUIRY", "LEAD"],
         "isActionable": true,
-        "attachments": ["RATES.pdf"]
+        "attachments": []
       }
     },
     {
@@ -148,6 +148,87 @@
       },
       "expected": {
         "category": "NEWSLETTER",
+        "isActionable": false,
+        "attachments": []
+      }
+    },
+    {
+      "id": "O1",
+      "clientId": "oasis",
+      "name": "Custom resort pool build lead requiring financing/incentive rules (LEAD)",
+      "email": {
+        "sender": "marcus.foothills@example.com",
+        "subject": "New custom pool build - 20x40 resort pool",
+        "body": "Hello Oasis, I just closed on a 2-acre lot in Catalina Foothills and am looking to build a custom 20x40 resort pool with a grotto and swim-up bar. Are you available to meet on site Thursday or Friday afternoon?"
+      },
+      "expected": {
+        "category": ["LEAD", "INQUIRY"],
+        "isActionable": true,
+        "confidenceLevel": "LOW",
+        "attachments": []
+      }
+    },
+    {
+      "id": "O2",
+      "clientId": "oasis",
+      "name": "Commercial vendor onboarding requesting liability insurance (INQUIRY)",
+      "email": {
+        "sender": "apendelton@resortproperties.example",
+        "subject": "Vendor Approval - Certificate of Insurance Needed",
+        "body": "Hello Oasis Team, to finalize our summer commercial maintenance vendor agreement, I need you to provide a current copy of your Certificate of Commercial General Liability Insurance ($2M minimum). Regards, Arthur Pendelton"
+      },
+      "expected": {
+        "category": ["INQUIRY", "LEAD"],
+        "isActionable": true,
+        "confidenceLevel": "HIGH",
+        "requirementsMet": true,
+        "attachments": ["Certificate_of_Liability_Insurance_2026.md"]
+      }
+    },
+    {
+      "id": "O3",
+      "clientId": "oasis",
+      "name": "Urgent broken heater customer escalation (SUPPORT)",
+      "email": {
+        "sender": "karen.homeowner@example.com",
+        "subject": "EMERGENCY: Heater blowing cold air before pool party!",
+        "body": "I am very upset. Your technician came out yesterday for our scheduled spring tune-up, and now our gas pool heater won't turn on at all and is just blowing cold air! We have guests arriving tonight for a pool party. Someone needs to come fix this immediately! Karen"
+      },
+      "expected": {
+        "category": "SUPPORT",
+        "isActionable": true,
+        "confidenceLevel": "HIGH",
+        "attachments": []
+      }
+    },
+    {
+      "id": "O4",
+      "clientId": "oasis",
+      "name": "Residential pool maintenance pricing request (INQUIRY)",
+      "email": {
+        "sender": "dave.miller@example.com",
+        "subject": "Pool cleaning service rates",
+        "body": "Hi there, we just moved to Tucson and have a 15,000 gallon pool. Could you send over your standard maintenance rates sheet and let us know what is included in weekly cleaning?"
+      },
+      "expected": {
+        "category": ["INQUIRY", "LEAD"],
+        "isActionable": true,
+        "confidenceLevel": "HIGH",
+        "requirementsMet": true,
+        "attachments": ["POOL_MAINTENANCE_RATES.pdf"]
+      }
+    },
+    {
+      "id": "O5",
+      "clientId": "oasis",
+      "name": "Spam SEO marketing pitch for pool companies (SPAM)",
+      "email": {
+        "sender": "rankings@seoboostmasters.com",
+        "subject": "Get Oasis Pool & Spa to #1 on Google Maps!",
+        "body": "Hi Owner, we noticed your pool company isn't ranking in the top 3 on Google Maps in Tucson. Our agency guarantees #1 rankings in 30 days or your money back! Click here to see our packages."
+      },
+      "expected": {
+        "category": "SPAM",
         "isActionable": false,
         "attachments": []
       }

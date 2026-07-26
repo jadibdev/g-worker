@@ -11,7 +11,9 @@ export function analyzeContextGaps(businessContext) {
     });
   }
   
-  if (!businessContext.signOff) {
+  const rawSignOff = (businessContext.signOff || '').trim();
+  const isPlaceholderSignOff = !rawSignOff || ['unknown', 'n/a', 'none', 'null', 'undefined'].includes(rawSignOff.toLowerCase());
+  if (isPlaceholderSignOff) {
     gaps.push({
       id: "signOff",
       question: "How do you usually sign off your emails?",

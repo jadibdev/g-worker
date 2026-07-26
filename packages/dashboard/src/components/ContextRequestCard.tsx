@@ -147,7 +147,12 @@ export default function ContextRequestCard({ activity, cabinetItems = [] }: Cont
               </svg>
             </button>
             <label className={`${styles.iconBtn} ${isUploading ? styles.disabled : ''}`} title="Upload File">
-              {isUploading ? '⏳' : (
+              {isUploading ? (
+                <svg className={styles.spinner} style={{ color: 'var(--color-amber)' }} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+              ) : (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
                 </svg>

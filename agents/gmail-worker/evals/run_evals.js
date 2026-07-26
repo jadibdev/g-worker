@@ -31,7 +31,7 @@ const JADIBDEV_CLIENT = {
     businessDescription: "Sam Rivera (MJ) operates PlaintextOps, a company specializing in AI-driven outbound sales strategies, agentic workflows, sales pipeline setup, lead generation, and personalization for B2B SaaS companies. He also provides consulting services for optimizing outbound sales stacks. Additionally, he is actively seeking roles as an Enterprise Sales Development Representative.",
     businessName: "PlaintextOps",
     industry: "Sales & Marketing Technology, Artificial Intelligence, Consulting",
-    signOff: "MJ",
+    signOff: "Best regards",
     keyInstructions: [
       "Share capabilities overview for PlaintextOps",
       "Schedule demos and introductory calls for AI sales automation services",
@@ -61,7 +61,7 @@ const SAMPLE_CLIENT = {
     businessDescription: "Provides AI-driven solutions and consulting services focused on sales automation, outbound sales strategies, pipeline generation, and inbox management. This includes developing custom AI worker agents (like 'AI Concierge'), integrating with CRM workflows, and automating executive drafting processes, often leveraging a platform named 'PlaintextOps'. Also engaged in speaking opportunities on agentic workflows and seeking Enterprise Sales Development Representative roles.",
     businessName: "PlaintextOps",
     industry: "Artificial Intelligence, Sales Technology, Business Automation, Consulting",
-    signOff: "Best Regards, MJ",
+    signOff: "Best regards",
     keyInstructions: [
       "Provide Master Service Agreement (MSA)",
       "Non-Disclosure Agreement (NDA)",
@@ -80,9 +80,49 @@ const SAMPLE_CLIENT = {
   contacts: {}
 };
 
+const OASIS_CLIENT = {
+  name: "demo.plaintextops",
+  tone: "Professional & Warm",
+  categories: {
+    newsletter: false,
+    internal: false,
+    inquiry: true,
+    spam: false,
+    support: true,
+    lead: true
+  },
+  businessContext: {
+    confidenceScore: "HIGH",
+    commonTopics: ["pool maintenance", "pool installation", "chemical balancing", "equipment repair", "seasonal pool services", "commercial pool contracts", "customer inquiries", "billing and invoices"],
+    role: "Owner/Operator of a swimming pool service and construction company.",
+    businessDescription: "The user operates a full-service swimming pool company named Oasis, specializing in residential and commercial pool maintenance, cleaning, chemical balancing, equipment repair and installation, seasonal services (like spring startups), and construction of new pools and related outdoor features such as custom kitchens. The business serves clients in the Arizona area.",
+    businessName: "Oasis Pool & Spa",
+    industry: "Swimming Pool Services",
+    signOff: "Best regards",
+    keyInstructions: [
+      "Manage and schedule residential and commercial pool services (maintenance, cleaning, startups).",
+      "Perform pool equipment repairs and new installations, including handling warranty claims.",
+      "Process and pay vendor invoices for supplies (e.g., chemicals, construction materials).",
+      "Address customer inquiries and complaints promptly, including emergency service requests and installation delays.",
+      "Provide technical advice to customers regarding pool chemistry and maintenance."
+    ]
+  },
+  cabinet: [
+    { name: "Certificate_of_Liability_Insurance_2026.md", type: "Insurance" },
+    { name: "W-9.pdf", type: "Legal" },
+    { name: "POOL_MAINTENANCE_RATES.pdf", type: "Pricing" }
+  ],
+  learnedRules: [
+    { rule: "When responding to inquiries regarding pool construction, highlight free, no-obligation on-site consultations, provide details about specialized financing partners, offer to match competitor quotes for identical builds, include upgraded features as incentives, and invite scheduling a consultation.", source: "user_amber_card_response" },
+    { rule: "When a user provides an insurance certificate, the email draft should include the attachment of the document and confirm the readiness for vendor approval.", source: "user_amber_card_response" }
+  ],
+  contacts: {}
+};
+
 const CLIENTS = {
   "jadibdev": JADIBDEV_CLIENT,
-  "sampleclient": SAMPLE_CLIENT
+  "sampleclient": SAMPLE_CLIENT,
+  "oasis": OASIS_CLIENT
 };
 
 function loadCache() {

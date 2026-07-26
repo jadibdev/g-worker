@@ -29,7 +29,7 @@ export class GeminiClient {
         },
         draftResponse: {
           type: "string",
-          description: "If actionable, draft a professional, concise reply. IMPORTANT: Never state 'I have attached my resume' or similar if the file is missing from THE CABINET. NEVER offer calendar availability unless the sender explicitly asks to meet or chat. Use professional formatting with double newlines between paragraphs, but ensure the signature block has NO blank lines between the sign-off and the name (e.g., 'Best Regards,\nMJ' is correct, NOT 'Best Regards,\n\nMJ').",
+          description: "If actionable, draft a professional, concise reply. IMPORTANT: Never state 'I have attached my resume' or similar if the file is missing from THE CABINET. NEVER offer calendar availability unless the sender explicitly asks to meet or chat. Use professional formatting with double newlines between paragraphs, but ensure the signature block has NO blank lines between the sign-off and the name (e.g., 'Best Regards,\n[Name]' is correct, NOT 'Best Regards,\n\n[Name]'). NEVER invent or borrow initials or names not present in the user's profile.",
         },
         confidenceLevel: {
           type: "string",
@@ -75,7 +75,7 @@ export class GeminiClient {
       properties: {
         businessDescription: { type: "string" },
         role: { type: "string" },
-        signOff: { type: "string" },
+        signOff: { type: "string", description: "How the user signs off emails (e.g. 'Best, Dave' or 'The Team'). Leave empty string if unknown." },
         commonTopics: { type: "array", items: { type: "string" } },
         keyInstructions: { type: "array", items: { type: "string" } },
         businessName: { type: "string" },
@@ -166,7 +166,7 @@ export class GeminiClient {
       Emails:
       ${messages.map((m, i) => `--- EMAIL ${i+1} ---\n${m}`).join('\n\n')}
       
-      Be concise and accurate. If you can't infer something, leave it empty or use "unknown".
+      Be concise and accurate. If you can't infer something, leave it empty (do NOT use placeholder words like "unknown", "N/A", or "undefined").
     `;
 
     try {
