@@ -471,6 +471,25 @@ export async function handlePubSubNotification(notificationData, client, deps = 
   }
 }
 
+/**
+ * Timing-safe API key verification against WORKER_API_KEY.
+ */
+function verifyWorkerApiKey(req) {
+  const apiKey = req.headers['x-api-key'] || req.headers['authorization'];
+  const expectedKey = process.env.WORKER_API_KEY;
+  if (!apiKey || !expectedKey) return false;
+  try {
+    const aBuf = Buffer.from(apiKey);
+    const eBuf = Buffer.from(expectedKey);
+    if (aBuf.length === eBuf.length) {
+      return crypto.timingSafeEqual(aBuf, eBuf);
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 // HTTP Server trigger for Cloud Scheduler and future webhook integrations
 const server = http.createServer(async (req, res) => {
   console.log(`📥 [HTTP] Request received: ${req.method} ${req.url}`);
@@ -562,9 +581,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.url === '/renew-watches' && req.method === 'GET') {
-    const apiKey = req.headers['x-api-key'] || req.headers['authorization'];
-    if (apiKey !== process.env.WORKER_API_KEY) {
-      res.writeHead(401);
+    if (!verifyWorkerApiKey(req)) {
+      res.writeHead(401, { 'Content-Type': 'text/plain' });
       return res.end('Unauthorized');
     }
     try {
@@ -594,9 +612,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.url === '/') {
-    const apiKey = req.headers['x-api-key'] || req.headers['authorization'];
-    if (apiKey !== process.env.WORKER_API_KEY) {
-      res.writeHead(401);
+    if (!verifyWorkerApiKey(req)) {
+      res.writeHead(401, { 'Content-Type': 'text/plain' });
       return res.end('Unauthorized');
     }
     try {
@@ -618,26 +635,14 @@ const server = http.createServer(async (req, res) => {
 
   // 2. Scan route (authenticated)
   if (req.url === '/scan') {
-    const apiKey = req.headers['x-api-key'] || req.headers['authorization'];
-    const expectedKey = process.env.WORKER_API_KEY;
-    
-    if (!expectedKey) {
+    if (!process.env.WORKER_API_KEY) {
       console.error("[Worker] WORKER_API_KEY environment variable is not set!");
       res.writeHead(500, { 'Content-Type': 'text/plain' });
       res.end('Worker configuration error');
       return;
     }
 
-    let isAuthorized = false;
-    if (apiKey && expectedKey) {
-      const aBuf = Buffer.from(apiKey);
-      const eBuf = Buffer.from(expectedKey);
-      if (aBuf.length === eBuf.length) {
-        isAuthorized = crypto.timingSafeEqual(aBuf, eBuf);
-      }
-    }
-
-    if (!isAuthorized) {
+    if (!verifyWorkerApiKey(req)) {
       console.warn(`[Worker] Unauthorized scan request from ${req.socket.remoteAddress}`);
       res.writeHead(401, { 'Content-Type': 'text/plain' });
       res.end('Unauthorized');
