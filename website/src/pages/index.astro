@@ -290,3 +290,27 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
 </footer>
 
 </Base>
+
+<script>
+  // Zero-Redirect Tracking Logic
+  document.addEventListener('DOMContentLoaded', () => {
+    const path = window.location.pathname;
+    const match = path.match(/^\/(worker|system)\/([a-zA-Z0-9-]+)$/);
+    
+    if (match) {
+      const id = match[2]; // e.g. chicago-cpas-41bf438e
+      // Ping the Google Apps Script Webhook
+      const WEBHOOK_URL = import.meta.env.PUBLIC_TRACKING_WEBHOOK_URL || "";
+      
+      if (WEBHOOK_URL) {
+        fetch(`${WEBHOOK_URL}?id=${id}`)
+          .then(res => res.json())
+          .then(data => console.log('Ping successful:', data))
+          .catch(err => console.error('Ping failed:', err));
+      }
+      
+      // Optional: If you want to clean up the URL visually after tracking so they just see plaintextops.com
+      window.history.replaceState({}, document.title, "/");
+    }
+  });
+</script>
