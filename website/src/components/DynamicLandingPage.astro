@@ -22,10 +22,12 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 try {
-  console.log('Fetching Google Sheet for rowId segment:', idSegment);
-  console.log('Email exists:', !!(process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || import.meta.env.GOOGLE_SERVICE_ACCOUNT_EMAIL));
-  console.log('Key exists:', !!(process.env.GOOGLE_PRIVATE_KEY || import.meta.env.GOOGLE_PRIVATE_KEY));
-  console.log('Sheet ID:', process.env.GOOGLE_SHEET_ID || import.meta.env.GOOGLE_SHEET_ID);
+  if (import.meta.env.DEV) {
+    console.log('Fetching Google Sheet for rowId segment:', idSegment);
+    console.log('Email exists:', !!(process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || import.meta.env.GOOGLE_SERVICE_ACCOUNT_EMAIL));
+    console.log('Key exists:', !!(process.env.GOOGLE_PRIVATE_KEY || import.meta.env.GOOGLE_PRIVATE_KEY));
+    console.log('Sheet ID:', process.env.GOOGLE_SHEET_ID || import.meta.env.GOOGLE_SHEET_ID);
+  }
 
   const serviceAccountAuth = new JWT({
     email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || import.meta.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
@@ -37,18 +39,26 @@ try {
   if (sheetId) {
     const doc = new GoogleSpreadsheet(sheetId, serviceAccountAuth);
     await doc.loadInfo();
-    console.log('Loaded Google Sheet:', doc.title);
+    if (import.meta.env.DEV) {
+      console.log('Loaded Google Sheet:', doc.title);
+    }
     const sheet = doc.sheetsByIndex[0];
     const rows = await sheet.getRows();
     
-    console.log('Total rows:', rows.length);
+    if (import.meta.env.DEV) {
+      console.log('Total rows:', rows.length);
+    }
     const targetRow = rows.find(r => r.get('Row_ID')?.startsWith(idSegment));
     if (targetRow) {
-      console.log('Found target row:', targetRow.get('Firm_Name'));
+      if (import.meta.env.DEV) {
+        console.log('Found target row:', targetRow.get('Firm_Name'));
+      }
       firmName = targetRow.get('Firm_Name') || firmName;
       coreService = targetRow.get('Core_Service') || coreService;
     } else {
-      console.log('Row not found for ID segment:', idSegment);
+      if (import.meta.env.DEV) {
+        console.log('Row not found for ID segment:', idSegment);
+      }
     }
   }
 } catch (error) {
@@ -349,12 +359,17 @@ try {
     const match = path.match(/^\/(worker|system)\/([a-zA-Z0-9-]+)$/);
     
     if (match) {
-      const id = match[2]; // e.g. chicago-cpas-41bf438e
+      const fullSlug = match[2]; // e.g. chicago-cpas-41bf438e
+      const slugParts = fullSlug.split('-');
+      const idSegment = slugParts[slugParts.length - 1]; // e.g. 41bf438e
+      
       // Ping the Google Apps Script Webhook
       const WEBHOOK_URL = import.meta.env.PUBLIC_TRACKING_WEBHOOK_URL || "";
       
-      if (WEBHOOK_URL) {
-        fetch(`${WEBHOOK_URL}?id=${id}`)
+      if (!WEBHOOK_URL) {
+        console.warn('[TRACKING] PUBLIC_TRACKING_WEBHOOK_URL not set — click tracking disabled.');
+      } else {
+        fetch(`${WEBHOOK_URL}?id=${idSegment}`)
           .then(res => res.json())
           .then(data => console.log('Ping successful:', data))
           .catch(err => console.error('Ping failed:', err));
