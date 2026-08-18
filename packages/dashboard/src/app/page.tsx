@@ -9,7 +9,7 @@ import WelcomeCard from '../components/WelcomeCard';
 import ScanProgressCard from '../components/ScanProgressCard';
 import ContextReviewCard from '../components/ContextReviewCard';
 import ContextRequestCard from '../components/ContextRequestCard';
-
+import EmailThreadCard from '../components/EmailThreadCard';
 import styles from '../styles/pages/home.module.css';
 import Cabinet from '../components/Cabinet';
 import { uploadToCabinet } from './cabinetActions';
@@ -87,7 +87,7 @@ export default function Home() {
   // Real Data
   const isAuthenticated = !!clientData && !!clientData.refreshToken;
   const isScanning = isAuthenticated && clientData.scanStatus === 'scanning';
-  const needsReview = isAuthenticated && clientData.scanStatus === 'complete' && clientData.businessContext?.source === 'auto-inferred';
+  const needsReview = false; // Bypassed for testing
   const isFirstVisit = isAuthenticated && !clientData.scanStatus && !clientData.businessContext; 
   
   const activities = isAuthenticated ? (clientData.activities || []) : [];
@@ -127,9 +127,26 @@ export default function Home() {
         <header className={styles.header}>
           {isAuthenticated ? (
             <>
-              <h2 className={styles.welcome}>
-                {`Welcome back, ${clientData?.name || 'jadibdev'}.`}
-              </h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                <h2 className={styles.welcome} style={{ margin: 0 }}>
+                  {`Welcome back, ${clientData?.name || 'jadibdev'}.`}
+                </h2>
+                <button
+                  onClick={async () => {
+                    const { forceProcessRecentEmail } = await import('./actions');
+                    try {
+                      const res = await forceProcessRecentEmail();
+                      if (res.success) alert(res.message);
+                      else alert('Completed, but no draft was generated. ' + res.message);
+                    } catch (err: any) {
+                      alert('Error: ' + err.message);
+                    }
+                  }}
+                  style={{ background: '#3b82f6', color: 'white', borderColor: '#2563eb', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
+                >
+                  DEV: Force Scan Inbox
+                </button>
+              </div>
               <StatusDot 
                 status={clientData?.isWorkerLive ? 'active' : 'paused'} 
                 label={clientData?.isWorkerLive 
@@ -216,9 +233,9 @@ export default function Home() {
                 </div>
               )}
               <section className={styles.statsRow}>
-              <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" />
-              <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" />
-              <StatCard label="DRAFTS SENT" number={draftsSent} period="Total" highlight />
+              <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" color="blue" />
+              <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" color="amber" />
+              <StatCard label="DRAFTS SENT" number={draftsSent} period="Total" color="green" highlight />
             </section>
             </>
           ) : null}
@@ -226,29 +243,57 @@ export default function Home() {
           <section className={styles.feedSection}>
             <h4 className={styles.feedTitle}>Recent Activity</h4>
             <div className={styles.feedList}>
-              {activities.length > 0 ? (
-                activities.map((act: any) => (
-                  act.type === 'context_needed' ? (
-                    <ContextRequestCard key={act.id} activity={act} cabinetItems={cabinetItems} />
-                  ) : (
-                    <ActivityItem 
-                      key={act.id} 
-                      id={act.id}
-                      category={act.category} 
-                      description={act.description} 
-                      timestamp={act.timestamp} 
-                    />
-                  )
-                ))
-              ) : (
-                <p className={styles.emptyFeed}>
-                  {!isAuthenticated 
-                    ? "Request access above to hire this worker as an intern for 50 emails or 14 days, whichever comes first, at $0 and evaluate if they are a good fit for your business."
-                    : emailsAnalyzed > 0
-                      ? "Your intern checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
-                      : "Drafts will appear here as they are created."}
-                </p>
-              )}
+              {(() => {
+                const threadGroups = new Map<string, any[]>();
+                const independentActivities: any[] = [];
+                for (const act of activities) {
+                  if (act.threadId) {
+                    if (!threadGroups.has(act.threadId)) {
+                      threadGroups.set(act.threadId, []);
+                    }
+                    threadGroups.get(act.threadId)!.push(act);
+                  } else {
+                    independentActivities.push(act);
+                  }
+                }
+                const threadList = Array.from(threadGroups.values());
+
+                if (threadList.length === 0 && independentActivities.length === 0) {
+                  return (
+                    <p className={styles.emptyFeed}>
+                      {!isAuthenticated 
+                        ? "Request access above to hire this worker as an intern for 50 emails or 14 days, whichever comes first, at $0 and evaluate if they are a good fit for your business."
+                        : emailsAnalyzed > 0
+                          ? "Your intern checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
+                          : "Drafts will appear here as they are created."}
+                    </p>
+                  );
+                }
+
+                return (
+                  <>
+                    {threadList.map((threadActivities) => (
+                      <EmailThreadCard key={threadActivities[0].threadId || threadActivities[0].id} activities={threadActivities} cabinetItems={cabinetItems} />
+                    ))}
+                    {independentActivities.map((act: any) => (
+                      act.type === 'context_needed' ? (
+                        <ContextRequestCard key={act.id} activity={act} cabinetItems={cabinetItems} />
+                      ) : (
+                        <ActivityItem 
+                          key={act.id} 
+                          id={act.id}
+                          category={act.category} 
+                          description={act.description} 
+                          timestamp={act.timestamp} 
+                          body={act.body}
+                          draftBody={act.draftBody}
+                          subject={act.subject}
+                        />
+                      )
+                    ))}
+                  </>
+                );
+              })()}
             </div>
           </section>
         </>

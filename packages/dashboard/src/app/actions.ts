@@ -226,7 +226,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
       const guard = new ContextGuard(gemini, store);
 
       // 3. Validate context completeness and intent (Transient vs Rule)
-      const validation = await guard.processResponse(userId, activity, ruleText, fileIds);
+      const validation = await guard.processResponse(client, activity, ruleText, fileIds);
       const analysis = validation.analysis;
 
       // 4. Save as a PERMANENT rule only if the AI says it's not a one-time override
@@ -248,9 +248,12 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
       if (!validation.isComplete) {
         console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
         
+        const updatedContextHistory = [...(activity.contextHistory || []), ruleText].filter(Boolean);
+
         // OPTIMIZED: Update only the target activity document
         await store.addActivity(userId, {
           ...activity,
+          contextHistory: updatedContextHistory,
           missingContext: analysis.missingContext,
           requirements: validation.remaining
         });
@@ -357,7 +360,6 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         if (!draftedThreads.includes(activity.threadId)) {
           draftedThreads.push(activity.threadId);
         }
-
         await store.saveClient(userId, { 
           draftedThreads: draftedThreads.slice(-100)
         });
@@ -367,9 +369,16 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         // Delete the Amber Card and log success activity
         await store.deleteActivity(userId, activityId);
         await store.addActivity(userId, {
-          id: Date.now().toString(),
+          id: `draft_${activity.threadId}_${Date.now()}`,
           category: activity.category,
-          description: `Draft created for "${activity.subject}" (Context applied)`
+          description: `Draft created for "${activity.subject}" (Context applied)`,
+          threadId: activity.threadId,
+          draftId: draftRes.data.id,
+          sender: activity.sender,
+          subject: activity.subject,
+          body: activity.body,
+          draftBody: analysis.draftResponse,
+          rfcMessageId: activity.rfcMessageId
         });
         
       }
@@ -506,4 +515,148 @@ export async function requestUpgradeDraft() {
   revalidatePath('/settings');
 
   return draftRes.data.id;
+}
+ 
+
+export async function forceProcessRecentEmail() {
+  console.log("=== FORCING RECENT EMAIL PROCESS VIA DASHBOARD ===");
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+
+  const client = await store.getClientWithActivities(userId) as any;
+  if (!client) throw new Error("Client not found");
+
+  const authClient = new GoogleOAuthClient();
+  authClient.setRefreshToken(client.refreshToken);
+  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+
+  // 1. Fetch the most recent unread message
+  const res = await gmail.users.messages.list({ userId: 'me', q: 'is:unread', maxResults: 1 });
+  const messages = res.data.messages || [];
+  
+  if (messages.length === 0) {
+    console.log("No unread messages found!");
+    return { success: false, message: "No unread messages found." };
+  }
+
+  const emailDataRes = await gmail.users.messages.get({ userId: 'me', id: messages[0].id as string });
+  const emailData = emailDataRes.data;
+
+  // 2. Extract Details
+  const payload = emailData.payload || {};
+  const headers = payload.headers || [];
+  const subject = headers.find((h: any) => h.name === 'Subject')?.value || 'No Subject';
+  const from = headers.find((h: any) => h.name === 'From')?.value || 'Unknown Sender';
+  const rfcMessageId = headers.find((h: any) => h.name === 'Message-ID')?.value || '';
+  const fromEmail = GmailUtils.extractEmail(from);
+  
+  const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
+  const tone = client.tone || "Professional & Warm";
+
+  console.log(`📧 Reading: "${subject}" from ${from}`);
+
+  // 3. AI Analysis
+  const fullPrompt = PromptAssembler.assemble({
+    userName: client.name || "The User",
+    businessContext: client.businessContext,
+    contact: (client.contacts || {})[fromEmail],
+    learnedRules: client.learnedRules || [],
+    email: { sender: from, subject, body: bodyText },
+    tone,
+    cabinet: client.cabinet || [],
+    representationMode: client.representationMode || 'individual'
+  });
+
+  console.log("🤖 Generating AI Draft...");
+  const gemini = new GeminiClient();
+  const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
+  
+  const isDraft = analysis.isActionable && (analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true);
+
+  if (isDraft) {
+    // 4. Create the real draft in Gmail
+    const rawMessage = GmailUtils.makeEmail(fromEmail, 'me', subject, analysis.draftResponse || "", rfcMessageId, []);
+    const draftRes = await gmail.users.drafts.create({
+      userId: 'me',
+      requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
+    });
+    
+    // 5. Save the Activity to Firestore
+    console.log("✅ Creating Draft Activity in Firestore...");
+    await store.addActivity(userId, {
+      id: `draft_${emailData.threadId}_${Date.now()}`,
+      category: analysis.category?.toUpperCase() || 'INFO',
+      description: `Draft created for "${subject}"`,
+      threadId: emailData.threadId,
+      draftId: draftRes.data.id,
+      sender: from,
+      subject,
+      body: bodyText,
+      draftBody: analysis.draftResponse || "No draft provided",
+      rfcMessageId
+    });
+    revalidatePath('/');
+    console.log("Done! Refreshed Dashboard.");
+    return { success: true, message: `Draft generated for: ${subject}` };
+  } else if (analysis.isActionable) {
+    console.log("⚠️ Email needs context (Amber Card).");
+    await store.addActivity(userId, {
+      id: `amber_${emailData.threadId}`,
+      type: 'context_needed',
+      category: analysis.category?.toUpperCase() || 'INFO',
+      description: analysis.missingContext || "Worker needs clarification before drafting.",
+      requirements: analysis.requirements || [],
+      sender: from,
+      subject,
+      body: bodyText,
+      threadId: emailData.threadId,
+      rfcMessageId
+    });
+    revalidatePath('/');
+    return { success: true, message: "Worker requested context (Amber Card created)." };
+  } else {
+    console.log("⚠️ Email was not actionable.");
+    return { success: false, message: "Email was not actionable." };
+  }
+}
+
+
+export async function approveAndSendDraft(activityId: string | number, updatedBody?: string) {
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  
+  const client = await store.getClientWithActivities(userId) as any;
+  if (!client) throw new Error("Client not found");
+
+  const authClient = new GoogleOAuthClient();
+  authClient.setRefreshToken(client.refreshToken);
+  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+
+  const activities = client.activities || [];
+  const activity = activities.find((a: any) => a.id === activityId);
+
+  if (activity && activity.draftId) {
+     if (updatedBody) {
+        const rawMessage = GmailUtils.makeEmail(activity.sender, 'me', activity.subject, updatedBody, activity.rfcMessageId, []);
+        await gmail.users.drafts.update({
+          userId: 'me', id: activity.draftId, requestBody: { message: { raw: rawMessage, threadId: activity.threadId } }
+        });
+     }
+     
+     await gmail.users.drafts.send({
+        userId: 'me',
+        requestBody: { id: activity.draftId }
+     });
+     
+     await store.incrementAnalytics(userId, 'draftsSent');
+     await store.addActivity(userId, {
+       ...activity,
+       type: 'sent',
+       status: 'sent',
+       description: `Draft sent for "${activity.subject}"`,
+       draftBody: updatedBody || activity.draftBody,
+       sentAt: new Date().toISOString()
+     });
+     revalidatePath('/');
+  }
 }

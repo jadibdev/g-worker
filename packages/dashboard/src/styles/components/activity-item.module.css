@@ -2,9 +2,9 @@
   display: flex;
   flex-direction: column;
   padding: var(--space-md) 0;
-  border-bottom: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid var(--color-divider-global-subtle);
   gap: var(--space-xs);
-  animation: slideUp var(--duration-med) var(--ease-out);
+  animation: slideUp 200ms ease-out;
 }
 
 .item:last-child {
@@ -21,22 +21,22 @@
 
 .badge {
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-size: 12px;
   text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
+  letter-spacing: 0.05em;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
-  background-color: var(--color-bg-elevated);
+  background-color: var(--color-preview-panel);
   min-width: 80px;
   text-align: center;
 }
 
 .lead { color: var(--color-text-accent); border: 1px solid var(--color-text-accent); }
 .support { color: var(--color-google-subtle); border: 1px solid var(--color-google-subtle); }
-.inquiry { color: var(--color-text-secondary); border: 1px solid var(--color-text-secondary); }
-.internal { color: var(--color-text-tertiary); border: 1px solid var(--color-text-tertiary); }
-.newsletter { color: var(--color-text-tertiary); border: 1px solid var(--color-text-tertiary); }
-.unknown { color: var(--color-text-tertiary); border: 1px solid var(--color-text-tertiary); }
+.inquiry { color: var(--color-muted-copy); border: 1px solid var(--color-muted-copy); }
+.internal { color: var(--color-system-gray); border: 1px solid var(--color-system-gray); }
+.newsletter { color: var(--color-system-gray); border: 1px solid var(--color-system-gray); }
+.unknown { color: var(--color-system-gray); border: 1px solid var(--color-system-gray); }
 
 .actions {
   display: flex;
@@ -47,26 +47,26 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-body);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
   padding: 6px 12px;
   border-radius: 9999px;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-secondary);
-  color: var(--color-text-secondary);
+  border: 1px solid var(--color-divider-global);
+  background: var(--color-card-surface);
+  color: var(--color-muted-copy);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-out);
+  transition: all var(--duration-fast) ease-out;
 }
 
 .pillBtn:hover {
-  background: var(--color-bg-elevated);
-  color: var(--color-text-primary);
+  background: var(--color-preview-panel);
+  color: var(--color-primary-ink);
   border-color: var(--color-text-accent);
 }
 
 .approve {
-  border-color: var(--color-border);
+  border-color: var(--color-divider-global);
 }
 
 .approve:hover {
@@ -83,7 +83,7 @@
 }
 
 .teach {
-  border-color: var(--color-border);
+  border-color: var(--color-divider-global);
 }
 
 .teach:hover {
@@ -96,16 +96,16 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-family: var(--font-body);
-  font-size: var(--fs-xs);
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-weight: var(--fw-normal);
   padding: 4px 10px;
   border-radius: 4px;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-divider-global-subtle);
   background: transparent;
-  color: var(--color-text-tertiary);
+  color: var(--color-system-gray);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-out);
+  transition: all var(--duration-fast) ease-out;
 }
 
 .subtleTeach:hover {
@@ -121,38 +121,38 @@
 }
 
 .system {
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
+  color: var(--color-muted-copy);
+  border: 1px solid var(--color-divider-global);
 }
 
 .savedBadge {
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-size: 12px;
   color: var(--color-text-accent);
   font-weight: var(--fw-bold);
   align-self: center;
 }
 
 .description {
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--color-primary-ink);
   white-space: pre-wrap;
-  line-height: var(--lh-body);
+  line-height: 1.5;
 }
 
 .timestamp {
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--color-text-tertiary);
+  font-size: 12px;
+  color: var(--color-system-gray);
   white-space: nowrap;
 }
 
 .correctionBox {
   margin-top: var(--space-sm);
   padding: var(--space-md);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
+  background: var(--color-card-surface);
+  border: 1px solid var(--color-divider-global);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -160,13 +160,13 @@
 }
 
 .input {
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
+  background: var(--color-canvas);
+  border: 1px solid var(--color-divider-global);
   border-radius: var(--radius-sm);
   padding: var(--space-sm);
-  color: var(--color-text-primary);
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
+  color: var(--color-primary-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
   resize: none;
 }
 
@@ -178,26 +178,64 @@
 
 .btnCancel {
   background: none;
-  border: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
+  border: 1px solid var(--color-divider-global);
+  color: var(--color-muted-copy);
   padding: 4px 12px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  font-size: var(--fs-xs);
+  font-size: 12px;
 }
 
-.btnSave {
+.btnSave { display: flex; align-items: center; justify-content: center; gap: 4px;
   background: var(--color-text-accent);
   border: none;
-  color: var(--color-bg-primary);
+  color: var(--color-canvas);
   padding: 4px 12px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-weight: var(--fw-bold);
-  font-size: var(--fs-xs);
+  font-size: 12px;
 }
 
 @keyframes slideUp {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+.spinner {
+  animation: rotate 2s linear infinite;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.spinnerCircle {
+  stroke: currentColor;
+  stroke-linecap: round;
+  animation: dash 1.5s ease-in-out infinite;
+}
+
+@keyframes rotate {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dash {
+  0% {
+    stroke-dasharray: 1, 150;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -35;
+  }
+  100% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -124;
+  }
+}
+
+

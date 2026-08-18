@@ -232,7 +232,13 @@ export async function processEmail(emailData, client, deps = {}) {
     await s.addActivity(userId, {
       id: `draft_${emailData.threadId}_${Date.now()}`,
       category: analysis.category.toUpperCase(),
-      description: `Draft created for "${subject}"`
+      description: `Draft created for "${subject}"`,
+      threadId: emailData.threadId,
+      sender: from,
+      subject,
+      body: bodyText,
+      draftBody: analysis.draftResponse,
+      rfcMessageId
     });
 
     console.log(`✅ Draft Created: ${draftRes.data.id}`);

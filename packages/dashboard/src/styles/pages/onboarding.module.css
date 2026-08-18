@@ -5,7 +5,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-xl) var(--space-md);
-  background-color: var(--color-bg-primary);
+  background-color: var(--color-canvas);
 }
 
 .content {
@@ -16,7 +16,7 @@
   align-items: center;
   text-align: center;
   opacity: 0;
-  animation: fadeIn var(--duration-slow) var(--ease-out) forwards;
+  animation: fadeIn 400ms ease-out forwards;
 }
 
 .logoWrapper {
@@ -24,16 +24,16 @@
 }
 
 .headline {
-  font-family: var(--font-heading);
+  font-family: var(--font-sans);
   font-size: var(--fs-h2);
-  color: var(--color-text-primary);
+  color: var(--color-primary-ink);
   margin-bottom: var(--space-sm);
 }
 
 .subtext {
-  font-family: var(--font-body);
-  font-size: var(--fs-body-lg);
-  color: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: 18px;
+  color: var(--color-muted-copy);
   max-width: var(--narrow-width);
   margin-bottom: var(--space-xl);
 }
@@ -51,9 +51,9 @@
 }
 
 .legal {
-  font-family: var(--font-body);
-  font-size: var(--fs-xs);
-  color: var(--color-text-tertiary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-system-gray);
 }
 
 .legal a {
@@ -61,7 +61,7 @@
 }
 
 .legal a:hover {
-  color: var(--color-text-secondary);
+  color: var(--color-muted-copy);
 }
 
 @keyframes fadeIn {

@@ -33,7 +33,7 @@ export class GeminiClient {
         },
         confidenceLevel: {
           type: "string",
-          description: "LOW if the email asks for a specific file (Resume, MSA, etc.) that is NOT in THE CABINET list. LOW if it asks for specifics (pricing, technicals) you lack. HIGH only if you have all necessary data and files to reply fully."
+          description: "MUST be LOW if the email asks for a specific capability (e.g., 'do you build X?'), a rate/price, availability, or a specific file that is NOT explicitly covered in your context or THE CABINET. HIGH only if you have all necessary facts to reply fully without hallucinating or guessing."
         },
         missingContext: {
           type: "string",
@@ -141,9 +141,14 @@ export class GeminiClient {
     try {
       const result = await this.model.generateContent(prompt);
       const response = await result.response;
-      return JSON.parse(response.candidates[0].content.parts[0].text);
+      const text = response.candidates[0].content.parts[0].text;
+      const cleanText = text.replace(/```json\n?|```/g, '').trim();
+      return JSON.parse(cleanText);
     } catch (e) {
-      console.error("[VertexAI Error] Context-aware analysis failed:", e.message);
+      console.error("[VertexAI Error] Context-aware analysis failed:", e);
+      if (e.response && e.response.candidates) {
+        console.error("Raw response:", e.response.candidates[0]?.content?.parts[0]?.text);
+      }
       return {
         category: "UNKNOWN",
         isActionable: false,

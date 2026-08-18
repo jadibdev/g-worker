@@ -12,7 +12,7 @@
 
 .header {
   margin-bottom: var(--space-2xl);
-  animation: fadeIn var(--duration-med) var(--ease-out);
+  animation: fadeIn 200ms ease-out;
 }
 
 .previewHeader {
@@ -31,11 +31,11 @@
 }
 
 .previewHeader .subtext {
-  font-family: var(--font-body);
-  font-size: var(--fs-body);
-  color: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  color: var(--color-muted-copy);
   max-width: var(--content-width);
-  line-height: var(--lh-body);
+  line-height: 1.5;
   margin-top: 0;
   margin-bottom: var(--space-xs); /* small extra space before CTA buttons */
 }
@@ -43,9 +43,9 @@
 
 
 .welcome {
-  font-family: var(--font-heading);
-  font-size: var(--fs-h3);
-  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: 32px;
+  color: var(--color-primary-ink);
   margin-bottom: var(--space-xs);
   letter-spacing: 0.04em;
   word-spacing: 0.15em;
@@ -55,20 +55,20 @@
   display: inline-flex;
   align-items: center;
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-size: 12px;
   text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
+  letter-spacing: 0.05em;
   padding: 4px 12px;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.1);
-  color: var(--color-text-primary);
+  color: var(--color-primary-ink);
   border: 1px solid rgba(255, 255, 255, 0.25);
-  font-weight: var(--fw-semibold);
+  font-weight: 600;
 }
 
 .welcomeCardWrapper {
   margin-bottom: var(--space-xl);
-  animation: slideDown var(--duration-med) var(--ease-out);
+  animation: slideDown 200ms ease-out;
 }
 
 .subtleAlert {
@@ -76,21 +76,21 @@
   align-items: center;
   gap: var(--space-md);
   background: rgba(234, 179, 8, 0.05); /* very subtle amber tint */
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-divider-global-subtle);
   border-radius: var(--radius-md);
   padding: var(--space-md) var(--space-lg);
   margin-bottom: var(--space-lg);
-  animation: fadeIn var(--duration-med) var(--ease-out);
+  animation: fadeIn 200ms ease-out;
 }
 
 .subtleAlertIcon {
-  font-size: var(--fs-h4);
+  font-size: 24px;
 }
 
 .subtleAlertText {
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  color: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--color-muted-copy);
   line-height: 1.5;
 }
 
@@ -101,7 +101,7 @@
 }
 
 .subtleAlertLink {
-  color: var(--color-text-primary);
+  color: var(--color-primary-ink);
   text-decoration: none;
   font-weight: 500;
   margin-left: 8px;
@@ -110,7 +110,7 @@
 }
 
 .subtleAlertLink:hover {
-  border-bottom-color: var(--color-text-primary);
+  border-bottom-color: var(--color-primary-ink);
 }
 
 .statsRow {
@@ -118,17 +118,17 @@
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-md);
   margin-bottom: var(--space-3xl);
-  animation: fadeIn var(--duration-med) var(--ease-out);
+  animation: fadeIn 200ms ease-out;
 }
 
 .feedSection {
-  animation: fadeIn var(--duration-slow) var(--ease-out);
+  animation: fadeIn 400ms ease-out;
 }
 
 .feedTitle {
-  font-family: var(--font-heading);
-  font-size: var(--fs-h4);
-  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: 24px;
+  color: var(--color-primary-ink);
   margin-bottom: var(--space-lg);
 }
 
@@ -138,9 +138,9 @@
 }
 
 .emptyFeed {
-  font-family: var(--font-body);
-  font-size: var(--fs-body);
-  color: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  color: var(--color-muted-copy);
   text-align: center;
   padding: var(--space-2xl) 0;
 }
@@ -179,13 +179,13 @@
 }
 
 .approvedBadge {
-  color: var(--color-green);
+  color: var(--color-context-label);
   font-size: 0.85rem;
   font-weight: 600;
-  background: var(--color-green-bg);
+  background: var(--color-context-surface);
   padding: 4px 12px;
   border-radius: 20px;
-  border: 1px solid var(--color-green);
+  border: 1px solid var(--color-context-label);
 }
 
 .waitlistSection {
@@ -198,10 +198,10 @@
   display: flex;
   align-items: center;
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--color-text-secondary);
+  font-size: 12px;
+  color: var(--color-muted-copy);
   text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
+  letter-spacing: 0.05em;
   width: 100%;
   margin-bottom: var(--space-md);
 }
@@ -209,7 +209,7 @@
 .waitlistDivider::after {
   content: '';
   flex: 1;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-divider-global);
   margin-left: var(--space-sm);
 }
 
@@ -224,44 +224,44 @@
 .waitlistInput {
   flex: 1;
   min-width: 0;
-  background-color: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
+  background-color: var(--color-card-surface);
+  border: 1px solid var(--color-divider-global);
   border-radius: var(--radius-md);
-  color: var(--color-text-primary);
+  color: var(--color-primary-ink);
   padding: 12px var(--space-sm);
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  transition: border-color var(--duration-fast) ease-out, box-shadow var(--duration-fast) ease-out;
 }
 
 .waitlistInput:focus {
   outline: none;
-  border-color: var(--color-text-primary);
+  border-color: var(--color-primary-ink);
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
 }
 
 .waitlistInput::placeholder {
-  color: var(--color-text-tertiary);
+  color: var(--color-system-gray);
 }
 
 .waitlistButton {
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
+  background-color: var(--color-card-surface);
+  border: 1px solid var(--color-divider-global);
   border-radius: var(--radius-md);
-  color: var(--color-text-primary);
+  color: var(--color-primary-ink);
   padding: 12px var(--space-md);
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-semibold);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  transition: background-color var(--duration-fast) ease-out, border-color var(--duration-fast) ease-out, color var(--duration-fast) ease-out, transform var(--duration-fast) ease-out;
 }
 
 .waitlistButton:hover {
-  background-color: var(--color-bg-elevated);
-  border-color: var(--color-text-primary);
-  color: var(--color-text-primary);
+  background-color: var(--color-preview-panel);
+  border-color: var(--color-primary-ink);
+  color: var(--color-primary-ink);
   transform: translateY(-1px);
 }
 
@@ -288,14 +288,14 @@
   text-align: center;
   width: 100%;
   padding: 16px;
-  background-color: var(--color-green-bg);
-  border: 1px solid var(--color-green);
+  background-color: var(--color-context-surface);
+  border: 1px solid var(--color-context-label);
   border-radius: var(--radius-md);
-  color: var(--color-green);
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-semibold);
-  animation: fadeIn var(--duration-fast) var(--ease-out);
+  color: var(--color-context-label);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  animation: fadeIn var(--duration-fast) ease-out;
   line-height: 1.5;
 }
 

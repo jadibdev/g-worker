@@ -5,22 +5,22 @@
 }
 
 .pill {
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
+  font-family: var(--font-sans);
+  font-size: 14px;
   padding: var(--space-xs) var(--space-md);
   border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-tertiary);
-  transition: all var(--duration-fast) var(--ease-out);
+  border: 1px solid var(--color-divider-global);
+  color: var(--color-system-gray);
+  transition: all var(--duration-fast) ease-out;
 }
 
 .pill:hover {
-  color: var(--color-text-secondary);
-  border-color: var(--color-text-secondary);
+  color: var(--color-muted-copy);
+  border-color: var(--color-muted-copy);
 }
 
 .pill.selected {
   border-color: var(--color-text-accent);
-  color: var(--color-text-primary);
+  color: var(--color-primary-ink);
   background-color: transparent;
 }

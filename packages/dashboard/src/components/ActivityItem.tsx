@@ -5,13 +5,16 @@ import { submitPositiveFeedback, submitCorrectionRule } from '../app/actions';
 export type CategoryType = 'LEAD' | 'SUPPORT' | 'INQUIRY' | 'INTERNAL' | 'NEWSLETTER' | 'UNKNOWN' | 'SUCCESS' | 'SYSTEM';
 
 interface ActivityItemProps {
-  id: number;
+  id: string | number;
   category: CategoryType;
   description: string;
   timestamp: string;
+  body?: string;
+  draftBody?: string;
+  subject?: string;
 }
 
-export default function ActivityItem({ id, category, description, timestamp }: ActivityItemProps) {
+export default function ActivityItem({ id, category, description, timestamp, body, draftBody, subject }: ActivityItemProps) {
   const [isCorrecting, setIsCorrecting] = useState(false);
   const [correction, setCorrection] = useState('');
   const [status, setStatus] = useState<'idle' | 'saved'>('idle');
@@ -22,13 +25,20 @@ export default function ActivityItem({ id, category, description, timestamp }: A
     setIsApproved(true);
   };
 
+  const [isSavingRule, setIsSavingRule] = useState(false);
+
   const handleSaveCorrection = async () => {
     if (!correction.trim()) return;
-    await submitCorrectionRule(id, correction);
-    setIsCorrecting(false);
-    setCorrection('');
-    setStatus('saved');
-    setTimeout(() => setStatus('idle'), 2000);
+    setIsSavingRule(true);
+    try {
+      await submitCorrectionRule(id, correction);
+      setIsCorrecting(false);
+      setCorrection('');
+      setStatus('saved');
+      setTimeout(() => setStatus('idle'), 2000);
+    } finally {
+      setIsSavingRule(false);
+    }
   };
 
   return (
@@ -54,11 +64,16 @@ export default function ActivityItem({ id, category, description, timestamp }: A
             <span className={styles.savedBadge}>✓ Saved</span>
           ) : (
             <>
-              <button className={`${styles.pillBtn} ${styles.approve}`} onClick={handlePositive} title="Approve draft">
-                ✓ Approve
+              <button className={`${styles.pillBtn} ${styles.approve}`} onClick={async () => {
+                const { approveAndSendDraft } = await import('../app/actions');
+                await approveAndSendDraft(id);
+                setStatus('saved');
+                setTimeout(() => setStatus('idle'), 2000);
+              }} title="Approve and Send">
+                ✓ Approve & Send
               </button>
-              <button className={`${styles.pillBtn} ${styles.teach}`} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach worker">
-                🎓 Teach Worker
+              <button className={`${styles.pillBtn} ${styles.teach}`} onClick={() => setIsCorrecting(!isCorrecting)} title="Review Draft">
+                📝 Review Draft
               </button>
             </>
           )}
@@ -70,20 +85,42 @@ export default function ActivityItem({ id, category, description, timestamp }: A
 
       {isCorrecting && (
         <div className={styles.correctionBox}>
+          {body && (
+            <div style={{ marginBottom: '16px', padding: '12px', background: '#f8fafc', borderRadius: '4px', fontSize: '14px' }}>
+              <strong>Original Email:</strong>
+              <div style={{ marginTop: '8px', whiteSpace: 'pre-wrap', color: '#475569' }}>{body}</div>
+            </div>
+          )}
+          {draftBody && (
+            <div style={{ marginBottom: '16px', padding: '12px', background: '#e0f2fe', borderRadius: '4px', fontSize: '14px' }}>
+              <strong>Proposed Draft:</strong>
+              <div style={{ marginTop: '8px', whiteSpace: 'pre-wrap', color: '#0369a1' }}>{draftBody}</div>
+            </div>
+          )}
           <textarea
             className={styles.input}
-            placeholder="What should the worker know for next time? (e.g. 'Always offer a 10% discount to commercial leads')"
+            placeholder="Provide feedback on this draft. E.g. 'Always offer a 10% discount to commercial leads'"
             value={correction}
             onChange={(e) => setCorrection(e.target.value)}
             rows={2}
           />
           <div className={styles.correctionActions}>
-            <button className={styles.btnCancel} onClick={() => setIsCorrecting(false)}>Cancel</button>
-            <button className={styles.btnSave} onClick={handleSaveCorrection}>Save Rule</button>
+            <button className={styles.btnCancel} onClick={() => setIsCorrecting(false)} disabled={isSavingRule}>Cancel</button>
+            <button className={styles.btnSave} onClick={handleSaveCorrection} disabled={isSavingRule}>
+              {isSavingRule ? (
+                <>
+                  <svg className={styles.spinner} viewBox="0 0 24 24">
+                    <circle className={styles.spinnerCircle} cx="12" cy="12" r="10" fill="none" strokeWidth="3" />
+                  </svg>
+                  Saving...
+                </>
+              ) : (
+                'Save Rule'
+              )}
+            </button>
           </div>
         </div>
       )}
     </div>
   );
 }
-
