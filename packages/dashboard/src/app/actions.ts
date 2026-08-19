@@ -579,11 +579,42 @@ export async function forceProcessRecentEmail() {
   const gemini = new GeminiClient();
   const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
   
-  const isDraft = analysis.isActionable && (analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true);
+  let action = analysis.isActionable && (analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true) ? 'draft' : 'amber';
 
-  if (isDraft) {
+  const attachments: any[] = [];
+  const missingAttachments: string[] = [];
+
+  if (action === 'draft') {
+    for (const filename of (analysis.attachments || [])) {
+      const fileItem = (client.cabinet || []).find((i: any) => 
+        i.name.toLowerCase() === filename.toLowerCase() || 
+        i.name.toLowerCase().startsWith(filename.toLowerCase())
+      );
+      
+      if (fileItem) {
+        const cabinetStore = new CabinetStore();
+        const fileBuffer = await cabinetStore.downloadFile(userId, fileItem.storageName);
+        if (fileBuffer) {
+          attachments.push({ filename: fileItem.name, contentType: GmailUtils.getMimeType(fileItem.name), base64Data: fileBuffer.toString('base64') });
+        } else {
+          missingAttachments.push(filename);
+        }
+      } else {
+        missingAttachments.push(filename);
+      }
+    }
+
+    if (missingAttachments.length > 0) {
+      console.log(`⚠️ Overriding to Amber Card: AI requested attachments not found in cabinet: ${missingAttachments.join(', ')}`);
+      action = 'amber';
+      analysis.missingContext = `I intended to attach these files but couldn't find them in the cabinet: ${missingAttachments.join(', ')}. Please upload them or provide the information.`;
+      analysis.requirements = missingAttachments;
+    }
+  }
+
+  if (action === 'draft') {
     // 4. Create the real draft in Gmail
-    const rawMessage = GmailUtils.makeEmail(fromEmail, 'me', subject, analysis.draftResponse || "", rfcMessageId, []);
+    const rawMessage = GmailUtils.makeEmail(fromEmail, 'me', subject, analysis.draftResponse || "", rfcMessageId, attachments);
     const draftRes = await gmail.users.drafts.create({
       userId: 'me',
       requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
@@ -612,7 +643,8 @@ export async function forceProcessRecentEmail() {
       id: `amber_${emailData.threadId}`,
       type: 'context_needed',
       category: analysis.category?.toUpperCase() || 'INFO',
-      description: analysis.missingContext || "Worker needs clarification before drafting.",
+      description: `Context needed for "${subject}"`,
+      missingContext: analysis.missingContext || "Worker needs clarification before drafting.",
       requirements: analysis.requirements || [],
       sender: from,
       subject,
