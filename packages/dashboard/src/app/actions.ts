@@ -311,7 +311,11 @@ export async function submitContextRule(activityId: string | number, ruleText: s
           // Avoid duplicating files already attached
           if (attachments.some(a => a.filename === filename)) continue;
           
-          const fileItem = (client.cabinet || []).find((i: any) => i.name === filename);
+          const fileItem = (client.cabinet || []).find((i: any) => 
+            i.name.toLowerCase() === filename.toLowerCase() || 
+            i.name.toLowerCase().startsWith(filename.toLowerCase())
+          );
+          
           if (fileItem) {
             try {
               const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
@@ -325,7 +329,11 @@ export async function submitContextRule(activityId: string | number, ruleText: s
               }
             } catch (err: any) {
               console.error(`[submitContextRule] AI Attachment failed:`, err.message);
+              throw new Error(`Failed to attach ${filename}`);
             }
+          } else {
+            console.error(`[submitContextRule] AI requested missing attachment: ${filename}`);
+            throw new Error(`AI requested to attach '${filename}' but it wasn't found in your cabinet.`);
           }
         }
 

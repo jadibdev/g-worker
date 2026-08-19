@@ -204,15 +204,35 @@ export async function processEmail(emailData, client, deps = {}) {
 
   if (action === 'draft') {
     const attachments = [];
+    const missingAttachments = [];
+    
     for (const filename of (analysis.attachments || [])) {
-      const fileItem = (client.cabinet || []).find(i => i.name === filename);
+      const fileItem = (client.cabinet || []).find(i => 
+        i.name.toLowerCase() === filename.toLowerCase() || 
+        i.name.toLowerCase().startsWith(filename.toLowerCase())
+      );
+      
       if (fileItem) {
         const fileBuffer = await c.downloadFile(userId, fileItem.storageName);
         if (fileBuffer) {
-          attachments.push({ filename, contentType: GmailUtils.getMimeType(filename), base64Data: fileBuffer.toString('base64') });
+          attachments.push({ filename: fileItem.name, contentType: GmailUtils.getMimeType(fileItem.name), base64Data: fileBuffer.toString('base64') });
+        } else {
+          missingAttachments.push(filename);
         }
+      } else {
+        missingAttachments.push(filename);
       }
     }
+
+    if (missingAttachments.length > 0) {
+      console.log(`⚠️ Overriding to Amber Card: AI requested attachments not found in cabinet: ${missingAttachments.join(', ')}`);
+      action = 'amber';
+      analysis.missingContext = `I intended to attach these files but couldn't find them in the cabinet: ${missingAttachments.join(', ')}. Please upload them or provide the information.`;
+      analysis.requirements = missingAttachments;
+    }
+  }
+
+  if (action === 'draft') {
 
     const rawMessage = GmailUtils.makeEmail(fromEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
     const draftRes = await g.users.drafts.create({
