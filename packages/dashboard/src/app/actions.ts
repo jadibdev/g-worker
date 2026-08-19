@@ -192,7 +192,7 @@ export async function saveBusinessContext(businessContext: any) {
   revalidatePath('/');
 }
 
-export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
+export async function submitContextRule(activityId: string | number, ruleText: string, fileIds: string[] = []) {
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   const client = await store.getClientWithActivities(userId) as any;
@@ -390,7 +390,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
   revalidatePath('/');
 }
 
-export async function submitPositiveFeedback(activityId: number) {
+export async function submitPositiveFeedback(activityId: string | number) {
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   // Positive signals can be logged for future reinforcement training or analytics
@@ -398,7 +398,7 @@ export async function submitPositiveFeedback(activityId: number) {
   revalidatePath('/');
 }
 
-export async function submitCorrectionRule(activityId: number, ruleText: string) {
+export async function submitCorrectionRule(activityId: string | number, ruleText: string) {
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   const client = await store.getClientWithActivities(userId) as any;

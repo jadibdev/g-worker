@@ -2,9 +2,17 @@ import { useState, useRef } from 'react';
 import styles from '../styles/components/context-request.module.css';
 import { submitContextRule } from '../app/actions';
 
+interface CabinetItem {
+  id: string;
+  name: string;
+  type: string;
+  storageName: string;
+  createdAt: string;
+}
+
 interface ContextRequestCardProps {
   activity: {
-    id: number;
+    id: string | number;
     category: string;
     description: string;
     missingContext: string;

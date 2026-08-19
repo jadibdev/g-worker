@@ -9,6 +9,7 @@ interface ThreadActivity {
   description: string;
   timestamp: string;
   type?: string;
+  status?: string;
   missingContext?: string;
   requirements?: string[];
   sender?: string;
