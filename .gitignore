@@ -13,3 +13,5 @@ client_secret_*.json
 logs.txt
 logs.json
 
+
+.firebase/

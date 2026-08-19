@@ -270,7 +270,7 @@ export async function processEmail(emailData, client, deps = {}) {
     let missingContextMessage = analysis.missingContext;
     const categoryUpper = (analysis.category || '').toUpperCase();
 
-    if (!missingContextMessage || missingContextMessage === "null") {
+    if (!missingContextMessage) {
       missingContextMessage = "I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?";
     }
 
@@ -396,17 +396,20 @@ export async function scanInbox(userId = "default-user") {
       continue;
     }
 
-    const msgData = await gmail.users.messages.get({ userId: 'me', id: msg.id, format: 'full' });
-    const emailData = msgData.data;
+    try {
+      const msgData = await gmail.users.messages.get({ userId: 'me', id: msg.id, format: 'full' });
+      const emailData = msgData.data;
 
-    console.log(`DEBUG: calling processEmail for ${msg.id}`);
-    await processEmail(emailData, client, { gmail, store, cabinet, gemini });
+      console.log(`DEBUG: calling processEmail for ${msg.id}`);
+      await processEmail(emailData, client, { gmail, store, cabinet, gemini });
+      threadsHandledThisLoop.add(msg.threadId);
+    } catch (err) {
+      console.error(`❌ Failed to process email ${msg.id}:`, err.message);
+    }
     
     // Add a short 2 second delay between messages to respect Google AI rate limits without timing out Cloud Run
     console.log("Waiting 2 seconds between messages...");
     await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    threadsHandledThisLoop.add(msg.threadId);
   }
   console.log("DEBUG: scanInbox loop finished");
 }

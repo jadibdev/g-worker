@@ -143,7 +143,13 @@ export class GeminiClient {
       const response = await result.response;
       const text = response.candidates[0].content.parts[0].text;
       const cleanText = text.replace(/```json\n?|```/g, '').trim();
-      return JSON.parse(cleanText);
+      const parsed = JSON.parse(cleanText);
+      for (const key in parsed) {
+        if (parsed[key] === "null") {
+          parsed[key] = null;
+        }
+      }
+      return parsed;
     } catch (e) {
       console.error("[VertexAI Error] Context-aware analysis failed:", e);
       if (e.response && e.response.candidates) {
