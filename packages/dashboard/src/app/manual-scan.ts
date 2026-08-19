@@ -1,4 +1,11 @@
- 
+'use server';
+
+import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils } from '@plaintextops/adk';
+import { revalidatePath } from 'next/cache';
+import { google } from 'googleapis';
+import { getUserId } from '@/lib/session';
+
+const store = new ClientStore();
 
 export async function forceProcessRecentEmail() {
   console.log("=== FORCING RECENT EMAIL PROCESS VIA DASHBOARD ===");
