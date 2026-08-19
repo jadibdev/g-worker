@@ -233,37 +233,78 @@ export async function processEmail(emailData, client, deps = {}) {
   }
 
   if (action === 'draft') {
-
-    const rawMessage = GmailUtils.makeEmail(fromEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
-    const draftRes = await g.users.drafts.create({
-      userId: 'me',
-      requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
+    console.log("Evaluating draft...");
+    const evalResult = await gem.evaluateDraft({
+        originalEmail: bodyText,
+        draftResponse: analysis.draftResponse,
+        context: fullPrompt,
+        attachments: attachments.map(a => a.filename)
     });
 
-    await s.addPendingDraft(userId, {
-      draftId: draftRes.data.id,
-      messageId: draftRes.data.message?.id,
-      threadId: emailData.threadId,
-      subject,
-      rfcMessageId
-    });
-    
-    await s.incrementAnalytics(userId, 'draftsCreated');
-    await s.addActivity(userId, {
-      id: `draft_${emailData.threadId}_${Date.now()}`,
-      category: analysis.category.toUpperCase(),
-      description: `Draft created for "${subject}"`,
-      threadId: emailData.threadId,
-      sender: from,
-      subject,
-      body: bodyText,
-      draftBody: analysis.draftResponse,
-      rfcMessageId,
-      attachments: attachments.map(a => a.filename)
-    });
+    if (!evalResult.cleared) {
+        console.log(`Eval failed: ${evalResult.failed_rubric} - ${evalResult.critique}`);
+        if (evalResult.retryable) {
+            console.log("Retrying draft based on critique...");
+            const revisedAnalysis = await gem.analyzeEmailWithContext(
+                fullPrompt + `\n\n[JUDGE CRITIQUE]: The previous draft failed quality checks. Reason: ${evalResult.critique}\n\nPlease revise the draft to address this feedback.`
+            );
+            
+            const retryEval = await gem.evaluateDraft({
+                originalEmail: bodyText,
+                draftResponse: revisedAnalysis.draftResponse,
+                context: fullPrompt,
+                attachments: attachments.map(a => a.filename)
+            });
 
-    console.log(`✅ Draft Created: ${draftRes.data.id}`);
-  } else if (action === 'amber') {
+            if (!retryEval.cleared) {
+                console.log(`Retry failed: ${retryEval.failed_rubric}. Downgrading to Amber.`);
+                action = 'amber';
+                analysis.missingContext = `I attempted to draft a response but it failed quality checks: ${retryEval.critique}`;
+            } else {
+                console.log("Retry succeeded.");
+                analysis.draftResponse = revisedAnalysis.draftResponse;
+            }
+        } else {
+            console.log("Terminal failure. Downgrading to Amber.");
+            action = 'amber';
+            analysis.missingContext = `I couldn't write a safe draft because it failed quality checks (${evalResult.failed_rubric}): ${evalResult.critique}`;
+        }
+    }
+
+    if (action === 'draft') {
+      const rawMessage = GmailUtils.makeEmail(fromEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
+      const draftRes = await g.users.drafts.create({
+        userId: 'me',
+        requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
+      });
+
+      await s.addPendingDraft(userId, {
+        draftId: draftRes.data.id,
+        messageId: draftRes.data.message?.id,
+        threadId: emailData.threadId,
+        subject,
+        rfcMessageId
+      });
+      
+      await s.incrementAnalytics(userId, 'draftsCreated');
+      await s.addActivity(userId, {
+        id: `draft_${emailData.threadId}_${Date.now()}`,
+        category: analysis.category.toUpperCase(),
+        description: `Draft created for "${subject}"`,
+        threadId: emailData.threadId,
+        sender: from,
+        subject,
+        body: bodyText,
+        draftBody: analysis.draftResponse,
+        rfcMessageId,
+        attachments: attachments.map(a => a.filename)
+      });
+
+      console.log(`✅ Draft Created: ${draftRes.data.id}`);
+    }
+  }
+
+  if (action === 'amber') {
     // CREATE AMBER CARD
     const amberId = `amber_${emailData.threadId}`;
     

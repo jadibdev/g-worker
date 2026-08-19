@@ -131,6 +131,26 @@ export class GeminiClient {
         responseSchema: enrichSchema,
       }
     });
+
+    const evalSchema = {
+      type: "object",
+      properties: {
+        cleared: { type: "boolean", description: "True if the draft passes all checks." },
+        score: { type: "integer", description: "Score from 0 to 100." },
+        critique: { type: "string", description: "If failed, detailed reason why." },
+        failed_rubric: { type: "string", description: "The rubric that failed (e.g. Faithfulness, Tone, Relevance, Attachments)." },
+        retryable: { type: "boolean", description: "True if a rewrite could fix this (e.g. Tone). False for hallucinations/Faithfulness." }
+      },
+      required: ["cleared", "score", "critique", "retryable"]
+    };
+
+    this.evalModel = this.vertexAI.getGenerativeModel({
+      model: "gemini-1.5-pro",
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: evalSchema,
+      }
+    });
   }
 
   /**
@@ -222,6 +242,45 @@ export class GeminiClient {
     } catch (e) {
       console.error("[VertexAI Error] Domain research failed:", e.message);
       return null;
+    }
+  }
+
+  /**
+   * Evaluates a generated draft using the LLM-as-a-Judge approach.
+   */
+  async evaluateDraft({ originalEmail, draftResponse, context, attachments }) {
+    const prompt = `
+You are an expert QA editor. Evaluate the AI-generated email draft against the provided context and rules.
+
+[RULES / RUBRIC]:
+1. Faithfulness: Every factual claim in the draft MUST be traceable to the [CONTEXT]. No hallucinations.
+2. Relevance: The draft MUST directly answer the sender's inquiry.
+3. Tone: Professional, clear, no typos.
+4. Attachments: If the draft says an attachment is included, it MUST exist in the [ATTACHMENTS] list.
+
+[ORIGINAL EMAIL]:
+${originalEmail}
+
+[CONTEXT / CABINET]:
+${context}
+
+[DRAFT RESPONSE]:
+${draftResponse}
+
+[ATTACHMENTS]:
+${attachments.join(', ') || 'None'}
+
+Evaluate the draft and return the JSON evaluation.
+`;
+    try {
+      const result = await this.evalModel.generateContent(prompt);
+      const response = await result.response;
+      const text = response.candidates[0].content.parts[0].text;
+      const cleanText = text.replace(/```json\n?|```/g, '').trim();
+      return JSON.parse(cleanText);
+    } catch (e) {
+      console.error("[VertexAI Error] Eval failed:", e);
+      return { cleared: false, score: 0, critique: "Eval model failed to respond.", failed_rubric: "System", retryable: true };
     }
   }
 }
