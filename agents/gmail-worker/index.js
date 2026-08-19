@@ -258,7 +258,8 @@ export async function processEmail(emailData, client, deps = {}) {
       subject,
       body: bodyText,
       draftBody: analysis.draftResponse,
-      rfcMessageId
+      rfcMessageId,
+      attachments: attachments.map(a => a.filename)
     });
 
     console.log(`✅ Draft Created: ${draftRes.data.id}`);

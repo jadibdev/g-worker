@@ -18,6 +18,7 @@ interface ThreadActivity {
   draftBody?: string;
   threadId?: string;
   rfcMessageId?: string;
+  attachments?: string[];
 }
 
 interface EmailThreadCardProps {
@@ -206,6 +207,13 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
                       onChange={handleDraftChange}
                       rows={1}
                     />
+                    {draftActivity.attachments && draftActivity.attachments.length > 0 && (
+                      <div className={styles.attachmentsList}>
+                        {draftActivity.attachments.map((filename: string) => (
+                          <span key={filename} className={styles.attachmentPill}>📎 {filename}</span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className={styles.expansionActions}>

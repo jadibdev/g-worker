@@ -386,7 +386,8 @@ export async function submitContextRule(activityId: string | number, ruleText: s
           subject: activity.subject,
           body: activity.body,
           draftBody: analysis.draftResponse,
-          rfcMessageId: activity.rfcMessageId
+          rfcMessageId: activity.rfcMessageId,
+          attachments: attachments.map(a => a.filename)
         });
         
       }
@@ -632,7 +633,8 @@ export async function forceProcessRecentEmail() {
       subject,
       body: bodyText,
       draftBody: analysis.draftResponse || "No draft provided",
-      rfcMessageId
+      rfcMessageId,
+      attachments: attachments.map(a => a.filename)
     });
     revalidatePath('/');
     console.log("Done! Refreshed Dashboard.");
@@ -677,7 +679,22 @@ export async function approveAndSendDraft(activityId: string | number, updatedBo
 
   if (activity && activity.draftId) {
      if (updatedBody) {
-        const rawMessage = GmailUtils.makeEmail(activity.sender, 'me', activity.subject, updatedBody, activity.rfcMessageId, []);
+        const emailAttachments: any[] = [];
+        for (const filename of (activity.attachments || [])) {
+          const fileItem = (client.cabinet || []).find((i: any) => i.name === filename);
+          if (fileItem) {
+            const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
+            if (fileBuffer) {
+              emailAttachments.push({
+                filename: fileItem.name,
+                contentType: GmailUtils.getMimeType(fileItem.name),
+                base64Data: fileBuffer.toString('base64')
+              });
+            }
+          }
+        }
+        
+        const rawMessage = GmailUtils.makeEmail(activity.sender, 'me', activity.subject, updatedBody, activity.rfcMessageId, emailAttachments);
         await gmail.users.drafts.update({
           userId: 'me', id: activity.draftId, requestBody: { message: { raw: rawMessage, threadId: activity.threadId } }
         });
