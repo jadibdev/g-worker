@@ -15,6 +15,16 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 const port = process.env.PORT || 8080;
 const PUBSUB_TOPIC = process.env.GMAIL_PUBSUB_TOPIC || 'projects/plaintextops/topics/gmail-notifications';
 
+function inferRepresentationMode(email) {
+  if (!email || !email.includes('@')) return 'individual';
+  const prefix = email.split('@')[0].toLowerCase();
+  const teamPrefixes = ['info', 'sales', 'support', 'team', 'hello', 'contact', 'admin'];
+  if (teamPrefixes.includes(prefix)) {
+    return 'team';
+  }
+  return 'individual';
+}
+
 const store = new ClientStore();
 const cabinet = new CabinetStore();
 const gemini = new GeminiClient(); // MOVED OUTSIDE LOOP
@@ -193,7 +203,7 @@ export async function processEmail(emailData, client, deps = {}) {
     email: { sender: from, subject, body: bodyText },
     tone,
     cabinet: client.cabinet || [],
-    representationMode: client.representationMode || 'individual'
+    representationMode: client.representationMode || inferRepresentationMode(client.email || client.id)
   });
 
   const analysis = await gem.analyzeEmailWithContext(fullPrompt);
