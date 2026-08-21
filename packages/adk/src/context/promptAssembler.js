@@ -110,4 +110,19 @@ You should only draft a response if the email falls into a category that require
 1. CONTEXT GAPS: If the email asks about specifics (rates, dates, capabilities, technicals) not covered above, set confidenceLevel to LOW and explain exactly what you need from your boss.
     `;
   }
+
+  static assembleForTriage(email) {
+    const bodyTruncated = email.body ? (email.body.length > 500 ? email.body.substring(0, 500) + '\n...[TRUNCATED]' : email.body) : 'No body content.';
+    return `
+You are a fast email triage agent. 
+Read the following incoming email and classify it. Determine if it requires a reply from a human (isActionable).
+Newsletters, automated alerts, system receipts, and spam are NOT actionable.
+
+=== INCOMING EMAIL ===
+From: ${email.sender}
+Subject: ${email.subject}
+Body:
+${bodyTruncated}
+`;
+  }
 }

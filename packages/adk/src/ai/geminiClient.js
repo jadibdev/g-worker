@@ -12,7 +12,26 @@ export class GeminiClient {
     this.vertexAI = new VertexAI({ project: projectId, location: location });
     
     // We define a strict JSON schema for our email categorization
-    const responseSchema = {
+    const triageSchema = {
+      type: "object",
+      properties: {
+        category: { type: "string", description: "LEAD | SUPPORT | INQUIRY | NEWSLETTER | INTERNAL | SPAM" },
+        isActionable: { type: "boolean", description: "True if email requires a reply" },
+        priority: { type: "string", description: "HIGH, MEDIUM, or LOW" },
+        senderIntent: { type: "string", description: "Brief summary of what the sender wants" }
+      },
+      required: ["category", "isActionable", "priority", "senderIntent"]
+    };
+    
+    this.triageModel = this.vertexAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: triageSchema,
+      }
+    });
+
+    const draftSchema = {
       type: "object",
       properties: {
         category: {
@@ -61,11 +80,11 @@ export class GeminiClient {
       required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet", "isTransient"],
     };
 
-    this.model = this.vertexAI.getGenerativeModel({
-      model: "gemini-2.5-flash", 
+    this.draftModel = this.vertexAI.getGenerativeModel({
+      model: "gemini-2.5-pro", 
       generationConfig: {
         responseMimeType: "application/json",
-        responseSchema: responseSchema,
+        responseSchema: draftSchema,
       }
     });
 
@@ -145,7 +164,7 @@ export class GeminiClient {
     };
 
     this.evalModel = this.vertexAI.getGenerativeModel({
-      model: "gemini-1.5-pro",
+      model: "gemini-2.5-pro",
       generationConfig: {
         responseMimeType: "application/json",
         responseSchema: evalSchema,
@@ -153,13 +172,31 @@ export class GeminiClient {
     });
   }
 
+
+  /**
+   * Triages an email quickly to determine if it is actionable.
+   * @param {string} prompt 
+   */
+  async triageEmail(prompt) {
+    try {
+      const result = await this.triageModel.generateContent(prompt);
+      const response = await result.response;
+      const text = response.candidates[0].content.parts[0].text;
+      const cleanText = text.replace(/```json\n?|```/g, '').trim();
+      return JSON.parse(cleanText);
+    } catch (e) {
+      console.error("[VertexAI Error] Triage failed:", e.message);
+      return { category: "UNKNOWN", isActionable: false, priority: "LOW", senderIntent: "" };
+    }
+  }
+
   /**
    * Analyzes an email with a pre-assembled prompt
    * @param {string} prompt 
    */
-  async analyzeEmailWithContext(prompt) {
+  async draftEmailWithContext(prompt) {
     try {
-      const result = await this.model.generateContent(prompt);
+      const result = await this.draftModel.generateContent(prompt);
       const response = await result.response;
       const text = response.candidates[0].content.parts[0].text;
       const cleanText = text.replace(/```json\n?|```/g, '').trim();

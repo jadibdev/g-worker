@@ -193,8 +193,18 @@ export async function processEmail(emailData, client, deps = {}) {
   console.log(`📧 Reading: "${subject}"`);
   
   const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
+  
+  // Stage 1: Triage
+  const triagePrompt = PromptAssembler.assembleForTriage({ sender: from, subject, body: bodyText });
+  const triage = await gem.triageEmail(triagePrompt);
+  
+  if (!triage.isActionable) {
+     console.log(`[Triage] Ignored non-actionable email. Intent: ${triage.senderIntent}`);
+     return;
+  }
+  
+  // Stage 2: Draft
   const tone = client.tone || "Professional & Warm";
-
   const fullPrompt = PromptAssembler.assemble({
     userName: client.name || "The User",
     businessContext: client.businessContext,
@@ -206,11 +216,17 @@ export async function processEmail(emailData, client, deps = {}) {
     representationMode: client.representationMode || inferRepresentationMode(client.email || client.id)
   });
 
-  const analysis = await gem.analyzeEmailWithContext(fullPrompt);
+  const analysis = await gem.draftEmailWithContext(fullPrompt);
+  
+  // Merge triage data to satisfy decideAction
+  analysis.category = triage.category;
+  analysis.isActionable = triage.isActionable;
+  analysis.priority = triage.priority;
+  
   await s.incrementAnalytics(userId, 'emailsAnalyzed');
-  console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
+  console.log(`dY - AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
 
-  const action = decideAction(analysis);
+  let action = decideAction(analysis);
 
   if (action === 'draft') {
     const attachments = [];
