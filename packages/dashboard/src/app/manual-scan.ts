@@ -58,7 +58,7 @@ export async function forceProcessRecentEmail() {
 
   console.log("🤖 Generating AI Draft...");
   const gemini = new GeminiClient();
-  const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
+  const analysis = await gemini.draftEmailWithContext(fullPrompt);
   
   // 4. Save the Activity to Firestore
   if (analysis.isActionable) {
