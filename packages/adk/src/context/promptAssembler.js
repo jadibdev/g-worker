@@ -49,6 +49,7 @@ CRITICAL RULE: Never refer to the external email sender as "you". The person who
 ${biz.businessDescription || 'A business owner managing relationships and operations.'}
 Role: ${biz.role || 'Unknown'}
 Industry: ${biz.industry || 'Unknown'}
+Common Topics & Capabilities: ${(biz.commonTopics || []).join(', ') || 'None specified'}
 ${signOffLine}
 Key rules:
 ${(biz.keyInstructions || []).map(r => `- ${r}`).join('\n')}
