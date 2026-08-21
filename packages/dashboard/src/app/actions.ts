@@ -578,7 +578,7 @@ export async function forceProcessRecentEmail() {
 
   console.log("🤖 Generating AI Draft...");
   const gemini = new GeminiClient();
-  const analysis = await gemini.analyzeEmailWithContext(fullPrompt);
+  const analysis = await gemini.draftEmailWithContext(fullPrompt);
   
   let action = analysis.isActionable && (analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true) ? 'draft' : 'amber';
 
