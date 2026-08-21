@@ -647,7 +647,7 @@ export async function forceProcessRecentEmail() {
       type: 'context_needed',
       category: analysis.category?.toUpperCase() || 'INFO',
       description: `Context needed for "${subject}"`,
-      missingContext: analysis.missingContext || "Worker needs clarification before drafting.",
+      missingContext: analysis.missingContext || "I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?",
       requirements: analysis.requirements || [],
       sender: from,
       subject,
