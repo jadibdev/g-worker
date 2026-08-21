@@ -248,7 +248,18 @@ export async function submitContextRule(activityId: string | number, ruleText: s
       if (!validation.isComplete) {
         console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
         
-        const updatedContextHistory = [...(activity.contextHistory || []), ruleText].filter(Boolean);
+        const fileNames = fileIds.map(id => {
+          const file = (client.cabinet || []).find((c: any) => c.id === id);
+          return file ? file.name : null;
+        }).filter(Boolean);
+        
+        let historyEntry = ruleText.trim();
+        if (fileNames.length > 0) {
+           const fileText = `Attached files: ${fileNames.join(', ')}`;
+           historyEntry = historyEntry ? `${historyEntry} (${fileText})` : fileText;
+        }
+
+        const updatedContextHistory = [...(activity.contextHistory || []), historyEntry].filter(Boolean);
 
         // OPTIMIZED: Update only the target activity document
         await store.addActivity(userId, {
