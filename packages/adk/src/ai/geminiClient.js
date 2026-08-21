@@ -77,7 +77,7 @@ export class GeminiClient {
           description: "True if the dashboard operator's input is a one-time instruction (e.g. 'just draft it anyway'), or a specific piece of context for THIS email only (e.g. 'I am free next Tuesday', 'Quote them $500', 'Tell John I will be late'). Set to false ONLY if the user is explicitly teaching you a universal, permanent business rule meant for all future emails."
         }
       },
-      required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet", "isTransient"],
+      required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet", "isTransient", "missingContext", "draftResponse"],
     };
 
     this.draftModel = this.vertexAI.getGenerativeModel({
