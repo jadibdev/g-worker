@@ -62,7 +62,7 @@ Review the USER RESPONSE and ATTACHED FILES against the PENDING REQUIREMENTS and
       cabinet: client.cabinet || []
     });
 
-    const analysis = await this.gemini.analyzeEmailWithContext(validationPrompt);
+    const analysis = await this.gemini.draftEmailWithContext(validationPrompt);
     
     return {
       isComplete: analysis.requirementsMet,

@@ -393,6 +393,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
       }
     } catch (err) {
       console.error("[submitContextRule] Re-draft failed:", err);
+      throw err;
     }
   }
 
