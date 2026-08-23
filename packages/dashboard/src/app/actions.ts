@@ -85,7 +85,14 @@ export async function getClientData(): Promise<any> {
   const userId = await getUserId();
   if (!userId) return null;
   noStore();
-  const client = await store.getClientWithActivities(userId) as any;
+  
+  let client;
+  try {
+    client = await store.getClientWithActivities(userId) as any;
+  } catch (err) {
+    console.error(`[actions.ts] getClientData error for ${userId}:`, err);
+    return { _dbError: true };
+  }
   
   if (client) {
     if (client.lastHeartbeat) {

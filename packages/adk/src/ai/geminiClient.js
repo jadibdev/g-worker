@@ -48,7 +48,7 @@ export class GeminiClient {
         },
         draftResponse: {
           type: "string",
-          description: "If actionable, draft a professional, concise reply. IMPORTANT: Never state 'I have attached my resume' or similar if the file is missing from THE CABINET. NEVER offer calendar availability unless the sender explicitly asks to meet or chat. Use professional formatting with double newlines between paragraphs, but ensure the signature block has NO blank lines between the sign-off and the name (e.g., 'Best Regards,\n[Name]' is correct, NOT 'Best Regards,\n\n[Name]'). NEVER invent or borrow initials or names not present in the user's profile.",
+          description: "If actionable, draft a professional, concise reply. IMPORTANT: When greeting the sender, do NOT use their raw display name or full company name (e.g., 'Hi Plaintext Ops Demo'). Extract a human first name if one is obvious, otherwise use a natural greeting like 'Hi there,' or just 'Hi,'. Never state 'I have attached my resume' or similar if the file is missing from THE CABINET. NEVER offer calendar availability unless the sender explicitly asks to meet or chat. Use professional formatting with double newlines between paragraphs, but ensure the signature block has NO blank lines between the sign-off and the name (e.g., 'Best Regards,\n[Name]' is correct, NOT 'Best Regards,\n\n[Name]'). NEVER invent or borrow initials or names not present in the user's profile.",
         },
         confidenceLevel: {
           type: "string",
@@ -56,7 +56,7 @@ export class GeminiClient {
         },
         missingContext: {
           type: "string",
-          description: "If confidenceLevel is LOW, explain exactly what info or FILE you need from the dashboard operator (your boss). CRITICAL VOCABULARY RULE: Always refer to the external person who sent the incoming email in the third person as 'the sender', 'the client', or by their name. NEVER refer to the external email sender as 'you'. You must address the dashboard operator (your boss) directly as 'you' (e.g., 'The client provided specs for a 20x40 pool, but to reply to them, I need you to provide our custom pricing...'). IMPORTANT: If the dashboard operator (your boss) just replied in an override box with some but not all needed items, start by acknowledging what you GOT from them. If confidenceLevel is LOW because you are unsure of the sensitivity of attaching a file, explicitly state that you have the file ready in the Cabinet but want to confirm authorization from you before sending."
+          description: "MUST BE PROVIDED. If confidenceLevel is LOW, explain exactly what info or FILE you need from the dashboard operator (your boss). If confidenceLevel is HIGH, output an empty string. CRITICAL VOCABULARY RULE: Always refer to the external person who sent the incoming email in the third person as 'the sender', 'the client', or by their name. NEVER refer to the external email sender as 'you'. You must address the dashboard operator (your boss) directly as 'you' (e.g., 'The client provided specs for a 20x40 pool, but to reply to them, I need you to provide our custom pricing...'). IMPORTANT: If the dashboard operator (your boss) just replied in an override box with some but not all needed items, start by acknowledging what you GOT from them. If confidenceLevel is LOW because you are unsure of the sensitivity of attaching a file, explicitly state that you have the file ready in the Cabinet but want to confirm authorization from you before sending."
         },
         requirements: {
           type: "array",
@@ -77,7 +77,7 @@ export class GeminiClient {
           description: "True if the dashboard operator's input is a one-time instruction (e.g. 'just draft it anyway'), or a specific piece of context for THIS email only (e.g. 'I am free next Tuesday', 'Quote them $500', 'Tell John I will be late'). Set to false ONLY if the user is explicitly teaching you a universal, permanent business rule meant for all future emails."
         }
       },
-      required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet", "isTransient"],
+      required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet", "isTransient", "missingContext"],
     };
 
     this.draftModel = this.vertexAI.getGenerativeModel({

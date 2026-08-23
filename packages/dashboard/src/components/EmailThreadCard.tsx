@@ -109,6 +109,18 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
 
   const [showEmailBody, setShowEmailBody] = useState(false);
 
+  const formatDate = (isoString?: string) => {
+    if (!isoString) return '';
+    const date = new Date(isoString);
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    }).format(date);
+  };
+
   return (
     <div className={styles.threadContainer} ref={cardRef}>
       <div className={styles.emailCard}>
@@ -116,6 +128,12 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
           <div>
             <div className={styles.emailHeader}>
               <span className={styles.sender}>FROM: {baseActivity.sender || "Unknown Sender"}</span>
+              {baseActivity.timestamp && (
+                <>
+                  <span className={styles.dotSeparator}>•</span>
+                  <span className={styles.timestamp}>{formatDate(baseActivity.timestamp)}</span>
+                </>
+              )}
             </div>
             <h3 className={styles.subject}>{baseActivity.subject || "No Subject"}</h3>
           </div>

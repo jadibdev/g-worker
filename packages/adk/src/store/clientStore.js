@@ -47,7 +47,7 @@ export class ClientStore {
       };
     } catch (err) {
       console.error(`[ClientStore] Error getting client with activities ${userId}:`, err);
-      return null;
+      throw err;
     }
   }
 

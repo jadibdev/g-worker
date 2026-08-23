@@ -49,6 +49,10 @@ export default function Home() {
 
   const fetchData = () => {
     getClientData().then(data => {
+      if (data && data._dbError) {
+        setIsLoading(false);
+        return;
+      }
       setClientData(data);
       if (data) setWorkerActive(data.workerActive ?? true);
       setIsLoading(false);

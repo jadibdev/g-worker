@@ -66,6 +66,19 @@
   text-transform: uppercase;
 }
 
+.dotSeparator {
+  color: #cbd5e1;
+  margin: 0 8px;
+  font-size: 10px;
+}
+
+.timestamp {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #94a3b8;
+  letter-spacing: 0.02em;
+}
+
 .subject {
   font-size: 18px;
   font-weight: 500;
