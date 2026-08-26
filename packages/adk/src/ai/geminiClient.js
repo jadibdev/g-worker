@@ -164,6 +164,7 @@ export class GeminiClient {
         return safeFailureResult;
       }
 
+      logTelemetry({ type: 'successful_generation', operation: operationName, model, attempt, backend: 'vertexai' });
       return parsedData;
     } catch (e) {
       const isRetryableApiError = e.status === 404 || e.status === 429 || (e.status >= 500 && e.status < 600);
