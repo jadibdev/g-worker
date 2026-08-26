@@ -200,7 +200,7 @@ async function runEvals() {
       }
     } else {
       console.log(`📡 Hitting Gemini API for ${t.id}...`);
-      result = await gemini.analyzeEmailWithContext(prompt);
+      result = await gemini.draftEmailWithContext(prompt);
       cache[t.id] = result;
     }
 

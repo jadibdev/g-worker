@@ -271,7 +271,7 @@ export async function processEmail(emailData, client, deps = {}) {
         console.log(`Eval failed: ${evalResult.failed_rubric} - ${evalResult.critique}`);
         if (evalResult.retryable) {
             console.log("Retrying draft based on critique...");
-            const revisedAnalysis = await gem.analyzeEmailWithContext(
+            const revisedAnalysis = await gem.draftEmailWithContext(
                 fullPrompt + `\n\n[JUDGE CRITIQUE]: The previous draft failed quality checks. Reason: ${evalResult.critique}\n\nPlease revise the draft to address this feedback.`
             );
             

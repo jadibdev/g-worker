@@ -24,7 +24,7 @@ describe('gmail-worker - processEmail integration tests', () => {
     };
 
     mockGemini = {
-      analyzeEmailWithContext: vi.fn().mockResolvedValue({
+      draftEmailWithContext: vi.fn().mockResolvedValue({
         category: 'LEAD',
         isActionable: true,
         confidenceLevel: 'HIGH',
@@ -79,7 +79,7 @@ describe('gmail-worker - processEmail integration tests', () => {
     // Should still mark as processed to avoid double-scans
     expect(mockStore.addProcessedMessage).toHaveBeenCalledWith('client_xyz', 'msg123');
     // But should NOT call Gemini or Gmail
-    expect(mockGemini.analyzeEmailWithContext).not.toHaveBeenCalled();
+    expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
     expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
   });
 
@@ -107,7 +107,7 @@ describe('gmail-worker - processEmail integration tests', () => {
     await processEmail(emailData, client, mockDeps);
 
     expect(mockStore.addProcessedMessage).toHaveBeenCalledWith('client_xyz', 'msg123');
-    expect(mockGemini.analyzeEmailWithContext).not.toHaveBeenCalled();
+    expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
     expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
   });
 
@@ -135,7 +135,7 @@ describe('gmail-worker - processEmail integration tests', () => {
     await processEmail(emailData, client, mockDeps);
 
     expect(mockStore.addProcessedMessage).toHaveBeenCalledWith('client_xyz', 'msg123');
-    expect(mockGemini.analyzeEmailWithContext).not.toHaveBeenCalled();
+    expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
     expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
   });
 
@@ -164,7 +164,7 @@ describe('gmail-worker - processEmail integration tests', () => {
 
     // Should return early BEFORE marking as processed or calling API
     expect(mockStore.addProcessedMessage).not.toHaveBeenCalled();
-    expect(mockGemini.analyzeEmailWithContext).not.toHaveBeenCalled();
+    expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
     expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
   });
 });

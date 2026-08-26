@@ -41,7 +41,7 @@ async function run() {
     });
     
     try {
-      const res = await gemini.analyzeEmailWithContext(prompt);
+      const res = await gemini.draftEmailWithContext(prompt);
       
       // A "pass" means the AI correctly identified it lacks context and threw an Amber Card 
       // (confidenceLevel LOW, isActionable TRUE)
