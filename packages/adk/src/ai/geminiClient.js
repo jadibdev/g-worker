@@ -166,7 +166,7 @@ export class GeminiClient {
 
       return parsedData;
     } catch (e) {
-      const isRetryableApiError = e.status === 429 || (e.status >= 500 && e.status < 600);
+      const isRetryableApiError = e.status === 404 || e.status === 429 || (e.status >= 500 && e.status < 600);
       
       if (isRetryableApiError && !isFallback) {
         logTelemetry({ type: 'api_timeout_fallback_triggered', operation: operationName, error: e.message, model, attempt, backend: 'vertexai' });
