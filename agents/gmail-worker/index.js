@@ -193,6 +193,7 @@ export async function processEmail(emailData, client, deps = {}) {
   console.log(`📧 Reading: "${subject}"`);
   
   const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
+  const inboundAttachments = GmailUtils.getAttachments(payload);
   
   // Stage 1: Triage
   const triagePrompt = PromptAssembler.assembleForTriage({ sender: from, subject, body: bodyText });
@@ -210,7 +211,8 @@ export async function processEmail(emailData, client, deps = {}) {
     businessContext: client.businessContext,
     contact: (client.contacts || {})[fromEmail],
     learnedRules: client.learnedRules || [],
-    email: { sender: from, subject, body: bodyText },
+    email: { sender: from, subject, body: bodyText, attachments: inboundAttachments },
+    workerIdentity: client.workerIdentity,
     tone,
     cabinet: client.cabinet || [],
     representationMode: client.representationMode || inferRepresentationMode(client.email || client.id)

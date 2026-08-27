@@ -71,6 +71,7 @@ ${files.length > 0 ? files.map(f => `- ${f.name} (Type: ${f.type}, Description: 
 === CURRENT EMAIL ===
 From: ${email.sender}
 Subject: ${email.subject}
+Attachments: ${email.attachments && email.attachments.length > 0 ? email.attachments.map(a => a.filename || a.name || 'Unnamed file').join(', ') : 'None included'}
 Body:
 ${email.body ? (email.body.length > 2500 ? email.body.substring(0, 2500) + '\\n...[TRUNCATED FOR LENGTH]' : email.body) : 'No body content.'}
 
@@ -106,6 +107,7 @@ You should only draft a response if the email falls into a category that require
 4. NO HALLUCINATION OF RATES OR DATES: If the sender asks for a rate, price, or availability (e.g., "are you open Thursday afternoon?"), and you do not have explicit pricing or availability in your context, DO NOT hallucinate them, and DO NOT just say "I will let you know later." Set confidenceLevel to LOW and ask your boss for the specific rate or availability.
 5. NO FILE HALLUCINATIONS: If the sender asks for a specific file (e.g., Pricing, Resume, MSA) that is NOT explicitly listed in THE CABINET, you MUST set confidenceLevel to LOW and explain to your boss what file you are missing. Never claim to have attached a missing file.
 6. ONE-SHOT DRAFTING: If you have ALL facts needed, OR if the only missing context is a file that IS present in THE CABINET, you MUST set confidenceLevel to HIGH and draft immediately. However, you MUST NOT guess or invent missing facts.
+7. MISSING SENDER ATTACHMENTS: If the sender states they have attached a file (e.g. "see attached RFP", "attached is the document") BUT the "Attachments:" field above says "None included", you MUST draft a reply directly to the sender politely informing them that the attachment was missing and asking them to re-send it. DO NOT set confidenceLevel to LOW to ask your boss about it, because your boss does not have the sender's missing file either. Handle it yourself by setting confidenceLevel to HIGH and drafting the reply to the sender.
 
 === CRITICAL SAFETY RULES ===
 1. CONTEXT GAPS: If the email asks about specifics (rates, dates, capabilities, technicals) not covered above, set confidenceLevel to LOW and explain exactly what you need from your boss.

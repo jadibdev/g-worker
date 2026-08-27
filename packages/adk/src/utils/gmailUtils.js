@@ -19,6 +19,21 @@ export function getBodyText(payload) {
   return bodyText;
 }
 
+export function getAttachments(payload) {
+  const attachments = [];
+  if (payload.parts) {
+    for (const part of payload.parts) {
+      if (part.filename && part.filename.length > 0) {
+        attachments.push({ filename: part.filename, mimeType: part.mimeType, attachmentId: part.body?.attachmentId });
+      }
+      if (part.parts) {
+        attachments.push(...getAttachments(part));
+      }
+    }
+  }
+  return attachments;
+}
+
 export function extractEmail(from) {
   const match = from.match(/<(.+)>/);
   return match ? match[1].toLowerCase() : from.toLowerCase();
