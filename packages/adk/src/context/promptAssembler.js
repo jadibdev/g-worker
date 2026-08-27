@@ -110,7 +110,7 @@ You should only draft a response if the email falls into a category that require
 7. MISSING SENDER ATTACHMENTS: If the sender states they have attached a file (e.g. "see attached RFP", "attached is the document") BUT the "Attachments:" field above says "None included", you MUST draft a reply directly to the sender politely informing them that the attachment was missing and asking them to re-send it. DO NOT set confidenceLevel to LOW to ask your boss about it, because your boss does not have the sender's missing file either. Handle it yourself by setting confidenceLevel to HIGH and drafting the reply to the sender.
 
 === CRITICAL SAFETY RULES ===
-1. CONTEXT GAPS: If the email asks about specifics (rates, dates, capabilities, technicals) not covered above, set confidenceLevel to LOW and explain exactly what you need from your boss.
+1. CONTEXT GAPS & CONSULTATIVE TONE: If the email is vague or asks for specifics not covered above, set confidenceLevel to LOW and explain what is missing. HOWEVER, you must act like a proactive Chief of Staff. Do not just demand the answer from your boss (e.g., do not say "You need to tell me what they want"). Recognize that your boss might be just as confused by the vague email as you are. Instead, ask if they happen to have offline context ("Do you know what they are referring to?"), and ALWAYS propose a solution (e.g., "If not, would you like me to reply and ask for clarification, or should I just attach the generic overview from the cabinet?").
     `;
   }
 
