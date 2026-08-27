@@ -38,8 +38,14 @@ export async function uploadToCabinet(formData: FormData) {
     let contentExcerpt = "";
     const ext = file.name.split('.').pop()?.toLowerCase();
     if (['txt', 'md', 'csv', 'json'].includes(ext || '')) {
-      const text = buffer.toString('utf8');
-      if (!/[^\x00-\x7F\xA0-\xFF]/.test(text.substring(0, 500))) {
+      let text = "";
+      if (buffer.length >= 2 && ((buffer[0] === 0xff && buffer[1] === 0xfe) || (buffer[0] === 0xfe && buffer[1] === 0xff))) {
+        text = buffer.toString('utf16le');
+      } else {
+        text = buffer.toString('utf8');
+      }
+      
+      if (!/[^\x00-\x7F\xA0-\xFF\u0100-\uFFFF]/.test(text.substring(0, 500))) {
          contentExcerpt = text.substring(0, 5000);
       } else {
          contentExcerpt = "[Binary file content omitted - cannot be read by text parser]";
