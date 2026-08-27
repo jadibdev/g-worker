@@ -105,7 +105,10 @@ export function decideAction(analysis) {
   }
 
   const isConfident = analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true;
-  if (isConfident) {
+  
+  // If the AI successfully generated a draft (even if it wants the user to review it), 
+  // we must return 'draft' so the generated draft isn't thrown away.
+  if (isConfident || (analysis.draftResponse && analysis.draftResponse.length > 20)) {
     return 'draft';
   }
   

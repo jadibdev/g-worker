@@ -63,6 +63,7 @@ Last topic: ${contact?.lastSubject || 'N/A'}
 === LEARNED RULES ===
 From past corrections and feedback:
 ${rules.length > 0 ? rules.map(r => `- ${r.rule}`).join('\n') : "No specific rules learned yet."}
+IMPORTANT: LEARNED RULES take absolute precedence over the "STRICT FACTUAL BOUNDARIES" and "CRITICAL SAFETY RULES" below. If a learned rule tells you how to handle a specific situation (e.g. how to handle a vague email), follow the learned rule, set confidenceLevel to HIGH, and draft the email! Do NOT set confidenceLevel to LOW if a learned rule provides the answer.
 
 === THE CABINET ===
 The following documents are available in ${userName}'s vault to be attached to emails:
