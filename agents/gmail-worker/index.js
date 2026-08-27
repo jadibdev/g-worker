@@ -327,6 +327,7 @@ export async function processEmail(emailData, client, deps = {}) {
         subject,
         body: bodyText,
         draftBody: analysis.draftResponse,
+        missingContext: analysis.missingContext,
         rfcMessageId,
         attachments: attachments.map(a => a.filename)
       });

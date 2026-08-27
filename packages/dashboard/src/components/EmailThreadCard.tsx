@@ -184,6 +184,11 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
 
           <div className={styles.stateWrapper}>
             <div className={styles.draftCard}>
+              {baseActivity.missingContext && (
+                <div style={{ backgroundColor: '#fff8e1', padding: '12px', borderRadius: '4px', marginBottom: '16px', border: '1px solid #ffe082', color: '#8f6a00', fontSize: '14px' }}>
+                  <strong>⚠️ AI Note:</strong> {baseActivity.missingContext}
+                </div>
+              )}
               <div className={styles.draftHeader}>
                 <span className={styles.draftLabel}>
                   {isSent ? 'DRAFT SENT • APPROVED BY YOU' : 'DRAFT PREPARED • AWAITING YOUR APPROVAL'}
