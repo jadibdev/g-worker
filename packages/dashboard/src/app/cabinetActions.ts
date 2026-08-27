@@ -34,6 +34,20 @@ export async function uploadToCabinet(formData: FormData) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
     
+    // Extract text for AI context if it's a readable format
+    let contentExcerpt = "";
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    if (['txt', 'md', 'csv', 'json'].includes(ext || '')) {
+      const text = buffer.toString('utf8');
+      if (!/[^\x00-\x7F\xA0-\xFF]/.test(text.substring(0, 500))) {
+         contentExcerpt = text.substring(0, 5000);
+      } else {
+         contentExcerpt = "[Binary file content omitted - cannot be read by text parser]";
+      }
+    } else {
+      contentExcerpt = `[File attached: ${file.name}, but content is binary (e.g. PDF/Image) and cannot be read directly.]`;
+    }
+    
     // Upload to GCS
     await cabinet.ensureBucket();
     const uploadRes = await cabinet.uploadFile(userId, storageName, buffer, file.type);
@@ -49,7 +63,8 @@ export async function uploadToCabinet(formData: FormData) {
       type,
       size: file.size,
       uploadedAt: new Date().toISOString(),
-      description: description || ""
+      description: description || "",
+      contentExcerpt
     };
 
     const currentCabinet = client.cabinet || [];

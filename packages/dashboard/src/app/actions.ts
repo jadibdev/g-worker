@@ -230,7 +230,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
       authClient.setRefreshToken(client.refreshToken);
       const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
       const gemini = new GeminiClient();
-      const guard = new ContextGuard(gemini, store);
+      const guard = new ContextGuard(gemini, store, cabinet);
 
       // 3. Validate context completeness and intent (Transient vs Rule)
       const validation = await guard.processResponse(client, activity, ruleText, fileIds);
