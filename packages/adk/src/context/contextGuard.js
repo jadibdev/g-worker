@@ -34,9 +34,15 @@ export class ContextGuard {
             
             // Only extract text from known plaintext extensions to avoid dumping binary gibberish to LLM
             if (['txt', 'md', 'csv', 'json'].includes(ext)) {
-               text = buffer.toString('utf8');
+               if (buffer.length >= 2 && ((buffer[0] === 0xff && buffer[1] === 0xfe) || (buffer[0] === 0xfe && buffer[1] === 0xff))) {
+                 text = buffer.toString('utf16le');
+               } else {
+                 text = buffer.toString('utf8');
+               }
                // Basic check for binary gibberish if it's not a text file
-               if (/[^\x00-\x7F\xA0-\xFF]/.test(text.substring(0, 500))) {
+               if (!/[^\x00-\x7F\xA0-\xFF\u0100-\uFFFF]/.test(text.substring(0, 500))) {
+                 // Keep the text
+               } else {
                  text = "[Binary file content omitted - cannot be read by text parser]";
                }
             } else {
