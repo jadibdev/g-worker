@@ -87,7 +87,12 @@ export function makeEmail(to, from, subject, message, messageId, attachments = [
     lines.push(`Content-Disposition: attachment; filename="${attachment.filename}"`);
     lines.push(`Content-Transfer-Encoding: base64`);
     lines.push('');
-    lines.push(attachment.base64Data);
+    
+    // RFC 2045 requires base64 to be wrapped at 76 characters
+    const b64 = attachment.base64Data;
+    for (let i = 0; i < b64.length; i += 76) {
+      lines.push(b64.slice(i, i + 76));
+    }
   }
 
   lines.push(`--${boundary}--`);
