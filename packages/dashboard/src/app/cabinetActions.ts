@@ -5,7 +5,6 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { getUserId } from '@/lib/session';
 
-
 const store = new ClientStore();
 const cabinet = new CabinetStore();
 
@@ -62,8 +61,9 @@ export async function uploadToCabinet(formData: FormData) {
       throw new Error(uploadRes.error);
     }
 
+    const fileId = `file_${timestamp}`;
     const cabinetItem = {
-      id: `file_${timestamp}`,
+      id: fileId,
       name: file.name,
       storageName,
       type,
@@ -73,9 +73,30 @@ export async function uploadToCabinet(formData: FormData) {
       contentExcerpt
     };
 
-    const currentCabinet = client.cabinet || [];
-    currentCabinet.push(cabinetItem);
-    await store.saveClient(userId, { cabinet: currentCabinet });
+    let currentCabinet = client.cabinet || [];
+    
+    // Auto-Archiving: check for active state name collisions (case-insensitive)
+    const activeFiles = await store.getFilesFromRegistry(userId, currentCabinet);
+    const collisionIds = activeFiles
+      .filter(f => f.name.toLowerCase() === file.name.toLowerCase())
+      .map(f => f.id);
+      
+    if (collisionIds.length > 0) {
+      currentCabinet = currentCabinet.filter(id => !collisionIds.includes(id));
+    }
+
+    currentCabinet.push(fileId);
+
+    // Transactional DB update
+    try {
+      await store.addFileToRegistry(userId, cabinetItem);
+      await store.saveClient(userId, { cabinet: currentCabinet });
+    } catch (dbErr: any) {
+      // Rollback GCS upload if database update fails
+      console.error("[uploadToCabinet] Database update failed, rolling back GCS upload:", dbErr.message);
+      await cabinet.deleteFile(userId, storageName);
+      throw new Error("Failed to save file metadata. Upload rolled back.");
+    }
 
     revalidatePath('/');
     return { success: true, item: cabinetItem };
@@ -86,7 +107,7 @@ export async function uploadToCabinet(formData: FormData) {
 }
 
 /**
- * Remove a file from the Cabinet
+ * Remove a file from the Cabinet (Soft Delete)
  */
 export async function removeFromCabinet(fileId: string) {
   const userId = await getUserId();
@@ -96,16 +117,12 @@ export async function removeFromCabinet(fileId: string) {
     if (!client) return { error: "Client not found" };
 
     const currentCabinet = client.cabinet || [];
-    const item = currentCabinet.find((i: any) => i.id === fileId);
-
-    if (!item) {
-      return { error: "File not found in Cabinet." };
+    if (!currentCabinet.includes(fileId)) {
+      return { error: "File pointer not found in Cabinet." };
     }
 
-    // Remove from GCS
-    await cabinet.deleteFile(userId, item.storageName);
-
-    const updatedCabinet = currentCabinet.filter((i: any) => i.id !== fileId);
+    // Soft delete: only remove pointer, do NOT delete from GCS or registry
+    const updatedCabinet = currentCabinet.filter((id: string) => id !== fileId);
     await store.saveClient(userId, { cabinet: updatedCabinet });
 
     revalidatePath('/');
@@ -117,11 +134,49 @@ export async function removeFromCabinet(fileId: string) {
 }
 
 /**
- * Get all files currently in the Cabinet
+ * Permanently purge a file from GCS and the Database Registry (Hard Delete)
+ * Admin / Compliance Use Only
+ */
+export async function hardDeleteFromCabinet(fileId: string) {
+  const userId = await getUserId();
+  if (!userId) return { error: "Unauthorized" };
+  try {
+    const client = await store.getClient(userId) as any;
+    if (!client) return { error: "Client not found" };
+
+    // Get the file to know its storage name
+    const fileItem = await store.getFileFromRegistry(userId, fileId);
+    if (fileItem && fileItem.storageName) {
+      await cabinet.deleteFile(userId, fileItem.storageName);
+    }
+
+    // Remove from registry
+    await store.hardDeleteFileFromRegistry(userId, fileId);
+
+    // Remove pointer if it was active
+    const currentCabinet = client.cabinet || [];
+    if (currentCabinet.includes(fileId)) {
+      const updatedCabinet = currentCabinet.filter((id: string) => id !== fileId);
+      await store.saveClient(userId, { cabinet: updatedCabinet });
+    }
+
+    revalidatePath('/');
+    return { success: true };
+  } catch (err: any) {
+    console.error("[hardDeleteFromCabinet] Error:", err.message);
+    return { error: "Failed to hard delete file." };
+  }
+}
+
+/**
+ * Get all files currently in the Active Cabinet
  */
 export async function getCabinetItems() {
   const userId = await getUserId();
   if (!userId) return [];
   const client = await store.getClient(userId) as any;
-  return client?.cabinet || [];
+  if (!client || !client.cabinet || !client.cabinet.length) return [];
+  
+  // Resolve pointers to populated metadata objects
+  return await store.getFilesFromRegistry(userId, client.cabinet);
 }
