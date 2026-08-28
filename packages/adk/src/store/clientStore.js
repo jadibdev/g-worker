@@ -1,6 +1,68 @@
 import { Firestore } from '@google-cloud/firestore';
 
 export class ClientStore {
+  // --- File Registry & Migration Methods ---
+  
+  async addFileToRegistry(userId, fileMetadata) {
+    try {
+      if (!fileMetadata || !fileMetadata.id) return;
+      await this.collection.doc(userId).collection('files').doc(fileMetadata.id).set(fileMetadata, { merge: true });
+    } catch (err) {
+      console.error(`[ClientStore] Error adding file to registry ${userId}:`, err);
+    }
+  }
+
+  async getFileFromRegistry(userId, fileId) {
+    try {
+      const doc = await this.collection.doc(userId).collection('files').doc(fileId).get();
+      return doc.exists ? doc.data() : null;
+    } catch (err) {
+      console.error(`[ClientStore] Error getting file from registry ${userId}:`, err);
+      return null;
+    }
+  }
+
+  async getFilesFromRegistry(userId, fileIds) {
+    if (!fileIds || !fileIds.length) return [];
+    try {
+      const promises = fileIds.map(id => this.getFileFromRegistry(userId, id));
+      const results = await Promise.all(promises);
+      return results.filter(f => f !== null);
+    } catch (err) {
+      console.error(`[ClientStore] Error getting files from registry ${userId}:`, err);
+      return [];
+    }
+  }
+
+  async hardDeleteFileFromRegistry(userId, fileId) {
+    try {
+      await this.collection.doc(userId).collection('files').doc(fileId).delete();
+    } catch (err) {
+      console.error(`[ClientStore] Error hard deleting file ${userId}:`, err);
+    }
+  }
+
+  async _migrateLegacyCabinet(userId, data) {
+    if (!data || !Array.isArray(data.cabinet)) return data;
+    
+    // Check if first element is an object with an 'id' instead of a string
+    const isLegacy = data.cabinet.length > 0 && typeof data.cabinet[0] === 'object' && data.cabinet[0] !== null;
+    if (!isLegacy) return data;
+    
+    console.log(`[ClientStore] Migrating legacy cabinet for ${userId}`);
+    const newCabinetIds = [];
+    for (const fileObj of data.cabinet) {
+      if (!fileObj.id) continue;
+      const fileId = fileObj.id;
+      await this.addFileToRegistry(userId, fileObj);
+      newCabinetIds.push(fileId);
+    }
+    
+    data.cabinet = newCabinetIds;
+    await this.collection.doc(userId).update({ cabinet: newCabinetIds });
+    return data;
+  }
+
   constructor() {
     const isLocal = process.env.NODE_ENV !== 'production';
     
@@ -20,7 +82,7 @@ export class ClientStore {
   async getClientMeta(userId) {
     try {
       const doc = await this.collection.doc(userId).get();
-      return doc.exists ? doc.data() : null;
+      return doc.exists ? await this._migrateLegacyCabinet(userId, doc.data()) : null;
     } catch (err) {
       console.error(`[ClientStore] Error:`, err);
       return null;
@@ -40,8 +102,9 @@ export class ClientStore {
 
       if (!doc.exists) return null;
       
+      const data = await this._migrateLegacyCabinet(userId, doc.data());
       return {
-        ...doc.data(),
+        ...data,
         id: doc.id,
         activities: activitiesSnapshot.docs.map(d => ({ id: d.id, ...d.data() }))
       };
@@ -67,7 +130,7 @@ export class ClientStore {
 
       if (!doc.exists) return null;
       
-      const data = doc.data();
+      const data = await this._migrateLegacyCabinet(userId, doc.data());
       
       return {
         ...data,
@@ -242,7 +305,8 @@ export class ClientStore {
         .where('workerActive', '==', true)
         .where('refreshToken', '!=', null)
         .get();
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const clients = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      return await Promise.all(clients.map(c => this._migrateLegacyCabinet(c.id, c)));
     } catch (err) {
       console.error(`[ClientStore] Error listing active clients:`, err.message);
       return [];
@@ -257,7 +321,8 @@ export class ClientStore {
       const snapshot = await this.collection
         .where('status', '==', 'pending_approval')
         .get();
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const clients = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      return await Promise.all(clients.map(c => this._migrateLegacyCabinet(c.id, c)));
     } catch (err) {
       console.error(`[ClientStore] Error listing pending clients:`, err.message);
       return [];
@@ -267,7 +332,8 @@ export class ClientStore {
   async listClients() {
     try {
       const snapshot = await this.collection.get();
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const clients = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      return await Promise.all(clients.map(c => this._migrateLegacyCabinet(c.id, c)));
     } catch (err) {
       console.error(`[ClientStore] Error listing clients:`, err.message);
       return [];
@@ -305,3 +371,5 @@ export class ClientStore {
     return clients.reduce((acc, c) => ({ ...acc, [c.id]: c }), {});
   }
 }
+
+
