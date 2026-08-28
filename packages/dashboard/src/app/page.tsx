@@ -17,10 +17,12 @@ import { uploadToCabinet } from './cabinetActions';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import InternBadgeModal from '../components/InternBadgeModal';
 import { getClientData, updateWorkerStatus, saveBusinessContext } from './actions';
+import { getCabinetItems } from './cabinetActions';
 
 export default function Home() {
   const [workerActive, setWorkerActive] = useState(true);
   const [clientData, setClientData] = useState<any>(null);
+  const [populatedCabinet, setPopulatedCabinet] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showBadgeModal, setShowBadgeModal] = useState(false);
   const [waitlistStatus, setWaitlistStatus] = useState<'idle' | 'submitting' | 'success'>('idle');
@@ -48,7 +50,8 @@ export default function Home() {
   };
 
   const fetchData = () => {
-    getClientData().then(data => {
+    Promise.all([getClientData(), getCabinetItems()]).then(([data, items]) => {
+      setPopulatedCabinet(items || []);
       if (data && data._dbError) {
         setIsLoading(false);
         return;
@@ -98,7 +101,7 @@ export default function Home() {
   const emailsAnalyzed = isAuthenticated ? (clientData.emailsAnalyzed || 0) : 0;
   const draftsCreated = isAuthenticated ? (clientData.draftsCreated || 0) : 0;
   const draftsSent = isAuthenticated ? (clientData.draftsSent || 0) : 0;
-  const cabinetItems = isAuthenticated ? (clientData.cabinet || []) : [];
+  const cabinetItems = isAuthenticated ? populatedCabinet : [];
 
   const trialStartedAt = isAuthenticated ? (clientData.trialStartedAt ? new Date(clientData.trialStartedAt).getTime() : 0) : 0;
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
@@ -313,3 +316,4 @@ export default function Home() {
     </div>
   );
 }
+

@@ -217,7 +217,7 @@ export async function processEmail(emailData, client, deps = {}) {
     email: { sender: from, subject, body: bodyText, attachments: inboundAttachments },
     workerIdentity: client.workerIdentity,
     tone,
-    cabinet: client.cabinet || [],
+    cabinet: (await s.getFilesFromRegistry(userId, client.cabinet || [])) || [],
     representationMode: client.representationMode || inferRepresentationMode(client.email || client.id)
   });
 
@@ -808,3 +808,4 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 export { server };
+
