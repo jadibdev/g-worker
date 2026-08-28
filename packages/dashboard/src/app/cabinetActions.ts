@@ -82,7 +82,7 @@ export async function uploadToCabinet(formData: FormData) {
       .map(f => f.id);
       
     if (collisionIds.length > 0) {
-      currentCabinet = currentCabinet.filter(id => !collisionIds.includes(id));
+      currentCabinet = currentCabinet.filter((id: string) => !collisionIds.includes(id));
     }
 
     currentCabinet.push(fileId);
@@ -180,3 +180,4 @@ export async function getCabinetItems() {
   // Resolve pointers to populated metadata objects
   return await store.getFilesFromRegistry(userId, client.cabinet);
 }
+
