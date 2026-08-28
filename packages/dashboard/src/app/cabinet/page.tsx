@@ -6,15 +6,18 @@ import Cabinet from '../../components/Cabinet';
 import StatusDot from '../../components/StatusDot';
 import styles from '../../styles/pages/home.module.css'; // Reuse home styles for header
 import { getMetadata, updateWorkerStatus } from '../actions';
+import { getCabinetItems } from '../cabinetActions';
 
 export default function CabinetPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [workerActive, setWorkerActive] = useState(true);
   const [clientData, setClientData] = useState<any>(null);
+  const [populatedCabinet, setPopulatedCabinet] = useState<any[]>([]);
 
   const fetchData = () => {
-    getMetadata().then(data => {
+    Promise.all([getMetadata(), getCabinetItems()]).then(([data, items]) => {
+      setPopulatedCabinet(items || []);
       setClientData(data);
       if (data && data.refreshToken) {
         setIsAuthenticated(true);
@@ -37,7 +40,7 @@ export default function CabinetPage() {
 
   if (isLoading) return <div className={styles.layout}></div>;
 
-  const cabinetItems = isAuthenticated ? (clientData.cabinet || []) : [];
+  const cabinetItems = isAuthenticated ? populatedCabinet : [];
 
   const draftsCreated = clientData?.draftsCreated || 0;
   const trialStartedAt = clientData?.trialStartedAt ? new Date(clientData.trialStartedAt).getTime() : 0;
@@ -70,3 +73,4 @@ export default function CabinetPage() {
     </div>
   );
 }
+
