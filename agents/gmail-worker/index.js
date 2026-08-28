@@ -238,7 +238,7 @@ export async function processEmail(emailData, client, deps = {}) {
     const missingAttachments = [];
     
     for (const filename of (analysis.attachments || [])) {
-      const fileItem = (client.cabinet || []).find(i => 
+      const fileItem = [...(client.cabinet || [])].reverse().find(i => 
         i.name.toLowerCase() === filename.toLowerCase() || 
         i.name.toLowerCase().startsWith(filename.toLowerCase())
       );
