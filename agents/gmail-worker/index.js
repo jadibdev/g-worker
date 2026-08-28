@@ -237,21 +237,25 @@ export async function processEmail(emailData, client, deps = {}) {
     const attachments = [];
     const missingAttachments = [];
     
-    for (const filename of (analysis.attachments || [])) {
-      const fileItem = [...(client.cabinet || [])].reverse().find(i => 
-        i.name.toLowerCase() === filename.toLowerCase() || 
-        i.name.toLowerCase().startsWith(filename.toLowerCase())
-      );
+    for (const uuid of (analysis.attachment_uuids || [])) {
+      // Enforce Active State Security Lock
+      if (!(client.cabinet || []).includes(uuid)) {
+        console.warn(`[Security Lock] AI attempted to attach inactive or hallucinated UUID: ${uuid}`);
+        missingAttachments.push(`[Invalid UUID Requested: ${uuid}]`);
+        continue;
+      }
+      
+      const fileItem = await s.getFileFromRegistry(userId, uuid);
       
       if (fileItem) {
         const fileBuffer = await c.downloadFile(userId, fileItem.storageName);
         if (fileBuffer) {
           attachments.push({ filename: fileItem.name, contentType: GmailUtils.getMimeType(fileItem.name), base64Data: fileBuffer.toString('base64') });
         } else {
-          missingAttachments.push(filename);
+          missingAttachments.push(fileItem.name);
         }
       } else {
-        missingAttachments.push(filename);
+        missingAttachments.push(`[Metadata missing for ${uuid}]`);
       }
     }
 
