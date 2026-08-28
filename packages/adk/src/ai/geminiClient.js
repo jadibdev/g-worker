@@ -59,7 +59,7 @@ const draftSchema = {
     requirementsMet: {
       type: "boolean",
     },
-    attachments: {
+    attachment_uuids: {
       type: "array",
       items: { type: "string" }
     },
@@ -287,3 +287,4 @@ Evaluate the draft and return the JSON evaluation.
     });
   }
 }
+
