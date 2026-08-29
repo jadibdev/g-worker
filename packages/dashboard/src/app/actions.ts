@@ -591,7 +591,7 @@ export async function forceProcessRecentEmail() {
     learnedRules: client.learnedRules || [],
     email: { sender: from, subject, body: bodyText },
     tone,
-    cabinet: client.cabinet || [],
+    cabinet: await store.getFilesFromRegistry(userId, client.cabinet || []),
     representationMode: client.representationMode || 'individual'
   });
 
@@ -605,22 +605,22 @@ export async function forceProcessRecentEmail() {
   const missingAttachments: string[] = [];
 
   if (action === 'draft') {
-    for (const filename of (analysis.attachments || [])) {
-      const fileItem = (client.cabinet || []).find((i: any) => 
-        i.name.toLowerCase() === filename.toLowerCase() || 
-        i.name.toLowerCase().startsWith(filename.toLowerCase())
-      );
-      
+    for (const uuid of (analysis.attachment_uuids || [])) {
+      if (!(client.cabinet || []).includes(uuid)) {
+        missingAttachments.push(`[Invalid UUID Requested: ${uuid}]`);
+        continue;
+      }
+      const fileItem = await store.getFileFromRegistry(userId, uuid);
       if (fileItem) {
         const cabinetStore = new CabinetStore();
         const fileBuffer = await cabinetStore.downloadFile(userId, fileItem.storageName);
         if (fileBuffer) {
           attachments.push({ filename: fileItem.name, contentType: GmailUtils.getMimeType(fileItem.name), base64Data: fileBuffer.toString('base64') });
         } else {
-          missingAttachments.push(filename);
+          missingAttachments.push(fileItem.name);
         }
       } else {
-        missingAttachments.push(filename);
+        missingAttachments.push(`[Metadata missing for ${uuid}]`);
       }
     }
 
@@ -699,8 +699,9 @@ export async function approveAndSendDraft(activityId: string | number, updatedBo
   if (activity && activity.draftId) {
      if (updatedBody) {
         const emailAttachments: any[] = [];
+        const populatedCabinet = await store.getFilesFromRegistry(userId, client.cabinet || []);
         for (const filename of (activity.attachments || [])) {
-          const fileItem = (client.cabinet || []).find((i: any) => i.name === filename);
+          const fileItem = populatedCabinet.find((i: any) => i.name === filename);
           if (fileItem) {
             const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
             if (fileBuffer) {
