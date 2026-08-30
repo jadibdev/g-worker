@@ -255,8 +255,9 @@ export async function submitContextRule(activityId: string | number, ruleText: s
       if (!validation.isComplete) {
         console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
         
+        const populatedCabinet = await store.getFilesFromRegistry(userId, client.cabinet || []);
         const fileNames = fileIds.map(id => {
-          const file = (client.cabinet || []).find((c: any) => c.id === id);
+          const file = populatedCabinet.find((c: any) => c.id === id);
           return file ? file.name : null;
         }).filter(Boolean);
         
@@ -290,7 +291,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
         const pendingReqs = activity.requirements || [];
         
         for (const req of pendingReqs) {
-          const match = (client.cabinet || []).find((f: any) => 
+          const match = populatedCabinet.find((f: any) => 
             f.name.toLowerCase().includes(req.toLowerCase()) || 
             f.type.toLowerCase().includes(req.toLowerCase())
           );
@@ -304,7 +305,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
         const allFileIds = Array.from(new Set([...fileIds, ...autoFileIds]));
 
         for (const fId of allFileIds) {
-          const fileItem = (client.cabinet || []).find((i: any) => i.id === fId);
+          const fileItem = populatedCabinet.find((i: any) => i.id === fId);
           if (fileItem) {
             try {
               const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
@@ -323,18 +324,17 @@ export async function submitContextRule(activityId: string | number, ruleText: s
         }
 
         // --- NEW: AI-DETECTED ATTACHMENTS ---
-        // Ensure any files the AI wanted to attach (returned in analysis.attachments) are also attached
-        const aiAttachments = analysis.attachments || [];
-        for (const filename of aiAttachments) {
-          // Avoid duplicating files already attached
-          if (attachments.some(a => a.filename === filename)) continue;
+        const aiAttachments = analysis.attachment_uuids || [];
+        for (const uuid of aiAttachments) {
+          if (!(client.cabinet || []).includes(uuid)) {
+            console.error(`[submitContextRule] AI requested invalid UUID: ${uuid}`);
+            throw new Error(`AI requested an attachment not found in your cabinet.`);
+          }
           
-          const fileItem = (client.cabinet || []).find((i: any) => 
-            i.name.toLowerCase() === filename.toLowerCase() || 
-            i.name.toLowerCase().startsWith(filename.toLowerCase())
-          );
+          const fileItem = await store.getFileFromRegistry(userId, uuid);
           
           if (fileItem) {
+            if (attachments.some(a => a.filename === fileItem.name)) continue;
             try {
               const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
               if (fileBuffer) {
@@ -347,11 +347,11 @@ export async function submitContextRule(activityId: string | number, ruleText: s
               }
             } catch (err: any) {
               console.error(`[submitContextRule] AI Attachment failed:`, err.message);
-              throw new Error(`Failed to attach ${filename}`);
+              throw new Error(`Failed to attach ${fileItem.name}`);
             }
           } else {
-            console.error(`[submitContextRule] AI requested missing attachment: ${filename}`);
-            throw new Error(`AI requested to attach '${filename}' but it wasn't found in your cabinet.`);
+            console.error(`[submitContextRule] AI requested missing attachment metadata: ${uuid}`);
+            throw new Error(`AI requested an attachment whose metadata is missing.`);
           }
         }
 
