@@ -252,10 +252,11 @@ export async function submitContextRule(activityId: string | number, ruleText: s
       }
 
       // 5. If requirements are NOT met (and no override), update the card and stop
+      const populatedCabinet = await store.getFilesFromRegistry(userId, client.cabinet || []);
+      
       if (!validation.isComplete) {
         console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
         
-        const populatedCabinet = await store.getFilesFromRegistry(userId, client.cabinet || []);
         const fileNames = fileIds.map(id => {
           const file = populatedCabinet.find((c: any) => c.id === id);
           return file ? file.name : null;
@@ -737,3 +738,4 @@ export async function approveAndSendDraft(activityId: string | number, updatedBo
      revalidatePath('/');
   }
 }
+
