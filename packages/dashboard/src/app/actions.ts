@@ -237,18 +237,18 @@ export async function submitContextRule(activityId: string | number, ruleText: s
       const analysis = validation.analysis;
 
       // 4. Save as a PERMANENT rule only if the AI says it's not a one-time override
-      if (!validation.isTransient) {
+      if (!validation.isTransient && finalRule.trim()) {
         const learnedRules = client.learnedRules || [];
         learnedRules.push({
           id: `rule_${Date.now()}`,
-          createdAt: new Date().toISOString(),
           rule: finalRule,
+          createdAt: new Date().toISOString(),
           source: "user_amber_card_response"
         });
         await store.saveClient(userId, { learnedRules });
         console.log(`[submitContextRule] Saved permanent rule: ${finalRule}`);
       } else {
-        console.log(`[submitContextRule] Detected transient override. Not saving as rule.`);
+        console.log(`[submitContextRule] Detected transient override or empty text. Not saving as rule.`);
       }
 
       // 5. If requirements are NOT met (and no override), update the card and stop

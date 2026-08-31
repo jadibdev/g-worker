@@ -20,7 +20,8 @@ export class ContextGuard {
    */
   async processResponse(client, activity, userInput, fileIds = []) {
     // Get attached files from the cabinet
-    const attachedFiles = (client.cabinet || []).filter(f => fileIds.includes(f.id));
+    const populatedCabinet = await this.store.getFilesFromRegistry(client.id, client.cabinet || []);
+    const attachedFiles = populatedCabinet.filter(f => fileIds.includes(f.id));
     const attachedFileNames = attachedFiles.map(f => f.name);
 
     let attachedFilesContext = "";
