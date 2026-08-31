@@ -107,4 +107,61 @@ describe('GeminiClient Contract Tests', () => {
         // Bounded to exactly 1 retry (total 2 attempts)
         expect(generateContentMock).toHaveBeenCalledTimes(2);
     });
+
+    describe('Structured Outputs Enforcement', () => {
+        it('draftEmailWithContext passes draftSchema in config.responseSchema with responseMimeType application/json', async () => {
+            const validDraftResponse = {
+                category: "LEAD",
+                isActionable: true,
+                priority: "HIGH",
+                draftResponse: "Hi John,\n\nThanks for reaching out.\n\nBest regards,\nAlice",
+                confidenceLevel: "HIGH",
+                missingContext: "",
+                requirements: [],
+                requirementsMet: true,
+                attachment_uuids: ["uuid-doc-123"],
+                isTransient: false
+            };
+
+            generateContentMock.mockResolvedValue({
+                candidates: [
+                    { content: { parts: [{ text: JSON.stringify(validDraftResponse) }] } }
+                ],
+                text: JSON.stringify(validDraftResponse)
+            });
+
+            const res = await client.draftEmailWithContext("test draft prompt");
+            expect(res).toEqual(validDraftResponse);
+
+            expect(generateContentMock).toHaveBeenCalledTimes(1);
+            const callConfig = generateContentMock.mock.calls[0][0];
+            expect(callConfig.model).toBe('gemini-3.1-pro-preview');
+            expect(callConfig.config.responseMimeType).toBe("application/json");
+            expect(callConfig.config.responseSchema).toBeDefined();
+            expect(callConfig.config.responseSchema.properties).toHaveProperty('attachment_uuids');
+            expect(callConfig.config.responseSchema.required).toContain('category');
+            expect(callConfig.config.responseSchema.required).toContain('confidenceLevel');
+            expect(callConfig.config.responseSchema.required).toContain('requirementsMet');
+        });
+
+        it('draftEmailWithContext does not retry on schema validation failure and returns safe failure result', async () => {
+            const invalidDraftMissingRequired = {
+                category: "LEAD"
+                // Missing isActionable, priority, confidenceLevel, requirementsMet, isTransient, missingContext
+            };
+
+            generateContentMock.mockResolvedValue({
+                candidates: [
+                    { content: { parts: [{ text: JSON.stringify(invalidDraftMissingRequired) }] } }
+                ],
+                text: JSON.stringify(invalidDraftMissingRequired)
+            });
+
+            const res = await client.draftEmailWithContext("test draft prompt");
+            expect(res.category).toBe("UNKNOWN");
+            expect(res.confidenceLevel).toBe("LOW");
+            expect(res.requirementsMet).toBe(false);
+            expect(generateContentMock).toHaveBeenCalledTimes(1); // No retries on schema failure
+        });
+    });
 });

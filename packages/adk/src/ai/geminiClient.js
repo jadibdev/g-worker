@@ -14,7 +14,7 @@ function logTelemetry(data) {
   console.log(JSON.stringify(data));
 }
 
-const triageSchema = {
+export const triageSchema = {
   type: "object",
   properties: {
     category: { type: "string", description: "LEAD | SUPPORT | INQUIRY | NEWSLETTER | INTERNAL | SPAM" },
@@ -25,7 +25,7 @@ const triageSchema = {
   required: ["category", "isActionable", "priority", "senderIntent"]
 };
 
-const draftSchema = {
+export const draftSchema = {
   type: "object",
   properties: {
     category: {
@@ -70,7 +70,7 @@ const draftSchema = {
   required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet", "isTransient", "missingContext"],
 };
 
-const contextSchema = {
+export const contextSchema = {
   type: "object",
   properties: {
     businessDescription: { type: "string" },
@@ -85,7 +85,7 @@ const contextSchema = {
   required: ["businessDescription", "role", "confidenceScore"],
 };
 
-const ruleSchema = {
+export const ruleSchema = {
   type: "object",
   properties: {
     generalizedRule: { type: "string" },
@@ -93,7 +93,7 @@ const ruleSchema = {
   required: ["generalizedRule"],
 };
 
-const enrichSchema = {
+export const enrichSchema = {
   type: "object",
   properties: {
     businessName: { type: "string" },
@@ -103,7 +103,7 @@ const enrichSchema = {
   required: ["businessName", "businessDescription", "industry"],
 };
 
-const evalSchema = {
+export const evalSchema = {
   type: "object",
   properties: {
     cleared: { type: "boolean", description: "True if the draft passes all checks." },

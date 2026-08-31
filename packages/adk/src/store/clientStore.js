@@ -110,7 +110,7 @@ export class ClientStore {
       };
     } catch (err) {
       console.error(`[ClientStore] Error getting client with activities ${userId}:`, err);
-      throw err;
+      return null;
     }
   }
 
@@ -297,7 +297,7 @@ export class ClientStore {
   }
 
   /**
-   * For worker: only active clients with tokens
+   * For worker: only active clients with tokens and approved status
    */
   async getActiveClients() {
     try {
@@ -305,7 +305,9 @@ export class ClientStore {
         .where('workerActive', '==', true)
         .where('refreshToken', '!=', null)
         .get();
-      const clients = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const clients = snapshot.docs
+        .map(doc => ({ id: doc.id, ...doc.data() }))
+        .filter(c => c.status === 'approved');
       return await Promise.all(clients.map(c => this._migrateLegacyCabinet(c.id, c)));
     } catch (err) {
       console.error(`[ClientStore] Error listing active clients:`, err.message);

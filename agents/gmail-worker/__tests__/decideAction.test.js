@@ -59,6 +59,17 @@ describe('gmail-worker - decideAction truth table', () => {
       expect(decideAction(analysis, enabledCategories)).toBe('amber');
     });
 
+    it('returns amber if confidenceLevel is LOW and requirementsMet is false, even if draftResponse has hallucinated text (>20 chars)', () => {
+      const analysis = {
+        isActionable: true,
+        category: 'LEAD',
+        confidenceLevel: 'LOW',
+        requirementsMet: false,
+        draftResponse: 'Hi there, I have attached our detailed pricing guide and contract terms as requested.'
+      };
+      expect(decideAction(analysis, enabledCategories)).toBe('amber');
+    });
+
     it('returns ignore if category is SPAM, even with HIGH confidence and requirements met', () => {
       const analysis = {
         isActionable: true,

@@ -106,9 +106,7 @@ export function decideAction(analysis) {
 
   const isConfident = analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true;
   
-  // If the AI successfully generated a draft (even if it wants the user to review it), 
-  // we must return 'draft' so the generated draft isn't thrown away.
-  if (isConfident || (analysis.draftResponse && analysis.draftResponse.length > 20)) {
+  if (isConfident) {
     return 'draft';
   }
   
@@ -125,12 +123,19 @@ export async function processEmail(emailData, client, deps = {}) {
   const userId = client.id;
   const s = deps.store || store;
   
+  // --- STATUS CHECK (Launch Gate) ---
+  if (client.status !== 'approved') {
+    console.log(`⏭️ Ignored (Client status is '${client.status}', required: 'approved' for ${userId})`);
+    return;
+  }
+  // -----------------------------------
+
   // --- TRIAL LIMIT CHECK ---
   const draftsCreated = client.draftsCreated || 0;
   const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
 
-  const isTrialExpired = draftsCreated >= 50 || daysPassed > 14;
+  const isTrialExpired = draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false);
   if (isTrialExpired) {
     console.log(`⏭️ Ignored (Trial Expired for ${userId})`);
     return;
@@ -232,9 +237,9 @@ export async function processEmail(emailData, client, deps = {}) {
   console.log(`dY - AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
 
   let action = decideAction(analysis);
+  let attachments = [];
 
   if (action === 'draft') {
-    const attachments = [];
     const missingAttachments = [];
     
     for (const uuid of (analysis.attachment_uuids || [])) {
@@ -397,6 +402,20 @@ export async function scanInbox(userId = "default-user") {
     return;
   }
 
+  if (client.status !== 'approved') {
+    console.log(`[Worker] User ${userId} is not approved (status: ${client.status}). Skipping scan...`);
+    return;
+  }
+
+  const draftsCreated = client.draftsCreated || 0;
+  const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
+  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+  const isTrialExpired = draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false);
+  if (isTrialExpired) {
+    console.log(`[Worker] Trial expired for ${userId} (draftsCreated: ${draftsCreated}). Skipping scan.`);
+    return;
+  }
+
   if (!client.refreshToken) {
     console.log(`[Worker] No refresh token for ${userId}. Skipping...`);
     return;
@@ -495,6 +514,24 @@ export async function scanInbox(userId = "default-user") {
  * Webhook notification handler for Pub/Sub partial sync.
  */
 export async function handlePubSubNotification(notificationData, client, deps = {}) {
+  const userId = client?.id;
+
+  // 0. Launch Gate: Refuse to process if client is not approved
+  if (!client || client.status !== 'approved') {
+    console.log(`[Pub/Sub] Refusing to process client ${userId} with status: '${client?.status}' (requires 'approved')`);
+    return;
+  }
+
+  // 0.5. Trial Expiration Check
+  const draftsCreated = client.draftsCreated || 0;
+  const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
+  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+  const isTrialExpired = draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false);
+  if (isTrialExpired) {
+    console.log(`[Pub/Sub] Trial expired for ${userId} (draftsCreated: ${draftsCreated}). Skipping notification.`);
+    return;
+  }
+
   let g = deps.gmail;
   if (!g) {
     const authClient = new GoogleOAuthClient();
@@ -502,7 +539,6 @@ export async function handlePubSubNotification(notificationData, client, deps = 
     g = google.gmail({ version: 'v1', auth: authClient.getClient() });
   }
   const s = deps.store || store;
-  const userId = client.id;
   
   // 1. Update heartbeat (THE CIRCUIT BREAKER)
   try {
@@ -664,12 +700,20 @@ const server = http.createServer(async (req, res) => {
         const clientSummary = activeClients.find(c => c.email === emailAddress);
         
         if (!clientSummary) {
+          console.log(`[Webhook] Client ${emailAddress} not found in active approved clients. Refusing to process.`);
           res.writeHead(200, { 'Content-Type': 'text/plain' });
           res.end('OK');
           return;
         }
 
         const client = await store.getClient(clientSummary.id);
+
+        if (!client || client.status !== 'approved') {
+          console.log(`[Webhook] Client ${emailAddress} status is '${client?.status}' (not approved). Refusing to process.`);
+          res.writeHead(200, { 'Content-Type': 'text/plain' });
+          res.end('OK');
+          return;
+        }
 
         // 3. Process
         const authClient = new GoogleOAuthClient();
