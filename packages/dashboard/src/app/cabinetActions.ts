@@ -4,7 +4,7 @@ import { ClientStore, CabinetStore } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { getUserId } from '@/lib/session';
-import pdfParse from 'pdf-parse';
+import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
