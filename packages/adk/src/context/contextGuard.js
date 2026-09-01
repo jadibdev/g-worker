@@ -80,6 +80,9 @@ ${(activity.requirements || []).join(', ')}
 [PREVIOUS AI MESSAGE]
 ${activity.missingContext || "None"}
 
+[PREVIOUS PROPOSED DRAFT]
+${activity.draftBody || "None"}
+
 [ALL CONTEXT PROVIDED BY USER FOR THIS EMAIL]
 ${allContextResponses.map((res, i) => `Turn ${i + 1}: ${res}`).join('\n')}
 
@@ -91,7 +94,7 @@ Review the USER RESPONSE and ATTACHED FILES against the PENDING REQUIREMENTS and
 1. If the user's response or the attached files satisfy the requirements, first VERIFY the contents of the attached files (provided above). If an attached file appears to be a blank template, has missing values (e.g. '$/hr' with no dollar amount), is full of placeholders, or is corrupted, DO NOT set requirementsMet to true. Instead, set requirementsMet to false, list the file as a remaining requirement, and in 'missingContext' politely push back (e.g., "You attached the RATES document, but it looks like a blank template missing the actual prices. Could you provide the updated version?").
 If the file contents are complete and satisfy the requirement, set requirementsMet to true, and FULLY DRAFT the email in 'draftResponse' using the original email and the new context.
 2. If the user gives an explicit instruction to bypass or handle the missing requirement (e.g. "tell them I'll send it tomorrow", "ignore that part"), check the PREVIOUS AI MESSAGE:
-   - If the PREVIOUS AI MESSAGE was already asking for confirmation to proceed (e.g., "Do you still want me to proceed?"), and the user confirms (e.g. "yes", "proceed", "do it"), consider the requirement OVERRIDDEN. Set requirementsMet to true, and FULLY DRAFT the email in 'draftResponse' using their instruction.
+   - If the PREVIOUS AI MESSAGE was already asking for confirmation to proceed (e.g., "Do you still want me to proceed?"), and the user confirms (e.g. "yes", "proceed", "do it"), consider the requirement OVERRIDDEN. Set requirementsMet to true, and FULLY DRAFT the email in 'draftResponse' using their instruction. If the user explicitly approved the PREVIOUS PROPOSED DRAFT (e.g. "looks good", "send it"), you MUST output the exact PREVIOUS PROPOSED DRAFT in 'draftResponse', incorporating any minor tweaks they requested.
    - If the PREVIOUS AI MESSAGE was NOT asking for confirmation, set requirementsMet to false, and in 'missingContext', explicitly ask for confirmation: "You mentioned [X]. Do you still want me to proceed and draft this without it?"
    - CRITICAL: If you are setting requirementsMet to false to ask for confirmation, your 'missingContext' MUST end with the exact question: "Do you still want me to proceed and draft this without it?" DO NOT state that you have already drafted the email, because the system will halt and wait for the user.
 3. If items are still missing and the user did NOT give an instruction to bypass them, set requirementsMet to false and list the remaining items in 'requirements'. Address the user in 'missingContext' to explain what you need.
