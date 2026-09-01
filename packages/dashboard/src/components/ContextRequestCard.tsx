@@ -19,6 +19,7 @@ interface ContextRequestCardProps {
     timestamp: string;
     subject: string;
     contextHistory?: string[];
+    draftBody?: string;
   };
   cabinetItems: CabinetItem[];
   isInline?: boolean;
@@ -147,6 +148,13 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
             : (activity.missingContext || activity.description)}"
         </p>
       </div>
+
+      {activity.draftBody && activity.draftBody.trim().length > 0 && (
+        <div style={{ backgroundColor: '#f0f4f8', padding: '16px', borderRadius: '4px', margin: '0 24px 16px 24px', border: '1px solid #d9e2ec', color: '#334e68', fontSize: '14px', whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>
+          <strong>📝 PROPOSED DRAFT:</strong><br /><br />
+          {activity.draftBody}
+        </div>
+      )}
 
       {selectedFileIds.length > 0 && (
         <div className={styles.attachmentStrip}>

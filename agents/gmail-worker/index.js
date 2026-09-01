@@ -365,6 +365,7 @@ export async function processEmail(emailData, client, deps = {}) {
       missingContext: missingContextMessage,
       requirements: analysis.requirements || [],
       body: bodyText,
+      draftBody: analysis.draftResponse,
       emailId: emailData.id,
       threadId: emailData.threadId,
       sender: from,
