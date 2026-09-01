@@ -8,6 +8,7 @@
     "website"
   ],
   "dependencies": {
+    "pdf-parse": "^2.4.5",
     "pdfkit": "^0.19.1"
   }
 }

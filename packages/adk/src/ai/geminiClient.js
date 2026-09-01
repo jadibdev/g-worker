@@ -34,7 +34,7 @@ export const draftSchema = {
     },
     isActionable: {
       type: "boolean",
-      description: "True if the email requires a reply or follow-up action from the business owner/operator.",
+      description: "True if the email requires a reply, False if it is a newsletter, system notification, spam, or a 'thank you' requiring no follow-up.",
     },
     priority: {
       type: "string",
@@ -42,7 +42,7 @@ export const draftSchema = {
     },
     draftResponse: {
       type: "string",
-      description: "If actionable, draft a professional, concise reply. IMPORTANT: When greeting the sender, do NOT use their raw display name or full company name. Extract a human first name if obvious, otherwise use 'Hi there,'. Never state 'I have attached my resume' if missing from THE CABINET. NEVER offer calendar availability unless explicitly asked. NO blank lines between the sign-off and the name. NEVER invent initials or names.",
+      description: "If actionable, draft a professional, concise reply. IMPORTANT: When greeting the sender, do NOT use their raw display name or full company name. Extract a human first name if obvious, otherwise use 'Hi there,'. Never state 'I have attached my resume' if missing from THE CABINET. NEVER offer calendar availability unless explicitly asked. NO blank lines between the sign-off and the name. NEVER invent initials or names. If you have absolutely no draft to propose, output an empty string.",
     },
     confidenceLevel: {
       type: "string",
@@ -67,7 +67,7 @@ export const draftSchema = {
       type: "boolean",
     }
   },
-  required: ["category", "isActionable", "priority", "confidenceLevel", "requirementsMet", "isTransient", "missingContext"],
+  required: ["category", "isActionable", "priority", "draftResponse", "confidenceLevel", "requirementsMet", "isTransient", "missingContext"],
 };
 
 export const contextSchema = {
