@@ -274,8 +274,9 @@ export async function submitContextRule(activityId: string | number, ruleText: s
         await store.addActivity(userId, {
           ...activity,
           contextHistory: updatedContextHistory,
-          missingContext: analysis.missingContext,
-          requirements: validation.remaining
+          missingContext: validation.analysis.missingContext || analysis.missingContext,
+          requirements: validation.remaining,
+          draftBody: validation.analysis.draftResponse || analysis.draftResponse || activity.draftBody
         });
         
         revalidatePath('/');
@@ -668,6 +669,7 @@ export async function forceProcessRecentEmail() {
       description: `Context needed for "${subject}"`,
       missingContext: analysis.missingContext || "I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?",
       requirements: analysis.requirements || [],
+      draftBody: analysis.draftResponse,
       sender: from,
       subject,
       body: bodyText,

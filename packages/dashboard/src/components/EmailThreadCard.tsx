@@ -39,8 +39,7 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
 
   const contextNeededActivity = activities.find(a => a.type === 'context_needed');
   const sentActivity = activities.find(a => a.type === 'sent' || a.status === 'sent' || a.description?.includes('Draft sent'));
-  const draftActivity = activities.find(a => a.draftBody && a.description?.includes('Draft created')) 
-    || activities.find(a => a.draftBody)
+  const draftActivity = activities.find(a => a.draftBody && a.type !== 'context_needed') 
     || sentActivity;
   const [draftText, setDraftText] = useState(draftActivity?.draftBody || '');
   const isSent = isApproved || status === 'sent' || !!sentActivity;

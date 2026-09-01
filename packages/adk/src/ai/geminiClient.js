@@ -42,7 +42,7 @@ export const draftSchema = {
     },
     draftResponse: {
       type: "string",
-      description: "If actionable, draft a professional, concise reply. IMPORTANT: When greeting the sender, do NOT use their raw display name or full company name. Extract a human first name if obvious, otherwise use 'Hi there,'. Never state 'I have attached my resume' if missing from THE CABINET. NEVER offer calendar availability unless explicitly asked. NO blank lines between the sign-off and the name. NEVER invent initials or names. Even if confidenceLevel is LOW, if you propose a solution that involves replying to the sender (e.g. asking for clarification or a discovery call), you MUST provide that proposed reply in this field. Do not leave it empty.",
+      description: "If actionable, draft a professional, concise reply. IMPORTANT: When greeting the sender, do NOT use their raw display name or full company name. Extract a human first name if obvious, otherwise use 'Hi there,'. Never state 'I have attached my resume' if missing from THE CABINET. NEVER offer calendar availability unless explicitly asked. NO blank lines between the sign-off and the name. NEVER invent initials or names. Even if confidenceLevel is LOW, if you propose a solution that involves replying to the sender (e.g. asking for clarification or a discovery call), you MUST provide that proposed reply in this field. You MUST write the actual email text for the proposed reply in this field. Do not leave it empty and do not output null.",
     },
     confidenceLevel: {
       type: "string",
