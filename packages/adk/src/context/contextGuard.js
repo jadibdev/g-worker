@@ -97,7 +97,7 @@ If the file contents are complete and satisfy the requirement, set requirementsM
 3. If items are still missing and the user did NOT give an instruction to bypass them, set requirementsMet to false and list the remaining items in 'requirements'. Address the user in 'missingContext' to explain what you need.
 `
       },
-      cabinet: client.cabinet || []
+      cabinet: populatedCabinet || []
     });
 
     const analysis = await this.gemini.draftEmailWithContext(validationPrompt);

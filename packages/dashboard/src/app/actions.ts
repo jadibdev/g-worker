@@ -411,8 +411,10 @@ export async function submitContextRule(activityId: string | number, ruleText: s
         });
         
       }
-    } catch (err) {
-      console.error("[submitContextRule] Re-draft failed:", err);
+    } catch (err: any) {
+      console.error("[submitContextRule] Evaluation failed:", err);
+      const fs = require('fs');
+      fs.appendFileSync('error.log', new Date().toISOString() + ' - submitContextRule Error: ' + err.message + '\n' + err.stack + '\n');
       throw err;
     }
   }
