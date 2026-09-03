@@ -23,6 +23,21 @@ export class CabinetStore {
     }
   }
 
+  async uploadInboundAttachment(userId, messageId, filename, buffer, contentType) {
+    const safeFilename = filename.replace(/[\/\\]/g, '_');
+    const storagePath = `${userId}/inbound/${messageId}/${safeFilename}`;
+    try {
+      const file = this.bucket.file(storagePath);
+      await file.save(buffer, {
+        metadata: { contentType }
+      });
+      return { success: true, path: storagePath };
+    } catch (err) {
+      console.error(`[CabinetStore] Inbound attachment upload failed:`, err.message);
+      return { error: err.message };
+    }
+  }
+
   async downloadFile(userId, filename) {
     try {
       const file = this.bucket.file(`${userId}/${filename}`);

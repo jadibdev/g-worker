@@ -104,7 +104,8 @@ vi.mock('@plaintextops/adk', () => {
       getMimeType: vi.fn().mockReturnValue('application/pdf'),
       extractEmail: vi.fn().mockReturnValue('sender@example.com'),
       makeEmail: vi.fn().mockReturnValue('raw_mime_message')
-    }
+    },
+    parseAttachment: vi.fn().mockResolvedValue('Sample extracted text')
   };
 });
 

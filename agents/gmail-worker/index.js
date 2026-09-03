@@ -1,4 +1,4 @@
-import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils } from '@plaintextops/adk';
+import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils, parseAttachment } from '@plaintextops/adk';
 import { google } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
 import dotenv from 'dotenv';
@@ -211,6 +211,40 @@ export async function processEmail(emailData, client, deps = {}) {
      console.log(`[Triage] Ignored non-actionable email. Intent: ${triage.senderIntent}`);
      return;
   }
+
+  let totalExtractedLength = 0;
+  for (const att of inboundAttachments) {
+    if (att.size > 5 * 1024 * 1024) {
+      att.extractedText = `[Attached: ${att.filename} - too large to process]`;
+      att.extractionFailed = true;
+      continue;
+    }
+
+    try {
+      const downloadFn = deps.downloadAttachment || deps.GmailUtils?.downloadAttachment || GmailUtils.downloadAttachment;
+      const parseFn = deps.parseAttachment || parseAttachment;
+      const buffer = await downloadFn(g, emailData.id, att.attachmentId, att.inlineData);
+      if (c && typeof c.uploadInboundAttachment === 'function') {
+        await c.uploadInboundAttachment(userId, emailData.id, att.filename, buffer, att.mimeType);
+      }
+      const text = await parseFn(buffer, att.mimeType);
+      if (totalExtractedLength >= 8000) {
+        att.extractedText = '...[TOTAL ATTACHMENT BUDGET EXCEEDED]';
+      } else if (text) {
+        const remainingBudget = 8000 - totalExtractedLength;
+        if (text.length > remainingBudget) {
+          att.extractedText = text.slice(0, remainingBudget) + '\n...[TOTAL ATTACHMENT BUDGET EXCEEDED]';
+          totalExtractedLength += remainingBudget;
+        } else {
+          att.extractedText = text;
+          totalExtractedLength += text.length;
+        }
+      }
+    } catch (err) {
+      console.error(`Failed to process attachment ${att.filename}:`, err);
+      att.extractionFailed = true;
+    }
+  }
   
   // Stage 2: Draft
   const tone = client.tone || "Professional & Warm";
@@ -384,13 +418,14 @@ export async function processEmail(emailData, client, deps = {}) {
  * Fulfills a modular architecture suitable for Cloud Scheduler (HTTP triggers)
  * and future Pub/Sub webhook triggers.
  */
-export async function scanInbox(userId = "default-user") {
+export async function scanInbox(userId = "default-user", deps = {}) {
+  const s = deps.store || store;
   console.log(`=== Starting inbox scan for user: ${userId} ===`);
 
   // 1. Update heartbeat (THE CIRCUIT BREAKER)
   try {
     const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Handshake Timeout (5s)")), 5000));
-    await Promise.race([store.updateHeartbeat(userId), timeout]);
+    await Promise.race([s.updateHeartbeat(userId), timeout]);
   } catch (e) {
     console.error(`[CRITICAL] Database Offline or Hanging: ${e.message}`);
     throw e;

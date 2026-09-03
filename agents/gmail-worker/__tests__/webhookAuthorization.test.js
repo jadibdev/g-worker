@@ -137,10 +137,11 @@ describe('Gmail Worker - Launch Gates & Webhook Authorization Integration Tests'
         email: 'pending_user@example.com',
         refreshToken: 'valid_token',
         status: 'pending_approval',
-        workerActive: true
+        workerActive: true,
+        draftsCreated: 0
       });
 
-      await scanInbox('pending_user@example.com');
+      await scanInbox('pending_user@example.com', mockDeps);
 
       // Heartbeat circuit breaker runs first, but scan messages must NOT be fetched
       expect(mockGmail.users.messages.list).not.toHaveBeenCalled();
@@ -246,7 +247,7 @@ describe('Gmail Worker - Launch Gates & Webhook Authorization Integration Tests'
         draftsCreated: 50
       });
 
-      await expect(scanInbox('expired_user@example.com')).resolves.not.toThrow();
+      await expect(scanInbox('expired_user@example.com', mockDeps)).resolves.not.toThrow();
 
       expect(mockGmail.users.messages.list).not.toHaveBeenCalled();
       expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();

@@ -1,10 +1,9 @@
 'use server';
 
-import { ClientStore, CabinetStore } from '@plaintextops/adk';
+import { ClientStore, CabinetStore, parseAttachment } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { getUserId } from '@/lib/session';
-import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
@@ -36,30 +35,11 @@ export async function uploadToCabinet(formData: FormData) {
     
     // Extract text for AI context if it's a readable format
     let contentExcerpt = "";
-    const ext = file.name.split('.').pop()?.toLowerCase();
-    if (['txt', 'md', 'csv', 'json'].includes(ext || '')) {
-      let text = "";
-      if (buffer.length >= 2 && ((buffer[0] === 0xff && buffer[1] === 0xfe) || (buffer[0] === 0xfe && buffer[1] === 0xff))) {
-        text = buffer.toString('utf16le');
-      } else {
-        text = buffer.toString('utf8');
-      }
-      
-      if (!/[^\x00-\x7F\xA0-\xFF\u0100-\uFFFF]/.test(text.substring(0, 500))) {
-         contentExcerpt = text.substring(0, 5000);
-      } else {
-         contentExcerpt = "[Binary file content omitted - cannot be read by text parser]";
-      }
-    } else if (ext === 'pdf') {
-      try {
-        const data = await pdfParse(buffer);
-        contentExcerpt = data.text.length > 5000 ? data.text.substring(0, 5000) + '... (truncated)' : data.text;
-      } catch (err) {
-        console.error('PDF parsing failed:', err);
-        contentExcerpt = `[File attached: ${file.name}, but PDF content could not be read directly.]`;
-      }
-    } else {
-      contentExcerpt = `[File attached: ${file.name}, but content is binary (e.g. PDF/Image) and cannot be read directly.]`;
+    try {
+      contentExcerpt = await parseAttachment(buffer, file.type);
+    } catch (err) {
+      console.warn(`[uploadToCabinet] Text extraction skipped or failed for ${file.name}:`, err);
+      contentExcerpt = `[File attached: ${file.name}, but content could not be read directly.]`;
     }
     
     // Upload to GCS
