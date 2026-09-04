@@ -319,7 +319,7 @@ describe('gmail-worker - processEmail integration tests', () => {
         refreshToken: 'valid_refresh_token',
         status: 'approved',
         workerActive: true,
-        draftsCreated: 50,
+        draftsCreated: 500,
         processedMessageIds: []
       };
 
@@ -351,7 +351,7 @@ describe('gmail-worker - processEmail integration tests', () => {
         refreshToken: 'valid_refresh_token',
         status: 'approved',
         workerActive: true,
-        draftsCreated: 75,
+        draftsCreated: 750,
         processedMessageIds: []
       };
 

@@ -105,7 +105,7 @@ export default function Home() {
 
   const trialStartedAt = isAuthenticated ? (clientData.trialStartedAt ? new Date(clientData.trialStartedAt).getTime() : 0) : 0;
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
-  const isExpiredByDrafts = draftsCreated >= 50;
+  const isExpiredByDrafts = draftsCreated >= 500;
   const isExpiredByDays = daysPassed > 14;
   const isTrialExpired = isAuthenticated && (isExpiredByDrafts || isExpiredByDays);
 
