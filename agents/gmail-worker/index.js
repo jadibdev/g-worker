@@ -204,7 +204,10 @@ export async function processEmail(emailData, client, deps = {}) {
   const inboundAttachments = GmailUtils.getAttachments(payload);
   
   // Stage 1: Triage
-  const triagePrompt = PromptAssembler.assembleForTriage({ sender: from, subject, body: bodyText });
+  const triagePrompt = PromptAssembler.assembleForTriage(
+    { sender: from, subject, body: bodyText, hasAttachments: inboundAttachments.length > 0 },
+    client
+  );
   const triage = await gem.triageEmail(triagePrompt);
   
   if (!triage.isActionable) {

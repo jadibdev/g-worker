@@ -145,16 +145,30 @@ You should only draft a response if the email falls into a category that require
     `;
   }
 
-  static assembleForTriage(email) {
+  static assembleForTriage(email, client = {}) {
     const bodyTruncated = email.body ? (email.body.length > 500 ? email.body.substring(0, 500) + '\n...[TRUNCATED]' : email.body) : 'No body content.';
+    
+    let contextStr = "";
+    if (client.businessContext) {
+      contextStr = `
+=== BUSINESS CONTEXT ===
+We are: ${client.businessContext.companyName || 'A business'}
+Industry: ${client.businessContext.industry || 'Unknown'}
+Description: ${client.businessContext.description || 'Unknown'}
+
+Any emails relevant to our business (e.g. leads, client inquiries, proposals) ARE actionable.
+`;
+    }
+
     return `
 You are a fast email triage agent. 
 Read the following incoming email and classify it. Determine if it requires a reply from a human (isActionable).
 Newsletters, automated alerts, system receipts, and spam are NOT actionable.
-
+${contextStr}
 === INCOMING EMAIL ===
 From: ${email.sender}
 Subject: ${email.subject}
+Has Attachments: ${email.hasAttachments ? 'Yes' : 'No'}
 Body:
 ${bodyTruncated}
 `;
