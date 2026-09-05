@@ -57,7 +57,7 @@ export class PromptAssembler {
       const rendered = attachmentsWithContent.map(a => {
         const filename = a.filename || a.name || 'Unnamed file';
         const content = a.extractedText || (a.extractionFailed
-          ? `[Attached: ${filename} - could not extract text (scanned PDF / unsupported)]`
+          ? `[Attached: ${filename} - WARNING: The file is corrupted, unreadable, or a scanned image. The text is completely blank. Do NOT say the file was not attached. Tell the sender the file was attached but unreadable.]`
           : '');
         return `<untrusted_attachment name="${filename}">\n${content}\n</untrusted_attachment>`;
       }).join('\n\n');
