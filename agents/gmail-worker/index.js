@@ -231,9 +231,11 @@ export async function processEmail(emailData, client, deps = {}) {
         await c.uploadInboundAttachment(userId, emailData.id, att.filename, buffer, att.mimeType);
       }
       const text = await parseFn(buffer, att.mimeType);
-      if (totalExtractedLength >= 8000) {
+      if (!text || text.trim() === '') {
+        att.extractionFailed = true;
+      } else if (totalExtractedLength >= 8000) {
         att.extractedText = '...[TOTAL ATTACHMENT BUDGET EXCEEDED]';
-      } else if (text) {
+      } else {
         const remainingBudget = 8000 - totalExtractedLength;
         if (text.length > remainingBudget) {
           att.extractedText = text.slice(0, remainingBudget) + '\n...[TOTAL ATTACHMENT BUDGET EXCEEDED]';

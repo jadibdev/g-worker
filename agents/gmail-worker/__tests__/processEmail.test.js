@@ -726,7 +726,7 @@ describe('gmail-worker - processEmail integration tests', () => {
 
       // Verify the prompt rendered the fallback unextractable notice
       const promptText = mockGemini.draftEmailWithContext.mock.calls[0][0];
-      expect(promptText).toContain('[Attached: corrupted.pdf - could not extract text (scanned PDF / unsupported)]');
+      expect(promptText).toContain('[Attached: corrupted.pdf - WARNING: The file is corrupted, unreadable, or a scanned image. The text is completely blank. Do NOT say the file was not attached. Tell the sender the file was attached but unreadable.]');
     });
 
     it('passes inlineData directly to downloadAttachment when available', async () => {
