@@ -64,8 +64,8 @@ export async function parseAttachment(buffer, mimeType) {
       console.warn("pdf-parse failed:", e.message);
     }
 
-    if (!pdfParseError && (!text || text.trim() === '')) {
-      console.log("PDF appears to be scanned/image-based. Falling back to Gemini OCR...");
+    if (!text || text.trim() === '') {
+      console.log("PDF appears to be scanned/image-based or corrupted. Falling back to Gemini OCR...");
       try {
         const { GeminiClient } = await import('../ai/geminiClient.js');
         const gemini = new GeminiClient();
@@ -78,7 +78,8 @@ export async function parseAttachment(buffer, mimeType) {
       }
     }
     
-    if (pdfParseError) {
+    // Only throw the original error if we STILL don't have text after OCR
+    if (pdfParseError && (!text || text.trim() === '')) {
       throw pdfParseError;
     }
 

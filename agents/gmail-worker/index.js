@@ -410,7 +410,11 @@ export async function processEmail(emailData, client, deps = {}) {
       emailId: emailData.id,
       threadId: emailData.threadId,
       rfcMessageId: rfcMessageId,
-      attachments: inboundAttachments
+      attachments: inboundAttachments.map(a => ({
+        filename: a.filename,
+        extractedText: a.extractedText,
+        extractionFailed: a.extractionFailed
+      }))
     });
     console.log(`⚠️ Amber Card Created: ${amberId}`);
   } else {

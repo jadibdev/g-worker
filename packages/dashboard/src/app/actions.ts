@@ -709,7 +709,11 @@ export async function forceProcessRecentEmail() {
       sender: from,
       subject,
       body: bodyText,
-      attachments: inboundAttachments,
+      attachments: inboundAttachments.map((a: any) => ({
+        filename: a.filename,
+        extractedText: a.extractedText,
+        extractionFailed: a.extractionFailed
+      })),
       rfcMessageId,
       threadId: emailData.threadId
     });
