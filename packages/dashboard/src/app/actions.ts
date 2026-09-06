@@ -697,7 +697,7 @@ export async function forceProcessRecentEmail() {
     console.log("Done! Refreshed Dashboard.");
     return { success: true, message: `Draft generated for: ${subject}` };
   } else if (analysis.isActionable) {
-    console.log("⚠️ Email needs context (Amber Card).");
+    console.log("🟡 Email needs context (Amber Card).");
     await store.addActivity(userId, {
       id: `amber_${emailData.threadId}`,
       type: 'context_needed',
@@ -709,11 +709,13 @@ export async function forceProcessRecentEmail() {
       sender: from,
       subject,
       body: bodyText,
-      threadId: emailData.threadId,
-      rfcMessageId
+      attachments: inboundAttachments,
+      rfcMessageId,
+      threadId: emailData.threadId
     });
     revalidatePath('/');
-    return { success: true, message: "Worker requested context (Amber Card created)." };
+    console.log("Done! Refreshed Dashboard with Amber Card.");
+    return { success: true, message: `Context required for: ${subject}` };
   } else {
     console.log("⚠️ Email was not actionable.");
     return { success: false, message: "Email was not actionable." };

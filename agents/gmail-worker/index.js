@@ -403,13 +403,14 @@ export async function processEmail(emailData, client, deps = {}) {
       description: `Context needed for "${subject}"`,
       missingContext: missingContextMessage,
       requirements: analysis.requirements || [],
+      sender: from,
+      subject: subject,
       body: bodyText,
       draftBody: analysis.draftResponse,
       emailId: emailData.id,
       threadId: emailData.threadId,
-      sender: from,
-      subject,
-      rfcMessageId
+      rfcMessageId: rfcMessageId,
+      attachments: inboundAttachments
     });
     console.log(`⚠️ Amber Card Created: ${amberId}`);
   } else {

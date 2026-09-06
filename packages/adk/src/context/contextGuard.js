@@ -70,6 +70,7 @@ export class ContextGuard {
       email: {
         sender: activity.sender,
         subject: activity.subject,
+        attachments: activity.attachments || [],
         body: `
 [ORIGINAL EMAIL]
 ${activity.body || "No body content available."}
