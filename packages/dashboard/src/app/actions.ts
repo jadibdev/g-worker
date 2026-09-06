@@ -585,7 +585,41 @@ export async function forceProcessRecentEmail() {
   const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
   const tone = client.tone || "Professional & Warm";
 
-  console.log(`📧 Reading: "${subject}" from ${from}`);
+  console.log(`Reading: "${subject}" from ${from}`);
+
+  // Fetch and parse attachments (Mirroring Phase 4 Worker)
+  const { parseAttachment } = await import('@plaintextops/adk/src/utils/attachmentParser.js');
+  const inboundAttachments = GmailUtils.getAttachments(payload);
+  let totalExtractedLength = 0;
+
+  for (const att of inboundAttachments) {
+    if (att.size > 5 * 1024 * 1024) {
+      att.extractedText = `[Attached: ${att.filename} - too large to process]`;
+      att.extractionFailed = true;
+      continue;
+    }
+    try {
+      const buffer = await GmailUtils.downloadAttachment(gmail, emailData.id, att.attachmentId, att.inlineData);
+      const text = await parseAttachment(buffer, att.mimeType);
+      if (!text || text.trim() === '') {
+        att.extractionFailed = true;
+      } else if (totalExtractedLength >= 8000) {
+        att.extractedText = '...[TOTAL ATTACHMENT BUDGET EXCEEDED]';
+      } else {
+        const remainingBudget = 8000 - totalExtractedLength;
+        if (text.length > remainingBudget) {
+          att.extractedText = text.slice(0, remainingBudget) + '\n...[TOTAL ATTACHMENT BUDGET EXCEEDED]';
+          totalExtractedLength += remainingBudget;
+        } else {
+          att.extractedText = text;
+          totalExtractedLength += text.length;
+        }
+      }
+    } catch (err) {
+      console.error(`Failed to process attachment ${att.filename}:`, err);
+      att.extractionFailed = true;
+    }
+  }
 
   // 3. AI Analysis
   const fullPrompt = PromptAssembler.assemble({
@@ -593,7 +627,7 @@ export async function forceProcessRecentEmail() {
     businessContext: client.businessContext,
     contact: (client.contacts || {})[fromEmail],
     learnedRules: client.learnedRules || [],
-    email: { sender: from, subject, body: bodyText },
+    email: { sender: from, subject, body: bodyText, attachments: inboundAttachments },
     tone,
     cabinet: await store.getFilesFromRegistry(userId, client.cabinet || []),
     representationMode: client.representationMode || 'individual'
