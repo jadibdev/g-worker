@@ -286,5 +286,21 @@ Evaluate the draft and return the JSON evaluation.
       operationName: 'evaluateDraft'
     });
   }
+
+  async ocrDocument(base64Data, mimeType) {
+    try {
+      const response = await this.ai.models.generateContent({
+        model: 'gemini-3.6-flash',
+        contents: [
+          { text: "Extract all text from this document accurately. Do not add any commentary, just output the raw text." },
+          { inlineData: { data: base64Data, mimeType: mimeType } }
+        ]
+      });
+      return response.text ? response.text.trim() : "";
+    } catch (e) {
+      console.warn("Gemini OCR failed:", e.message);
+      return "";
+    }
+  }
 }
 

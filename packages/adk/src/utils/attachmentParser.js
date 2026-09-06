@@ -52,8 +52,36 @@ export async function parseAttachment(buffer, mimeType) {
   const dataBuffer = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
 
   if (normalizedMime === 'application/pdf' || normalizedMime === 'application/x-pdf') {
-    const parsed = await pdfParse(dataBuffer);
-    const text = parsed && typeof parsed.text === 'string' ? parsed.text : '';
+    let text = '';
+    let pdfParseError = null;
+    try {
+      const parsed = await pdfParse(dataBuffer);
+      if (parsed && typeof parsed.text === 'string') {
+        text = parsed.text.trim();
+      }
+    } catch (e) {
+      pdfParseError = e;
+      console.warn("pdf-parse failed:", e.message);
+    }
+
+    if (!pdfParseError && (!text || text.trim() === '')) {
+      console.log("PDF appears to be scanned/image-based. Falling back to Gemini OCR...");
+      try {
+        const { GeminiClient } = await import('../ai/geminiClient.js');
+        const gemini = new GeminiClient();
+        const ocrText = await gemini.ocrDocument(dataBuffer.toString('base64'), mimeType);
+        if (ocrText) {
+          text = ocrText;
+        }
+      } catch (e) {
+        console.error("Gemini OCR fallback failed:", e);
+      }
+    }
+    
+    if (pdfParseError) {
+      throw pdfParseError;
+    }
+
     return truncateText(text);
   }
 
