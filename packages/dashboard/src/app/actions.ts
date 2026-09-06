@@ -599,7 +599,7 @@ export async function forceProcessRecentEmail() {
       continue;
     }
     try {
-      const buffer = await GmailUtils.downloadAttachment(gmail, emailData.id, att.attachmentId, att.inlineData);
+      const buffer = await GmailUtils.downloadAttachment(gmail, emailData.id as string, att.attachmentId as string, att.inlineData);
       const text = await parseAttachment(buffer, att.mimeType);
       if (!text || text.trim() === '') {
         att.extractionFailed = true;
