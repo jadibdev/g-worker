@@ -710,9 +710,9 @@ export async function forceProcessRecentEmail() {
       subject,
       body: bodyText,
       attachments: inboundAttachments.map((a: any) => ({
-        filename: a.filename,
-        extractedText: a.extractedText,
-        extractionFailed: a.extractionFailed
+        filename: a.filename || "Unnamed File",
+        extractedText: a.extractedText || null,
+        extractionFailed: a.extractionFailed || false
       })),
       rfcMessageId,
       threadId: emailData.threadId

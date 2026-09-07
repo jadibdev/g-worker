@@ -411,9 +411,9 @@ export async function processEmail(emailData, client, deps = {}) {
       threadId: emailData.threadId,
       rfcMessageId: rfcMessageId,
       attachments: inboundAttachments.map(a => ({
-        filename: a.filename,
-        extractedText: a.extractedText,
-        extractionFailed: a.extractionFailed
+        filename: a.filename || "Unnamed File",
+        extractedText: a.extractedText || null,
+        extractionFailed: a.extractionFailed || false
       }))
     });
     console.log(`⚠️ Amber Card Created: ${amberId}`);
