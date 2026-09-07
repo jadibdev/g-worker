@@ -1,4 +1,6 @@
 import { PromptAssembler } from './promptAssembler.js';
+import { parseAttachment } from '../utils/attachmentParser.js';
+import { getMimeType } from '../utils/gmailUtils.js';
 
 /**
  * ContextGuard manages the rigorous multi-turn collection of missing information.
@@ -33,21 +35,11 @@ export class ContextGuard {
             let text = "";
             const ext = file.name.split('.').pop().toLowerCase();
             
-            // Only extract text from known plaintext extensions to avoid dumping binary gibberish to LLM
-            if (['txt', 'md', 'csv', 'json'].includes(ext)) {
-               if (buffer.length >= 2 && ((buffer[0] === 0xff && buffer[1] === 0xfe) || (buffer[0] === 0xfe && buffer[1] === 0xff))) {
-                 text = buffer.toString('utf16le');
-               } else {
-                 text = buffer.toString('utf8');
-               }
-               // Basic check for binary gibberish if it's not a text file
-               if (!/[^\x00-\x7F\xA0-\xFF\u0100-\uFFFF]/.test(text.substring(0, 500))) {
-                 // Keep the text
-               } else {
-                 text = "[Binary file content omitted - cannot be read by text parser]";
-               }
-            } else {
-               text = `[File attached: ${file.name}, but content is binary (e.g. PDF/Image) and cannot be read directly. Assume it was provided.]`;
+            try {
+              const mimeType = getMimeType(file.name);
+              text = await parseAttachment(buffer, mimeType);
+            } catch (err) {
+              text = `[File attached: ${file.name}, but content could not be read. Assume it was provided.]`;
             }
             
             // Limit text size

@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "main": "index.js",
   "type": "module",
+  "exports": {
+    ".": "./index.js"
+  },
   "dependencies": {
     "@google-cloud/firestore": "^8.6.0",
     "@google-cloud/storage": "^7.19.0",

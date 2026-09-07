@@ -1,6 +1,6 @@
 'use server';
 
-import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard } from '@plaintextops/adk';
+import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard, parseAttachment } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
@@ -588,7 +588,6 @@ export async function forceProcessRecentEmail() {
   console.log(`Reading: "${subject}" from ${from}`);
 
   // Fetch and parse attachments (Mirroring Phase 4 Worker)
-  const { parseAttachment } = await import('@plaintextops/adk/src/utils/attachmentParser.js');
   const inboundAttachments = GmailUtils.getAttachments(payload);
   let totalExtractedLength = 0;
 
