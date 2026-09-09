@@ -292,7 +292,7 @@ Evaluate the draft and return the JSON evaluation.
       const response = await this.ai.models.generateContent({
         model: 'gemini-3.6-flash',
         contents: [
-          { text: "Extract all text from this document exactly as it appears. Do not auto-correct typos, missing digits, or grammatical errors. If a number is missing a digit (like \",000\"), output exactly \",000\". Do not add any commentary, just output the raw text." },
+          { text: "Extract all text from this document exactly as it appears. Do not auto-correct typos, missing digits, or grammatical errors. If numbers are missing digits or formatting is broken, preserve the broken formatting exactly without correcting it. Do not add any commentary, just output the raw text." },
           { inlineData: { data: base64Data, mimeType: mimeType } }
         ]
       });
