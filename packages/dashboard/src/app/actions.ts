@@ -1,6 +1,6 @@
 'use server';
 
-import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard, parseAttachment } from '@plaintextops/adk';
+import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard, parseAttachment, CorrectionProcessor } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
@@ -209,7 +209,6 @@ export async function submitContextRule(activityId: string | number, ruleText: s
   let finalRule = ruleText;
   if (ruleText.trim()) {
     try {
-      const { CorrectionProcessor } = await import('@plaintextops/adk');
       const processor = new CorrectionProcessor();
       finalRule = await processor.generalize(ruleText, {
         type: 'context_provision',
@@ -443,7 +442,6 @@ export async function submitCorrectionRule(activityId: string | number, ruleText
   // 2. Generalize the rule using Gemini
   let finalRule = ruleText;
   try {
-    const { CorrectionProcessor } = await import('@plaintextops/adk');
     const processor = new CorrectionProcessor();
     finalRule = await processor.generalize(ruleText, {
       category: activity?.category,

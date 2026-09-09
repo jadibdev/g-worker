@@ -1,4 +1,5 @@
 import pdfParseModule from 'pdf-parse/lib/pdf-parse.js';
+import { GeminiClient } from '../ai/geminiClient.js';
 
 // Support both CommonJS export function and ESM default export wrapper
 const pdfParse = typeof pdfParseModule === 'function'
@@ -67,7 +68,6 @@ export async function parseAttachment(buffer, mimeType) {
     if (!text || text.trim() === '') {
       console.log("PDF appears to be scanned/image-based or corrupted. Falling back to Gemini OCR...");
       try {
-        const { GeminiClient } = await import('../ai/geminiClient.js');
         const gemini = new GeminiClient();
         const ocrText = await gemini.ocrDocument(dataBuffer.toString('base64'), mimeType);
         if (ocrText) {
