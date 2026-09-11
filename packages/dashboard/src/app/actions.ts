@@ -572,6 +572,28 @@ export async function forceProcessRecentEmail() {
   const emailDataRes = await gmail.users.messages.get({ userId: 'me', id: messages[0].id as string });
   const emailData = emailDataRes.data;
 
+  // IDEMPOTENCY CHECK
+  const activities = client.activities || [];
+  const alreadyProcessed = activities.some((a: any) => a.threadId === emailData.threadId);
+  if (alreadyProcessed) {
+     console.log(`Email thread ${emailData.threadId} already processed. Skipping to avoid duplicate.`);
+     return { success: false, message: "Email was already processed." };
+  }
+
+  // STRIP UNREAD LABEL
+  try {
+    await gmail.users.messages.modify({
+      userId: 'me',
+      id: emailData.id as string,
+      requestBody: {
+        removeLabelIds: ['UNREAD']
+      }
+    });
+    console.log(`Stripped UNREAD label from ${emailData.id}`);
+  } catch (err) {
+    console.error(`Failed to remove UNREAD label:`, err);
+  }
+
   // 2. Extract Details
   const payload = emailData.payload || {};
   const headers = payload.headers || [];

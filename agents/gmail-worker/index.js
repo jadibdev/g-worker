@@ -149,6 +149,14 @@ export async function processEmail(emailData, client, deps = {}) {
   }
   // ---------------------------
 
+  // IDEMPOTENCY CHECK BY THREAD ID
+  const activities = client.activities || [];
+  const alreadyProcessed = activities.some(a => a.threadId === emailData.threadId);
+  if (alreadyProcessed) {
+    console.log(`⏭️ Ignored (Activity already exists for thread: ${emailData.threadId})`);
+    return;
+  }
+
   // Guard: Atomic check-and-set to prevent race conditions across parallel triggers
   if (s.acquireMessageLock) {
     const isLocked = await s.acquireMessageLock(userId, emailData.id);
@@ -172,6 +180,21 @@ export async function processEmail(emailData, client, deps = {}) {
     if (client.refreshToken) authClient.setRefreshToken(client.refreshToken);
     g = google.gmail({ version: 'v1', auth: authClient.getClient() });
   }
+
+  // STRIP UNREAD LABEL
+  try {
+    await g.users.messages.modify({
+      userId: 'me',
+      id: emailData.id,
+      requestBody: {
+        removeLabelIds: ['UNREAD']
+      }
+    });
+    console.log(`Stripped UNREAD label from ${emailData.id}`);
+  } catch (err) {
+    console.error(`Failed to remove UNREAD label:`, err.message);
+  }
+
   const c = deps.cabinet || cabinet;
   const gem = deps.gemini || gemini;
 
