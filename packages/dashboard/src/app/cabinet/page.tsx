@@ -60,12 +60,6 @@ export default function CabinetPage() {
       <main className={styles.main}>
         <header className={styles.header}>
           <h2 className={styles.welcome}>Cabinet</h2>
-          <StatusDot 
-            status={clientData?.isWorkerLive ? 'active' : 'paused'} 
-            label={clientData?.isWorkerLive 
-              ? `Gmail Worker is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
-              : 'Gmail Worker is offline'} 
-          />
         </header>
 
         <Cabinet items={cabinetItems} onUpdate={fetchData} disabled={!isAuthenticated} />

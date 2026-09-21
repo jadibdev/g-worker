@@ -124,7 +124,7 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
     <div className={styles.threadContainer} ref={cardRef}>
       <div className={styles.emailCard}>
         <div className={styles.emailHeaderRow}>
-          <div>
+          <div style={{ width: '100%' }}>
             <div className={styles.emailHeader}>
               <span className={styles.sender}>FROM: {baseActivity.sender || "Unknown Sender"}</span>
               {baseActivity.timestamp && (
@@ -135,21 +135,11 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
               )}
             </div>
             <h3 className={styles.subject}>{baseActivity.subject || "No Subject"}</h3>
+            <div className={styles.emailSnippet}>
+              {baseActivity.body || "No email body available."}
+            </div>
           </div>
-          <button 
-            className={styles.toggleEmailBtn} 
-            onClick={() => setShowEmailBody(!showEmailBody)}
-            title="Toggle original email view"
-          >
-            {showEmailBody ? 'Hide Email ▲' : 'View Email ▾'}
-          </button>
         </div>
-
-        {showEmailBody && (
-          <div className={styles.emailBodyDrawer}>
-            {baseActivity.body || "No email body available."}
-          </div>
-        )}
       </div>
 
       {contextNeededActivity && !isSent && (

@@ -215,7 +215,7 @@ describe('Gmail Worker - Launch Gates & Webhook Authorization Integration Tests'
   });
 
   describe('Trial Expiration State in Webhook & Scanner', () => {
-    it('handlePubSubNotification halts safely without throwing when user trial has expired (draftsCreated: 500)', async () => {
+    it('handlePubSubNotification halts safely without throwing when user trial has expired (draftsCreated: 50)', async () => {
       const expiredClient = {
         id: 'expired_user@example.com',
         email: 'expired_user@example.com',
@@ -223,7 +223,7 @@ describe('Gmail Worker - Launch Gates & Webhook Authorization Integration Tests'
         status: 'approved',
         workerActive: true,
         historyId: '1000',
-        draftsCreated: 500
+        draftsCreated: 50
       };
 
       const notificationData = {
@@ -237,14 +237,14 @@ describe('Gmail Worker - Launch Gates & Webhook Authorization Integration Tests'
       expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
     });
 
-    it('scanInbox halts safely without throwing when user trial has expired (draftsCreated: 500)', async () => {
+    it('scanInbox halts safely without throwing when user trial has expired (draftsCreated: 50)', async () => {
       mockStore.getClient.mockResolvedValue({
         id: 'expired_user@example.com',
         email: 'expired_user@example.com',
         refreshToken: 'valid_token',
         status: 'approved',
         workerActive: true,
-        draftsCreated: 500
+        draftsCreated: 50
       });
 
       await expect(scanInbox('expired_user@example.com', mockDeps)).resolves.not.toThrow();

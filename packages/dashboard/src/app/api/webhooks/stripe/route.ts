@@ -1,0 +1,45 @@
+import { NextResponse } from 'next/server';
+import Stripe from 'stripe';
+import { ClientStore } from '@plaintextops/adk';
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
+  apiVersion: '2023-10-16' as any,
+});
+
+const store = new ClientStore();
+
+export async function POST(req: Request) {
+  const signature = req.headers.get('stripe-signature');
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+  if (!webhookSecret) {
+    console.error('Missing STRIPE_WEBHOOK_SECRET');
+    // For local testing without a webhook secret, we could bypass signature validation,
+    // but the prompt asked to "write it properly using process.env.STRIPE_WEBHOOK_SECRET".
+    return NextResponse.json({ error: 'Missing webhook secret' }, { status: 500 });
+  }
+
+  let event: Stripe.Event;
+
+  try {
+    const rawBody = await req.text();
+    event = stripe.webhooks.constructEvent(rawBody, signature as string, webhookSecret);
+  } catch (err: any) {
+    console.error(`Webhook signature verification failed: ${err.message}`);
+    return NextResponse.json({ error: 'Webhook Error' }, { status: 400 });
+  }
+
+  if (event.type === 'checkout.session.completed') {
+    const session = event.data.object as Stripe.Checkout.Session;
+    const clientId = session.client_reference_id;
+
+    if (clientId) {
+      await store.saveClient(clientId, { status: 'hired' });
+      console.log(`Updated client ${clientId} status to hired`);
+    } else {
+      console.warn('Checkout session completed, but no client_reference_id found.');
+    }
+  }
+
+  return NextResponse.json({ received: true });
+}

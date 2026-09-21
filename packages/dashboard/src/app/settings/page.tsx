@@ -5,6 +5,7 @@ import Sidebar from '../../components/Sidebar';
 import SettingsCard from '../../components/SettingsCard';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusDot from '../../components/StatusDot';
+import PricingModal from '../../components/PricingModal';
 import styles from '../../styles/pages/settings.module.css';
 import { getMetadata, updateWorkerStatus, updateTone, disconnectClient, requestUpgradeDraft } from '../actions';
 
@@ -21,6 +22,8 @@ export default function Settings() {
   const [trialStartedAt, setTrialStartedAt] = useState<number>(0);
   const [isDrafting, setIsDrafting] = useState(false);
   const [draftSuccess, setDraftSuccess] = useState(false);
+  const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
+  const [accessStatus, setAccessStatus] = useState<string>('');
 
   useEffect(() => {
     const fetchData = () => {
@@ -33,9 +36,7 @@ export default function Settings() {
           setEmail(data.email || 'user@example.com');
           setDraftsCreated(data.draftsCreated || 0);
           setTrialStartedAt(data.trialStartedAt ? new Date(data.trialStartedAt).getTime() : 0);
-          if (data.upgradeRequested) {
-            setDraftSuccess(true);
-          }
+          setAccessStatus(data.status || '');
         } else {
           setIsAuthenticated(false);
         }
@@ -70,16 +71,7 @@ export default function Settings() {
   };
 
   const handleUpgrade = async () => {
-    setIsDrafting(true);
-    setDraftSuccess(false);
-    try {
-      await requestUpgradeDraft();
-      setDraftSuccess(true);
-    } catch (err) {
-      console.error("Upgrade draft failed", err);
-      alert("Failed to create the draft. Please try again or email support@plaintextops.com directly.");
-    }
-    setIsDrafting(false);
+    setIsPricingModalOpen(true);
   };
 
   if (isLoading) return <div className={styles.layout}></div>;
@@ -91,18 +83,23 @@ export default function Settings() {
 
   const isExpiredByDrafts = draftsCreated >= 50;
   const isExpiredByDays = daysPassed > 14;
-  const isTrialExpired = isAuthenticated && (isExpiredByDrafts || isExpiredByDays);
+  const isTrialExpired = isAuthenticated && accessStatus !== 'hired' && (isExpiredByDrafts || isExpiredByDays);
+  const isHired = accessStatus === 'hired';
 
   return (
     <div className={styles.layout}>
       <Sidebar 
-        agentActive={isAuthenticated && !isTrialExpired ? workerActive : false} 
+        agentActive={isAuthenticated && (!isTrialExpired || isHired) ? workerActive : false} 
         onToggleAgent={handleToggleWorker} 
-        disabled={!isAuthenticated || isTrialExpired} 
+        disabled={!isAuthenticated || (isTrialExpired && !isHired)} 
         isWorkerLive={isWorkerLive}
       />
       
       <main className={styles.main}>
+        <PricingModal 
+          isOpen={isPricingModalOpen} 
+          onClose={() => setIsPricingModalOpen(false)} 
+        />
         <h2 className={styles.pageTitle}>Settings</h2>
 
         <div className={styles.cardStack}>
@@ -111,17 +108,21 @@ export default function Settings() {
             <div className={styles.planHeader}>
               <div className={styles.planTitleWrapper}>
                 <div className={styles.planTitle}>
-                  Gmail Worker 
-                  <span className={isTrialExpired ? styles.planBadgeSuccess : styles.planBadge}>
-                    {isTrialExpired ? 'READY FOR HIRE' : 'PROBATION'}
+                  G-Worker 
+                  <span className={isHired ? styles.planBadgeSuccess : (isTrialExpired ? styles.planBadgeSuccess : styles.planBadge)}>
+                    {isHired ? 'FULL-TIME' : (isTrialExpired ? 'READY FOR HIRE' : 'PROBATION')}
                   </span>
                 </div>
                 <p className={styles.planDesc}>
-                  {isTrialExpired 
-                    ? "Your autonomous worker has successfully completed its probation period. It is now ready for full-time deployment. Please finalize its employment status to resume email drafting."
-                    : "Your autonomous worker is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your business knowledge and Cabinet."}
+                  {isHired
+                    ? "Your colleague is actively deployed as a full-time G-Worker, operating with unlimited email drafting capacity."
+                    : (isTrialExpired 
+                        ? "Your colleague has successfully completed its probation period. It is now ready for full-time deployment. Please finalize its employment status to resume email drafting."
+                        : "Your colleague is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your business knowledge and Cabinet."
+                      )
+                  }
                 </p>
-                {isTrialExpired && (
+                {!isHired && isTrialExpired && (
                   draftSuccess ? (
                     <div className={styles.upgradeSuccess}>
                       <span className={styles.successIcon}>✓</span>

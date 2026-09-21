@@ -105,9 +105,11 @@ export default function Home() {
 
   const trialStartedAt = isAuthenticated ? (clientData.trialStartedAt ? new Date(clientData.trialStartedAt).getTime() : 0) : 0;
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
-  const isExpiredByDrafts = draftsCreated >= 500;
+  const accessStatus = clientData?.status;
+  const isExpiredByDrafts = draftsCreated >= 50;
   const isExpiredByDays = daysPassed > 14;
-  const isTrialExpired = isAuthenticated && (isExpiredByDrafts || isExpiredByDays);
+  const isHired = accessStatus === 'hired';
+  const isTrialExpired = isAuthenticated && !isHired && (isExpiredByDrafts || isExpiredByDays);
 
   if (isLoading) return <div className={styles.layout}></div>;
 
@@ -116,7 +118,6 @@ export default function Home() {
   };
 
   // Access Control
-  const accessStatus = clientData?.status;
   // Always allow sign-in attempts from the landing page. Approval is checked post-authentication if needed.
   const isApproved = !isAuthenticated ? true : (accessStatus === 'approved');
   const isPending = accessStatus === 'pending_approval';
@@ -134,10 +135,7 @@ export default function Home() {
         <header className={styles.header}>
           {isAuthenticated ? (
             <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                <h2 className={styles.welcome} style={{ margin: 0 }}>
-                  {`Welcome back, ${clientData?.name || 'jadibdev'}.`}
-                </h2>
+              <div style={{ display: 'flex', alignItems: 'center', marginBottom: 'var(--space-md)' }}>
                 <button
                   onClick={async () => {
                     const { forceProcessRecentEmail } = await import('./actions');
@@ -154,12 +152,6 @@ export default function Home() {
                   DEV: Force Scan Inbox
                 </button>
               </div>
-              <StatusDot 
-                status={clientData?.isWorkerLive ? 'active' : 'paused'} 
-                label={clientData?.isWorkerLive 
-                  ? `Gmail Worker is online • Last check-in ${clientData?.lastHeartbeat ? new Date(clientData.lastHeartbeat).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'just now'}` 
-                  : 'Gmail Worker is offline'} 
-              />
             </>
           ) : (
             <div className={styles.previewHeader}>
@@ -234,21 +226,16 @@ export default function Home() {
               {isTrialExpired && (
                 <div className={styles.subtleAlert}>
                   <span className={styles.subtleAlertText}>
-                    <strong>Ready for Full-Time.</strong> Your worker has successfully completed probation. 
+                    <strong>Ready for Full-Time.</strong> Your colleague has successfully completed probation. 
                     <a href="/settings" className={styles.subtleAlertLink}>Review deployment settings →</a>
                   </span>
                 </div>
               )}
-              <section className={styles.statsRow}>
-              <StatCard label="EMAILS ANALYZED" number={emailsAnalyzed} period="Total" color="blue" />
-              <StatCard label="DRAFTS CREATED" number={draftsCreated} period="Total" color="amber" />
-              <StatCard label="DRAFTS SENT" number={draftsSent} period="Total" color="green" highlight />
-            </section>
             </>
           ) : null}
 
           <section className={styles.feedSection}>
-            <h4 className={styles.feedTitle}>Recent Activity</h4>
+            <h4 className={styles.feedTitle}>G-Worker Activity</h4>
             <div className={styles.feedList}>
               {(() => {
                 const threadGroups = new Map<string, any[]>();

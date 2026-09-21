@@ -6,7 +6,7 @@ export const prerender = true;
 const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'http://localhost:3000';
 ---
 
-<Base title="PlainTextOps — Hire a Worker for Your Gmail">
+<Base title="PlainTextOps — Plaintext Ops for Google Workspace">
   <div class="page-wrapper">
     <!-- NAVIGATION -->
     <nav class="nav">
@@ -15,7 +15,7 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
       </div>
       <div class="nav-status">
         <span class="status-dot"></span>
-        GMAIL WORKER / READY
+        G-WORKER / READY
       </div>
     </nav>
 
@@ -26,20 +26,25 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
       <section class="copy-column">
         <div class="copy-content">
           <h1 class="headline">
-            Hire a Worker<br/>for Your Gmail.
+            Hire a G-Worker.
           </h1>
           
           <p class="support-copy">
-            Your inbox already contains the context.<br/>
-            Now it can put that context to work.
+            Your business ops live in Google Workspace, and so should your workers.<br/><br/>
+            G-Worker, an intelligent colleague for your Gmail.
           </p>
           
           <a href={dashboardUrl} class="btn btn--primary cta-btn">
-            Try the Gmail Worker
+            Try G-Worker
           </a>
           
           <p class="trial-reassurance">
-            Free for 50 emails or 14 days — whichever comes first. No credit card required.
+            <svg class="no-cc-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="20" height="14" x="2" y="5" rx="2" />
+              <line x1="2" x2="22" y1="10" y2="10" />
+              <line x1="2" x2="22" y1="2" y2="22" />
+            </svg>
+            No credit card required.
           </p>
         </div>
       </section>
@@ -50,7 +55,7 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
           
           <!-- Gmail Worker Header -->
           <div class="preview-header">
-            <h2 class="worker-title">Gmail Worker</h2>
+            <h2 class="worker-title">G-Worker</h2>
             <span class="queue-status">01 IN QUEUE</span>
           </div>
 
@@ -178,6 +183,9 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'ht
   }
 
   .trial-reassurance {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     font-family: var(--font-mono);
     font-size: 12px;
     line-height: 1.5;

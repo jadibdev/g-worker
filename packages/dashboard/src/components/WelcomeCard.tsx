@@ -8,7 +8,7 @@ export default function WelcomeCard({ isWorkerLive }: WelcomeCardProps) {
   return (
     <div className={styles.card}>
       <h3 className={styles.title}>
-        {isWorkerLive ? "The Gmail Worker is live." : "Waiting for worker to come online..."}
+        {isWorkerLive ? "The G-Worker is live." : "Waiting for worker to come online..."}
       </h3>
       <p className={styles.body}>
         {isWorkerLive 
