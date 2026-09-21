@@ -13,7 +13,7 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
 
   if (sessionId && userId) {
     try {
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
         apiVersion: '2023-10-16' as any,
       });
       const session = await stripe.checkout.sessions.retrieve(sessionId);
