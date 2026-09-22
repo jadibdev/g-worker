@@ -34,7 +34,11 @@ export async function POST(req: Request) {
     const clientId = session.client_reference_id;
 
     if (clientId) {
-      await store.saveClient(clientId, { status: 'hired' });
+      await store.saveClient(clientId, { 
+        status: 'hired',
+        stripeCustomerId: session.customer as string,
+        stripeSubscriptionId: session.subscription as string
+      });
       console.log(`Updated client ${clientId} status to hired`);
     } else {
       console.warn('Checkout session completed, but no client_reference_id found.');

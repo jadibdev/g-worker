@@ -280,3 +280,61 @@
   border-radius: 3px;
   transition: width 0.5s ease-out;
 }
+
+.billingSection {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.billingInfo {
+  display: flex;
+  gap: 48px;
+}
+
+.billingItem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.billingLabel {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.billingValue {
+  font-size: 15px;
+  color: #111827;
+  font-weight: 500;
+}
+
+.manageBillingBtn {
+  background: white;
+  border: 1px solid #d1d5db;
+  color: #374151;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--font-mono);
+}
+
+.manageBillingBtn:hover:not(:disabled) {
+  background: #f9fafb;
+  border-color: #9ca3af;
+}
+
+.manageBillingBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+

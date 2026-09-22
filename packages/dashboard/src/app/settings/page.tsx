@@ -7,7 +7,7 @@ import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusDot from '../../components/StatusDot';
 import PricingModal from '../../components/PricingModal';
 import styles from '../../styles/pages/settings.module.css';
-import { getMetadata, updateWorkerStatus, updateTone, disconnectClient, requestUpgradeDraft } from '../actions';
+import { getMetadata, updateWorkerStatus, updateTone, disconnectClient, requestUpgradeDraft, getBillingDetails, createCustomerPortalSession } from '../actions';
 
 export default function Settings() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -24,6 +24,8 @@ export default function Settings() {
   const [draftSuccess, setDraftSuccess] = useState(false);
   const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
   const [accessStatus, setAccessStatus] = useState<string>('');
+  const [billingDetails, setBillingDetails] = useState<any>(null);
+  const [isManagingBilling, setIsManagingBilling] = useState(false);
 
   useEffect(() => {
     const fetchData = () => {
@@ -37,6 +39,12 @@ export default function Settings() {
           setDraftsCreated(data.draftsCreated || 0);
           setTrialStartedAt(data.trialStartedAt ? new Date(data.trialStartedAt).getTime() : 0);
           setAccessStatus(data.status || '');
+          
+          if (data.status === 'hired') {
+            getBillingDetails().then(bd => {
+              if (bd) setBillingDetails(bd);
+            });
+          }
         } else {
           setIsAuthenticated(false);
         }
@@ -67,6 +75,18 @@ export default function Settings() {
     } catch (err) {
       console.error("Sign out failed:", err);
       alert("Failed to sign out. Please try again.");
+    }
+  };
+
+  const handleManageBilling = async () => {
+    try {
+      setIsManagingBilling(true);
+      const url = await createCustomerPortalSession();
+      if (url) window.location.href = url;
+    } catch (err) {
+      console.error('Failed to open billing portal:', err);
+      alert('Could not open billing portal. Please try again.');
+      setIsManagingBilling(false);
     }
   };
 
@@ -144,27 +164,53 @@ export default function Settings() {
               </div>
             </div>
 
-            <div className={styles.statsGrid}>
-              <div className={styles.statBox}>
-                <div className={styles.statHeader}>
-                  <span className={styles.statLabel}>Time Remaining</span>
-                  <span className={styles.statValue}>{daysRemaining} <span className={styles.statLimit}>/ 14 Days</span></span>
+            {isHired ? (
+              <div className={styles.billingSection}>
+                <div className={styles.billingInfo}>
+                  <div className={styles.billingItem}>
+                    <span className={styles.billingLabel}>Current Plan</span>
+                    <span className={styles.billingValue}>
+                      {billingDetails ? `${billingDetails.planName} ($${billingDetails.price}/${billingDetails.planName === 'Annual' ? 'yr' : 'mo'})` : 'Loading...'}
+                    </span>
+                  </div>
+                  <div className={styles.billingItem}>
+                    <span className={styles.billingLabel}>Next Payment</span>
+                    <span className={styles.billingValue}>
+                      {billingDetails ? new Date(billingDetails.currentPeriodEnd).toLocaleDateString() : 'Loading...'}
+                    </span>
+                  </div>
                 </div>
-                <div className={styles.progressBarBg}>
-                  <div className={styles.progressBarFill} style={{ width: `${Math.min(100, timeProgress)}%` }} />
-                </div>
+                <button 
+                  className={styles.manageBillingBtn} 
+                  onClick={handleManageBilling}
+                  disabled={isManagingBilling}
+                >
+                  {isManagingBilling ? 'Opening Portal...' : 'Manage Billing'}
+                </button>
               </div>
+            ) : (
+              <div className={styles.statsGrid}>
+                <div className={styles.statBox}>
+                  <div className={styles.statHeader}>
+                    <span className={styles.statLabel}>Time Remaining</span>
+                    <span className={styles.statValue}>{daysRemaining} <span className={styles.statLimit}>/ 14 Days</span></span>
+                  </div>
+                  <div className={styles.progressBarBg}>
+                    <div className={styles.progressBarFill} style={{ width: `${Math.min(100, timeProgress)}%` }} />
+                  </div>
+                </div>
 
-              <div className={styles.statBox}>
-                <div className={styles.statHeader}>
-                  <span className={styles.statLabel}>Drafts Generated</span>
-                  <span className={styles.statValue}>{draftsCreated} <span className={styles.statLimit}>/ 50 Emails</span></span>
-                </div>
-                <div className={styles.progressBarBg}>
-                  <div className={styles.progressBarFill} style={{ width: `${Math.min(100, draftsProgress)}%` }} />
+                <div className={styles.statBox}>
+                  <div className={styles.statHeader}>
+                    <span className={styles.statLabel}>Drafts Generated</span>
+                    <span className={styles.statValue}>{draftsCreated} <span className={styles.statLimit}>/ 50 Emails</span></span>
+                  </div>
+                  <div className={styles.progressBarBg}>
+                    <div className={styles.progressBarFill} style={{ width: `${Math.min(100, draftsProgress)}%` }} />
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </SettingsCard>
 
           {/* Card 2: Connection */}

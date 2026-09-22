@@ -4,6 +4,7 @@ import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUti
 import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
+import Stripe from 'stripe';
 import path from 'path';
 import fs from 'fs/promises';
 import { verifySession, signSession, getUserId } from '@/lib/session';
@@ -800,5 +801,55 @@ export async function approveAndSendDraft(activityId: string | number, updatedBo
      });
      revalidatePath('/');
   }
+}
+
+
+export async function getBillingDetails() {
+  const userId = await getUserId();
+  if (!userId) return null;
+
+  const client = await store.getClient(userId) as any;
+  if (!client || !client.stripeSubscriptionId) return null;
+
+  try {
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
+      apiVersion: '2023-10-16' as any,
+    });
+    const subscription = await stripe.subscriptions.retrieve(client.stripeSubscriptionId);
+    
+    // Get plan details
+    const plan = subscription.items.data[0].plan;
+    const interval = plan.interval; // 'month' or 'year'
+    const amount = plan.amount ? plan.amount / 100 : 0;
+    
+    return {
+      planName: interval === 'year' ? 'Annual' : 'Monthly',
+      price: amount,
+      currentPeriodEnd: new Date(subscription.current_period_end * 1000).toISOString(),
+      status: subscription.status
+    };
+  } catch (err) {
+    console.error('Failed to get billing details:', err);
+    return null;
+  }
+}
+
+export async function createCustomerPortalSession() {
+  const userId = await getUserId();
+  if (!userId) throw new Error('Unauthorized');
+
+  const client = await store.getClient(userId) as any;
+  if (!client || !client.stripeCustomerId) throw new Error('No Stripe Customer ID found');
+
+  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
+    apiVersion: '2023-10-16' as any,
+  });
+
+  const session = await stripe.billingPortal.sessions.create({
+    customer: client.stripeCustomerId,
+    return_url: \\/settings\,
+  });
+
+  return session.url;
 }
 

@@ -22,7 +22,11 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
       // The safest check for subscription is checking status
       if (session.status === 'complete' && session.client_reference_id === userId) {
         const store = new ClientStore();
-        await store.saveClient(userId, { status: 'hired' });
+        await store.saveClient(userId, { 
+          status: 'hired',
+          stripeCustomerId: session.customer as string,
+          stripeSubscriptionId: session.subscription as string
+        });
         success = true;
       }
     } catch (err) {
