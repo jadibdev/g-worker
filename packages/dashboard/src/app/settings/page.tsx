@@ -174,8 +174,8 @@ export default function Settings() {
                     </span>
                   </div>
                   <div className={styles.billingItem}>
-                    <span className={styles.billingLabel}>Next Payment</span>
-                    <span className={styles.billingValue}>
+                    <span className={styles.billingLabel}>{billingDetails?.cancelAtPeriodEnd ? 'Cancels On' : 'Next Payment'}</span>
+                    <span className={styles.billingValue} style={billingDetails?.cancelAtPeriodEnd ? { color: '#ef4444' } : {}}>
                       {billingDetails ? new Date(billingDetails.currentPeriodEnd).toLocaleDateString() : 'Loading...'}
                     </span>
                   </div>

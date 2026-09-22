@@ -342,6 +342,21 @@ export class ClientStore {
     }
   }
 
+  async getClientByStripeCustomerId(customerId) {
+    try {
+      const snapshot = await this.collection
+        .where('stripeCustomerId', '==', customerId)
+        .limit(1)
+        .get();
+      if (snapshot.empty) return null;
+      const doc = snapshot.docs[0];
+      return await this._migrateLegacyCabinet(doc.id, { id: doc.id, ...doc.data() });
+    } catch (err) {
+      console.error(`[ClientStore] Error finding client by Stripe ID:`, err.message);
+      return null;
+    }
+  }
+
   async updateWatchStatus(userId, historyId, expirationTimestamp) {
     try {
       await this.collection.doc(userId).set({

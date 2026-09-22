@@ -43,6 +43,22 @@ export async function POST(req: Request) {
     } else {
       console.warn('Checkout session completed, but no client_reference_id found.');
     }
+  } else if (event.type === 'customer.subscription.deleted') {
+    const subscription = event.data.object as Stripe.Subscription;
+    const customerId = subscription.customer as string;
+    
+    // Find client by Stripe customer ID
+    const client = await store.getClientByStripeCustomerId(customerId);
+    if (client) {
+      // Revert status to approved (trial expired state since they likely have > 50 drafts)
+      await store.saveClient(client.id, {
+        status: 'approved',
+        stripeSubscriptionId: null // Clear subscription ID
+      });
+      console.log(`Updated client ${client.id} status to approved (subscription deleted)`);
+    } else {
+      console.warn(`Subscription deleted for customer ${customerId}, but no matching client found.`);
+    }
   }
 
   return NextResponse.json({ received: true });

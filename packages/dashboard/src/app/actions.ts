@@ -826,7 +826,8 @@ export async function getBillingDetails() {
       planName: interval === 'year' ? 'Annual' : 'Monthly',
       price: amount,
       currentPeriodEnd: new Date(subscription.current_period_end * 1000).toISOString(),
-      status: subscription.status
+      status: subscription.status,
+      cancelAtPeriodEnd: subscription.cancel_at_period_end
     };
   } catch (err) {
     console.error('Failed to get billing details:', err);
@@ -847,7 +848,7 @@ export async function createCustomerPortalSession() {
 
   const session = await stripe.billingPortal.sessions.create({
     customer: client.stripeCustomerId,
-    return_url: \\/settings\,
+    return_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/settings`,
   });
 
   return session.url;
