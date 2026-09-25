@@ -815,7 +815,7 @@ export async function getBillingDetails() {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
       apiVersion: '2023-10-16' as any,
     });
-    const subscription = await stripe.subscriptions.retrieve(client.stripeSubscriptionId);
+    const subscription: any = await stripe.subscriptions.retrieve(client.stripeSubscriptionId);
     
     // Get plan details
     const plan = subscription.items.data[0].plan;
