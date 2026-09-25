@@ -15,9 +15,9 @@ export default function InternBadgeModal({ isOpen, onConfirm, onClose }: InternB
     <div className={styles.overlay} onClick={onClose}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         <div className={styles.header}>
-          <h3 className={styles.title}>Provide a badge to the G-worker.</h3>
+          <h3 className={styles.title}>Provide a badge to G-worker.</h3>
           <p className={styles.subtitle}>
-            In the next step, you will grant this worker access to your inbox:
+            In the next step, you will grant G-worker access to your inbox:
           </p>
         </div>
 

@@ -145,7 +145,7 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
       {contextNeededActivity && !isSent && (
         <>
           <div className={styles.stateWrapper}>
-            <div className={styles.stateLabel}>WORKER IS PREPARING THE WORK</div>
+            <div className={styles.stateLabel}>G-WORKER IS PREPARING THE WORK</div>
             <div className={styles.progressBar} style={{ '--progress': '50%' } as React.CSSProperties}></div>
           </div>
           <div className={styles.stateWrapper}>
@@ -159,7 +159,7 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
         <>
           <div className={styles.stateWrapper}>
             <div className={styles.stateLabel}>
-              {isSent ? 'WORKER HAS FINISHED ITS WORK' : 'WORKER IS PREPARING THE WORK'}
+              {isSent ? 'G-WORKER HAS FINISHED ITS WORK' : 'G-WORKER IS PREPARING THE WORK'}
             </div>
             <div className={styles.progressBar} style={{ '--progress': isSent ? '100%' : '75%' } as React.CSSProperties}></div>
           </div>
@@ -211,7 +211,7 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
                   </div>
                   
                   <div className={styles.draftEditorSection}>
-                    <h5 className={styles.sectionLabel}>WORKER DRAFT</h5>
+                    <h5 className={styles.sectionLabel}>G-WORKER DRAFT</h5>
                     <textarea 
                       ref={draftTextareaRef}
                       className={styles.draftTextarea}
@@ -229,8 +229,8 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
                   </div>
 
                   <div className={styles.expansionActions}>
-                    <button className={`${styles.pillBtn} ${styles.teach}`} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach worker">
-                      🎓 Teach Worker
+                    <button className={`${styles.pillBtn} ${styles.teach}`} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach G-worker">
+                      🎓 Teach G-worker
                     </button>
                     <button className={`${styles.pillBtn} ${styles.approve}`} onClick={handlePositive} disabled={status === 'sending'}>
                       {status === 'sending' ? 'Sending...' : '🚀 Approve & Send'}
@@ -243,7 +243,7 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
                 <div className={styles.correctionBox}>
                   <textarea
                     className={styles.input}
-                    placeholder="What should the worker know for next time?"
+                    placeholder="What should G-worker know for next time?"
                     value={correction}
                     onChange={(e) => setCorrection(e.target.value)}
                     rows={2}

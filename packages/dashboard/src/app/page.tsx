@@ -155,9 +155,9 @@ export default function Home() {
             </>
           ) : (
             <div className={styles.previewHeader}>
-              <h2 className={styles.welcome}>Hire a G-Worker.</h2>
+              <h2 className={styles.welcome}>Try G-worker.</h2>
               <p className={styles.subtext}>
-                Welcome back. Sign in to manage your worker, or request access below if you are new.
+                If you are already a user, sign in to manage G-worker. If you are new, request access below.
               </p>
               <div className={styles.ctaWrapper}>
                   <GoogleSignInButton 

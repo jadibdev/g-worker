@@ -52,8 +52,8 @@ export default function ActivityItem({ id, category, description, timestamp, bod
             status === 'saved' ? (
               <span className={styles.savedBadge}>✓ Saved</span>
             ) : (
-              <button className={styles.subtleTeach} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach worker">
-                🎓 Teach Worker
+              <button className={`${styles.pillBtn} ${styles.teach}`} onClick={() => setIsCorrecting(!isCorrecting)} title="Teach G-worker">
+                🎓 Teach G-worker
               </button>
             )
           ) : isApproved ? (

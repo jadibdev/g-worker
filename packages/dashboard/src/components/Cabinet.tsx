@@ -65,8 +65,8 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
       {items.length === 0 ? (
         <div className={styles.emptyDropzone}>
           <div className={styles.emptyIcon}>📂</div>
-          <h3 className={styles.emptyTitle}>Expand your worker's context.</h3>
-          <p className={styles.emptySub}>The more business documents you upload, the more accurate your worker's drafts become. Include frequently used files so your worker can automatically attach them when needed.</p>
+          <h3 className={styles.emptyTitle}>Expand G-worker's context.</h3>
+          <p className={styles.emptySub}>The more business documents you upload, the more accurate G-worker's drafts become. Include frequently used files so G-worker can automatically attach them when needed.</p>
           
           <label className={`${styles.uploadBtnPrimary} ${(isUploading || disabled) ? styles.disabled : ''}`}>
             {isUploading ? 'UPLOADING...' : 'UPLOAD DOCUMENT'}

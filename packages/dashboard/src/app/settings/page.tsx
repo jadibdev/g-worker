@@ -124,7 +124,7 @@ export default function Settings() {
 
         <div className={styles.cardStack}>
           {/* Card 1: Worker Plan & Limits */}
-          <SettingsCard title="WORKER & PLAN">
+          <SettingsCard title="EMPLOYMENT STATUS">
             <div className={styles.planHeader}>
               <div className={styles.planTitleWrapper}>
                 <div className={styles.planTitle}>
@@ -224,7 +224,7 @@ export default function Settings() {
                 <div className={styles.disconnectWrapper}>
                   <button className={styles.disconnectBtn} onClick={handleSignOut}>Sign Out</button>
                   <p className={styles.disconnectText}>
-                    Signing out removes worker access to your Gmail. Your learned context and existing drafts are preserved.
+                    Signing out removes G-worker access to your Gmail. Your learned context and existing drafts are preserved.
                   </p>
                 </div>
               </>

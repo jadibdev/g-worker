@@ -83,7 +83,8 @@
 }
 
 .teach {
-  border-color: var(--color-divider-global);
+  border: 1px solid var(--color-review-label);
+  color: var(--color-review-label);
 }
 
 .teach:hover {
@@ -115,9 +116,9 @@
 }
 
 .success {
-  color: hsl(142, 70%, 75%);
-  border: 1px solid hsl(142, 60%, 40%);
-  background-color: hsla(142, 60%, 20%, 0.15);
+  color: var(--color-active-green);
+  border: 1px solid var(--color-active-green);
+  background-color: rgba(52, 168, 83, 0.1);
 }
 
 .system {
