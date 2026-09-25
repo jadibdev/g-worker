@@ -35,7 +35,7 @@ export default function Home() {
     const formData = new FormData(form);
 
     try {
-      await fetch('https://formspree.io/f/xlgqlnqb', {
+      await fetch('https://formspree.io/f/moqrpdyp', {
         method: 'POST',
         headers: {
           'Accept': 'application/json'
@@ -155,14 +155,9 @@ export default function Home() {
             </>
           ) : (
             <div className={styles.previewHeader}>
-              <h2 className={styles.welcome}>Hire Workers for Google Workspace.</h2>
-              <span className={styles.workerLabel}>Gmail Worker</span>
+              <h2 className={styles.welcome}>Hire a G-Worker.</h2>
               <p className={styles.subtext}>
-                Your business already runs on Google Workspace.<br />
-                Now it can employ workers.
-              </p>
-              <p className={styles.subtext} style={{ fontWeight: '600', color: 'var(--color-text-primary)' }}>
-                Start with Email. Expand into Reporting, Documents, Meetings, and Scheduling as your business grows.
+                Welcome back. Sign in to manage your worker, or request access below if you are new.
               </p>
               <div className={styles.ctaWrapper}>
                   <GoogleSignInButton 
@@ -234,9 +229,10 @@ export default function Home() {
             </>
           ) : null}
 
-          <section className={styles.feedSection}>
-            <h4 className={styles.feedTitle}>G-Worker Activity</h4>
-            <div className={styles.feedList}>
+          {isAuthenticated && (
+            <section className={styles.feedSection}>
+              <h4 className={styles.feedTitle}>G-Worker Activity</h4>
+              <div className={styles.feedList}>
               {(() => {
                 const threadGroups = new Map<string, any[]>();
                 const independentActivities: any[] = [];
@@ -288,8 +284,9 @@ export default function Home() {
                   </>
                 );
               })()}
-            </div>
-          </section>
+              </div>
+            </section>
+          )}
         </>
       </main>
 

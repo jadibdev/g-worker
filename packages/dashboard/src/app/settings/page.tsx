@@ -231,7 +231,7 @@ export default function Settings() {
             ) : (
               <div className={styles.connectionRow}>
                 <StatusDot status="paused" label="Not connected" />
-                <span className={styles.email}>Sign in to connect your agent</span>
+                <span className={styles.email}>Sign in to connect your G-worker</span>
               </div>
             )}
           </SettingsCard>
