@@ -9,7 +9,13 @@ const mocks = vi.hoisted(() => ({
   mockDeleteActivity: vi.fn(),
   mockAddPendingDraft: vi.fn(),
   mockIncrementAnalytics: vi.fn(),
-  mockDownloadFile: vi.fn().mockResolvedValue(Buffer.from('mock resume content'))
+  mockDownloadFile: vi.fn().mockResolvedValue(Buffer.from('mock resume content')),
+  mockUploadFile: vi.fn().mockResolvedValue({ success: true }),
+  mockDeleteFile: vi.fn().mockResolvedValue(true),
+  mockEnsureBucket: vi.fn().mockResolvedValue(true),
+  mockGetClient: vi.fn().mockResolvedValue({ id: 'user_123', status: 'pending_approval', cabinet: [] }),
+  mockAddFileToRegistry: vi.fn().mockResolvedValue(true),
+  mockGetFilesFromRegistry: vi.fn().mockResolvedValue([])
 }));
 
 // 1. Mock Next.js headers/cache
@@ -64,10 +70,15 @@ vi.mock('@plaintextops/adk', () => {
       deleteActivity: mocks.mockDeleteActivity,
       addPendingDraft: mocks.mockAddPendingDraft,
       incrementAnalytics: mocks.mockIncrementAnalytics,
-      getClient: vi.fn().mockResolvedValue({ id: 'user_123', status: 'pending_approval' })
+      getClient: mocks.mockGetClient,
+      addFileToRegistry: mocks.mockAddFileToRegistry,
+      getFilesFromRegistry: mocks.mockGetFilesFromRegistry
     })),
     CabinetStore: vi.fn().mockImplementation(() => ({
-      downloadFile: mocks.mockDownloadFile
+      downloadFile: mocks.mockDownloadFile,
+      uploadFile: mocks.mockUploadFile,
+      ensureBucket: mocks.mockEnsureBucket,
+      deleteFile: mocks.mockDeleteFile
     })),
     GoogleOAuthClient: vi.fn().mockImplementation(() => ({
       setRefreshToken: vi.fn(),
@@ -93,7 +104,8 @@ vi.mock('@plaintextops/adk', () => {
       getMimeType: vi.fn().mockReturnValue('application/pdf'),
       extractEmail: vi.fn().mockReturnValue('sender@example.com'),
       makeEmail: vi.fn().mockReturnValue('raw_mime_message')
-    }
+    },
+    parseAttachment: vi.fn().mockResolvedValue('Sample extracted text')
   };
 });
 
@@ -103,6 +115,7 @@ import {
   submitCorrectionRule, 
   approveClient 
 } from '../src/app/actions';
+import { uploadToCabinet } from '../src/app/cabinetActions';
 
 describe('Dashboard Server Actions', () => {
   beforeEach(() => {
@@ -189,6 +202,34 @@ describe('Dashboard Server Actions', () => {
           expect.objectContaining({ rule: 'Seed Rule 2', source: 'admin-seed' })
         ])
       }));
+    });
+  });
+
+  describe('uploadToCabinet GCS Rollback Verification', () => {
+    it('rolls back and calls cabinet.deleteFile() when ClientStore database update times out or fails', async () => {
+      mocks.mockGetClient.mockResolvedValue({ id: 'user_123', cabinet: [] });
+      mocks.mockGetFilesFromRegistry.mockResolvedValue([]);
+      mocks.mockEnsureBucket.mockResolvedValue(true);
+      mocks.mockUploadFile.mockResolvedValue({ success: true });
+      // Simulate database timeout / error when persisting file metadata
+      mocks.mockAddFileToRegistry.mockRejectedValue(new Error('Firestore operation timed out (5000ms)'));
+
+      const file = new File(['Sample file body contents for testing'], 'pricing_sheet.pdf', { type: 'application/pdf' });
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('description', 'Client pricing sheet');
+      formData.append('type', 'Pricing');
+
+      const response = await uploadToCabinet(formData);
+
+      // Verify that upload was called
+      expect(mocks.mockUploadFile).toHaveBeenCalledWith('user_123', expect.stringContaining('pricing_sheet.pdf'), expect.any(Buffer), 'application/pdf');
+
+      // Verify that rollback deleteFile was called to prevent orphaned GCS binaries
+      expect(mocks.mockDeleteFile).toHaveBeenCalledWith('user_123', expect.stringContaining('pricing_sheet.pdf'));
+
+      // Verify error message returned to caller
+      expect(response).toEqual({ error: 'Failed to upload file to Cabinet.' });
     });
   });
 });

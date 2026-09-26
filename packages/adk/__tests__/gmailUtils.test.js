@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { getBodyText, extractEmail, extractName, makeEmail, getMimeType } from '../src/utils/gmailUtils.js';
+import { describe, it, expect, vi } from 'vitest';
+import { getBodyText, extractEmail, extractName, makeEmail, getMimeType, downloadAttachment, getAttachments } from '../src/utils/gmailUtils.js';
 
 describe('gmailUtils', () => {
   describe('getMimeType', () => {
@@ -124,6 +124,230 @@ describe('gmailUtils', () => {
       expect(decoded).toContain('Content-Type: multipart/mixed;');
       expect(decoded).toContain('Content-Disposition: attachment; filename="doc.pdf"');
       expect(decoded).toContain('dGVzdF9wZGY=');
+    });
+  });
+
+  describe('downloadAttachment', () => {
+    it('bypasses API call and decodes inlineData directly when provided', async () => {
+      const mockGet = vi.fn();
+      const mockClient = {
+        users: {
+          messages: {
+            attachments: {
+              get: mockGet,
+            },
+          },
+        },
+      };
+
+      const originalText = 'This is inline attachment content!';
+      const inlineBase64Url = Buffer.from(originalText).toString('base64url');
+
+      const result = await downloadAttachment(mockClient, 'msg-123', 'att-456', inlineBase64Url);
+
+      expect(mockGet).not.toHaveBeenCalled();
+      expect(Buffer.isBuffer(result)).toBe(true);
+      expect(result.toString('utf-8')).toBe(originalText);
+    });
+
+    it('correctly decodes base64url characters (- and _) in inlineData', async () => {
+      const mockClient = {
+        users: {
+          messages: {
+            attachments: {
+              get: vi.fn(),
+            },
+          },
+        },
+      };
+
+      // 0xfb, 0xff, 0xbf encodes to "+/+/" in standard base64 and "-_-_" in base64url
+      const rawBytes = Buffer.from([0xfb, 0xff, 0xbf]);
+      const base64UrlData = '-_-_';
+
+      const result = await downloadAttachment(mockClient, 'msg-123', 'att-456', base64UrlData);
+
+      expect(Buffer.isBuffer(result)).toBe(true);
+      expect(result).toEqual(rawBytes);
+    });
+
+    it('fetches attachment via Gmail API when inlineData is absent', async () => {
+      const originalText = 'Content fetched via Gmail API';
+      const apiBase64Url = Buffer.from(originalText).toString('base64url');
+      const mockGet = vi.fn().mockResolvedValue({
+        data: {
+          data: apiBase64Url,
+          size: 100,
+        },
+      });
+      const mockClient = {
+        users: {
+          messages: {
+            attachments: {
+              get: mockGet,
+            },
+          },
+        },
+      };
+
+      const result = await downloadAttachment(mockClient, 'msg-abc', 'att-xyz');
+
+      expect(mockGet).toHaveBeenCalledTimes(1);
+      expect(mockGet).toHaveBeenCalledWith({
+        userId: 'me',
+        messageId: 'msg-abc',
+        id: 'att-xyz',
+      });
+      expect(Buffer.isBuffer(result)).toBe(true);
+      expect(result.toString('utf-8')).toBe(originalText);
+    });
+
+    it('fetches attachment via Gmail API when inlineData is explicitly null', async () => {
+      const originalText = 'Explicit null inlineData test';
+      const apiBase64Url = Buffer.from(originalText).toString('base64url');
+      const mockGet = vi.fn().mockResolvedValue({
+        data: {
+          data: apiBase64Url,
+        },
+      });
+      const mockClient = {
+        users: {
+          messages: {
+            attachments: {
+              get: mockGet,
+            },
+          },
+        },
+      };
+
+      const result = await downloadAttachment(mockClient, 'msg-1', 'att-1', null);
+
+      expect(mockGet).toHaveBeenCalledTimes(1);
+      expect(mockGet).toHaveBeenCalledWith({
+        userId: 'me',
+        messageId: 'msg-1',
+        id: 'att-1',
+      });
+      expect(result.toString('utf-8')).toBe(originalText);
+    });
+
+    it('correctly decodes base64url characters (- and _) from API response', async () => {
+      const rawBytes = Buffer.from([0xfb, 0xff, 0xbf]);
+      const mockGet = vi.fn().mockResolvedValue({
+        data: {
+          data: '-_-_',
+        },
+      });
+      const mockClient = {
+        users: {
+          messages: {
+            attachments: {
+              get: mockGet,
+            },
+          },
+        },
+      };
+
+      const result = await downloadAttachment(mockClient, 'msg-1', 'att-1');
+
+      expect(result).toEqual(rawBytes);
+    });
+
+    it('returns empty Buffer when API response data is empty or missing', async () => {
+      const mockGet = vi.fn().mockResolvedValue({
+        data: {},
+      });
+      const mockClient = {
+        users: {
+          messages: {
+            attachments: {
+              get: mockGet,
+            },
+          },
+        },
+      };
+
+      const result = await downloadAttachment(mockClient, 'msg-1', 'att-1');
+
+      expect(Buffer.isBuffer(result)).toBe(true);
+      expect(result.length).toBe(0);
+    });
+
+    it('propagates error when Gmail API fails', async () => {
+      const mockGet = vi.fn().mockRejectedValue(new Error('Gmail API network timeout'));
+      const mockClient = {
+        users: {
+          messages: {
+            attachments: {
+              get: mockGet,
+            },
+          },
+        },
+      };
+
+      await expect(downloadAttachment(mockClient, 'msg-fail', 'att-fail')).rejects.toThrow(
+        'Gmail API network timeout'
+      );
+    });
+  });
+
+  describe('getAttachments', () => {
+    it('returns attachments with filename, mimeType, attachmentId, size, and inlineData', () => {
+      const payload = {
+        parts: [
+          {
+            filename: 'document.pdf',
+            mimeType: 'application/pdf',
+            body: {
+              attachmentId: 'att_123',
+              size: 2048,
+              data: 'base64_data_here'
+            }
+          },
+          {
+            filename: '',
+            mimeType: 'text/plain',
+            body: {
+              size: 100,
+              data: 'body_text'
+            }
+          },
+          {
+            parts: [
+              {
+                filename: 'nested.png',
+                mimeType: 'image/png',
+                body: {
+                  attachmentId: 'att_456',
+                  size: 4096
+                }
+              }
+            ]
+          }
+        ]
+      };
+
+      const result = getAttachments(payload);
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        filename: 'document.pdf',
+        mimeType: 'application/pdf',
+        attachmentId: 'att_123',
+        size: 2048,
+        inlineData: 'base64_data_here'
+      });
+      expect(result[1]).toEqual({
+        filename: 'nested.png',
+        mimeType: 'image/png',
+        attachmentId: 'att_456',
+        size: 4096,
+        inlineData: undefined
+      });
+    });
+
+    it('returns empty array when payload has no parts', () => {
+      expect(getAttachments({})).toEqual([]);
+      expect(getAttachments({ parts: [] })).toEqual([]);
     });
   });
 });

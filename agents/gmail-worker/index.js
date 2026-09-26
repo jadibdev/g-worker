@@ -1,4 +1,4 @@
-import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils } from '@plaintextops/adk';
+import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils, parseAttachment } from '@plaintextops/adk';
 import { google } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
 import dotenv from 'dotenv';
@@ -14,6 +14,16 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const port = process.env.PORT || 8080;
 const PUBSUB_TOPIC = process.env.GMAIL_PUBSUB_TOPIC || 'projects/plaintextops/topics/gmail-notifications';
+
+function inferRepresentationMode(email) {
+  if (!email || !email.includes('@')) return 'individual';
+  const prefix = email.split('@')[0].toLowerCase();
+  const teamPrefixes = ['info', 'sales', 'support', 'team', 'hello', 'contact', 'admin'];
+  if (teamPrefixes.includes(prefix)) {
+    return 'team';
+  }
+  return 'individual';
+}
 
 const store = new ClientStore();
 const cabinet = new CabinetStore();
@@ -95,6 +105,7 @@ export function decideAction(analysis) {
   }
 
   const isConfident = analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true;
+  
   if (isConfident) {
     return 'draft';
   }
@@ -112,12 +123,19 @@ export async function processEmail(emailData, client, deps = {}) {
   const userId = client.id;
   const s = deps.store || store;
   
+  // --- STATUS CHECK (Launch Gate) ---
+  if (client.status !== 'approved') {
+    console.log(`⏭️ Ignored (Client status is '${client.status}', required: 'approved' for ${userId})`);
+    return;
+  }
+  // -----------------------------------
+
   // --- TRIAL LIMIT CHECK ---
   const draftsCreated = client.draftsCreated || 0;
   const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
 
-  const isTrialExpired = draftsCreated >= 50 || daysPassed > 14;
+  const isTrialExpired = draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false);
   if (isTrialExpired) {
     console.log(`⏭️ Ignored (Trial Expired for ${userId})`);
     return;
@@ -130,6 +148,14 @@ export async function processEmail(emailData, client, deps = {}) {
     return;
   }
   // ---------------------------
+
+  // IDEMPOTENCY CHECK BY THREAD ID
+  const activities = client.activities || [];
+  const alreadyProcessed = activities.some(a => a.threadId === emailData.threadId);
+  if (alreadyProcessed) {
+    console.log(`⏭️ Ignored (Activity already exists for thread: ${emailData.threadId})`);
+    return;
+  }
 
   // Guard: Atomic check-and-set to prevent race conditions across parallel triggers
   if (s.acquireMessageLock) {
@@ -154,6 +180,21 @@ export async function processEmail(emailData, client, deps = {}) {
     if (client.refreshToken) authClient.setRefreshToken(client.refreshToken);
     g = google.gmail({ version: 'v1', auth: authClient.getClient() });
   }
+
+  // STRIP UNREAD LABEL
+  try {
+    await g.users.messages.modify({
+      userId: 'me',
+      id: emailData.id,
+      requestBody: {
+        removeLabelIds: ['UNREAD']
+      }
+    });
+    console.log(`Stripped UNREAD label from ${emailData.id}`);
+  } catch (err) {
+    console.error(`Failed to remove UNREAD label:`, err.message);
+  }
+
   const c = deps.cabinet || cabinet;
   const gem = deps.gemini || gemini;
 
@@ -183,67 +224,197 @@ export async function processEmail(emailData, client, deps = {}) {
   console.log(`📧 Reading: "${subject}"`);
   
   const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
-  const tone = client.tone || "Professional & Warm";
+  const inboundAttachments = GmailUtils.getAttachments(payload);
+  
+  // Stage 1: Triage
+  const triagePrompt = PromptAssembler.assembleForTriage(
+    { sender: from, subject, body: bodyText, hasAttachments: inboundAttachments.length > 0 },
+    client
+  );
+  const triage = await gem.triageEmail(triagePrompt);
+  
+  if (!triage.isActionable) {
+     console.log(`[Triage] Ignored non-actionable email. Intent: ${triage.senderIntent}`);
+     return;
+  }
 
+  let totalExtractedLength = 0;
+  for (const att of inboundAttachments) {
+    if (att.size > 5 * 1024 * 1024) {
+      att.extractedText = `[Attached: ${att.filename} - too large to process]`;
+      att.extractionFailed = true;
+      continue;
+    }
+
+    try {
+      const downloadFn = deps.downloadAttachment || deps.GmailUtils?.downloadAttachment || GmailUtils.downloadAttachment;
+      const parseFn = deps.parseAttachment || parseAttachment;
+      const buffer = await downloadFn(g, emailData.id, att.attachmentId, att.inlineData);
+      if (c && typeof c.uploadInboundAttachment === 'function') {
+        await c.uploadInboundAttachment(userId, emailData.id, att.filename, buffer, att.mimeType);
+      }
+      const text = await parseFn(buffer, att.mimeType);
+      if (!text || text.trim() === '') {
+        att.extractionFailed = true;
+      } else if (totalExtractedLength >= 8000) {
+        att.extractedText = '...[TOTAL ATTACHMENT BUDGET EXCEEDED]';
+      } else {
+        const remainingBudget = 8000 - totalExtractedLength;
+        if (text.length > remainingBudget) {
+          att.extractedText = text.slice(0, remainingBudget) + '\n...[TOTAL ATTACHMENT BUDGET EXCEEDED]';
+          totalExtractedLength += remainingBudget;
+        } else {
+          att.extractedText = text;
+          totalExtractedLength += text.length;
+        }
+      }
+    } catch (err) {
+      console.error(`Failed to process attachment ${att.filename}:`, err);
+      att.extractionFailed = true;
+    }
+  }
+  
+  // Stage 2: Draft
+  const tone = client.tone || "Professional & Warm";
   const fullPrompt = PromptAssembler.assemble({
     userName: client.name || "The User",
     businessContext: client.businessContext,
     contact: (client.contacts || {})[fromEmail],
     learnedRules: client.learnedRules || [],
-    email: { sender: from, subject, body: bodyText },
+    email: { sender: from, subject, body: bodyText, attachments: inboundAttachments },
+    workerIdentity: client.workerIdentity,
     tone,
-    cabinet: client.cabinet || [],
-    representationMode: client.representationMode || 'individual'
+    cabinet: (await s.getFilesFromRegistry(userId, client.cabinet || [])) || [],
+    representationMode: client.representationMode || inferRepresentationMode(client.email || client.id)
   });
 
-  const analysis = await gem.analyzeEmailWithContext(fullPrompt);
+  const analysis = await gem.draftEmailWithContext(fullPrompt);
+  
+  // Merge triage data to satisfy decideAction
+  analysis.category = triage.category;
+  analysis.isActionable = triage.isActionable;
+  analysis.priority = triage.priority;
+  
   await s.incrementAnalytics(userId, 'emailsAnalyzed');
-  console.log(`🤖 AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
+  console.log(`dY - AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
 
-  const action = decideAction(analysis);
+  let action = decideAction(analysis);
+  let attachments = [];
 
   if (action === 'draft') {
-    const attachments = [];
-    for (const filename of (analysis.attachments || [])) {
-      const fileItem = (client.cabinet || []).find(i => i.name === filename);
+    const missingAttachments = [];
+    
+    for (const uuid of (analysis.attachment_uuids || [])) {
+      // Enforce Active State Security Lock
+      if (!(client.cabinet || []).includes(uuid)) {
+        console.warn(`[Security Lock] AI attempted to attach inactive or hallucinated UUID: ${uuid}`);
+        missingAttachments.push(`[Invalid UUID Requested: ${uuid}]`);
+        continue;
+      }
+      
+      const fileItem = await s.getFileFromRegistry(userId, uuid);
+      
       if (fileItem) {
         const fileBuffer = await c.downloadFile(userId, fileItem.storageName);
         if (fileBuffer) {
-          attachments.push({ filename, contentType: GmailUtils.getMimeType(filename), base64Data: fileBuffer.toString('base64') });
+          attachments.push({ filename: fileItem.name, contentType: GmailUtils.getMimeType(fileItem.name), base64Data: fileBuffer.toString('base64') });
+        } else {
+          missingAttachments.push(fileItem.name);
         }
+      } else {
+        missingAttachments.push(`[Metadata missing for ${uuid}]`);
       }
     }
 
-    const rawMessage = GmailUtils.makeEmail(fromEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
-    const draftRes = await g.users.drafts.create({
-      userId: 'me',
-      requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
+    if (missingAttachments.length > 0) {
+      console.log(`⚠️ Overriding to Amber Card: AI requested attachments not found in cabinet: ${missingAttachments.join(', ')}`);
+      action = 'amber';
+      analysis.missingContext = `I intended to attach these files but couldn't find them in the cabinet: ${missingAttachments.join(', ')}. Please upload them or provide the information.`;
+      analysis.requirements = missingAttachments;
+    }
+  }
+
+  if (action === 'draft') {
+    console.log("Evaluating draft...");
+    const evalResult = await gem.evaluateDraft({
+        originalEmail: bodyText,
+        draftResponse: analysis.draftResponse,
+        context: fullPrompt,
+        attachments: attachments.map(a => a.filename)
     });
 
-    await s.addPendingDraft(userId, {
-      draftId: draftRes.data.id,
-      messageId: draftRes.data.message?.id,
-      threadId: emailData.threadId,
-      subject,
-      rfcMessageId
-    });
-    
-    await s.incrementAnalytics(userId, 'draftsCreated');
-    await s.addActivity(userId, {
-      id: `draft_${emailData.threadId}_${Date.now()}`,
-      category: analysis.category.toUpperCase(),
-      description: `Draft created for "${subject}"`
-    });
+    if (!evalResult.cleared) {
+        console.log(`Eval failed: ${evalResult.failed_rubric} - ${evalResult.critique}`);
+        if (evalResult.retryable) {
+            console.log("Retrying draft based on critique...");
+            const revisedAnalysis = await gem.draftEmailWithContext(
+                fullPrompt + `\n\n[JUDGE CRITIQUE]: The previous draft failed quality checks. Reason: ${evalResult.critique}\n\nPlease revise the draft to address this feedback.`
+            );
+            
+            const retryEval = await gem.evaluateDraft({
+                originalEmail: bodyText,
+                draftResponse: revisedAnalysis.draftResponse,
+                context: fullPrompt,
+                attachments: attachments.map(a => a.filename)
+            });
 
-    console.log(`✅ Draft Created: ${draftRes.data.id}`);
-  } else if (action === 'amber') {
+            if (!retryEval.cleared) {
+                console.log(`Retry failed: ${retryEval.failed_rubric}. Downgrading to Amber.`);
+                action = 'amber';
+                analysis.missingContext = `I attempted to draft a response but it failed quality checks: ${retryEval.critique}`;
+            } else {
+                console.log("Retry succeeded.");
+                analysis.draftResponse = revisedAnalysis.draftResponse;
+            }
+        } else {
+            console.log("Terminal failure. Downgrading to Amber.");
+            action = 'amber';
+            analysis.missingContext = `I couldn't write a safe draft because it failed quality checks (${evalResult.failed_rubric}): ${evalResult.critique}`;
+        }
+    }
+
+    if (action === 'draft') {
+      const rawMessage = GmailUtils.makeEmail(fromEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
+      const draftRes = await g.users.drafts.create({
+        userId: 'me',
+        requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
+      });
+
+      await s.addPendingDraft(userId, {
+        draftId: draftRes.data.id,
+        messageId: draftRes.data.message?.id,
+        threadId: emailData.threadId,
+        subject,
+        rfcMessageId
+      });
+      
+      await s.incrementAnalytics(userId, 'draftsCreated');
+      await s.addActivity(userId, {
+        id: `draft_${emailData.threadId}_${Date.now()}`,
+        category: analysis.category.toUpperCase(),
+        description: `Draft created for "${subject}"`,
+        threadId: emailData.threadId,
+        sender: from,
+        subject,
+        body: bodyText,
+        draftBody: analysis.draftResponse,
+        missingContext: analysis.missingContext,
+        rfcMessageId,
+        attachments: attachments.map(a => a.filename)
+      });
+
+      console.log(`✅ Draft Created: ${draftRes.data.id}`);
+    }
+  }
+
+  if (action === 'amber') {
     // CREATE AMBER CARD
     const amberId = `amber_${emailData.threadId}`;
     
     let missingContextMessage = analysis.missingContext;
     const categoryUpper = (analysis.category || '').toUpperCase();
 
-    if (!missingContextMessage || missingContextMessage === "null") {
+    if (!missingContextMessage) {
       missingContextMessage = "I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?";
     }
 
@@ -255,12 +426,18 @@ export async function processEmail(emailData, client, deps = {}) {
       description: `Context needed for "${subject}"`,
       missingContext: missingContextMessage,
       requirements: analysis.requirements || [],
+      sender: from,
+      subject: subject,
       body: bodyText,
+      draftBody: analysis.draftResponse,
       emailId: emailData.id,
       threadId: emailData.threadId,
-      sender: from,
-      subject,
-      rfcMessageId
+      rfcMessageId: rfcMessageId,
+      attachments: inboundAttachments.map(a => ({
+        filename: a.filename || "Unnamed File",
+        extractedText: a.extractedText || null,
+        extractionFailed: a.extractionFailed || false
+      }))
     });
     console.log(`⚠️ Amber Card Created: ${amberId}`);
   } else {
@@ -274,13 +451,14 @@ export async function processEmail(emailData, client, deps = {}) {
  * Fulfills a modular architecture suitable for Cloud Scheduler (HTTP triggers)
  * and future Pub/Sub webhook triggers.
  */
-export async function scanInbox(userId = "default-user") {
+export async function scanInbox(userId = "default-user", deps = {}) {
+  const s = deps.store || store;
   console.log(`=== Starting inbox scan for user: ${userId} ===`);
 
   // 1. Update heartbeat (THE CIRCUIT BREAKER)
   try {
     const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Handshake Timeout (5s)")), 5000));
-    await Promise.race([store.updateHeartbeat(userId), timeout]);
+    await Promise.race([s.updateHeartbeat(userId), timeout]);
   } catch (e) {
     console.error(`[CRITICAL] Database Offline or Hanging: ${e.message}`);
     throw e;
@@ -290,6 +468,20 @@ export async function scanInbox(userId = "default-user") {
   const client = await store.getClient(userId);
   if (!client) {
     console.log(`[Worker] User ${userId} not found.`);
+    return;
+  }
+
+  if (client.status !== 'approved') {
+    console.log(`[Worker] User ${userId} is not approved (status: ${client.status}). Skipping scan...`);
+    return;
+  }
+
+  const draftsCreated = client.draftsCreated || 0;
+  const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
+  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+  const isTrialExpired = draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false);
+  if (isTrialExpired) {
+    console.log(`[Worker] Trial expired for ${userId} (draftsCreated: ${draftsCreated}). Skipping scan.`);
     return;
   }
 
@@ -369,17 +561,20 @@ export async function scanInbox(userId = "default-user") {
       continue;
     }
 
-    const msgData = await gmail.users.messages.get({ userId: 'me', id: msg.id, format: 'full' });
-    const emailData = msgData.data;
+    try {
+      const msgData = await gmail.users.messages.get({ userId: 'me', id: msg.id, format: 'full' });
+      const emailData = msgData.data;
 
-    console.log(`DEBUG: calling processEmail for ${msg.id}`);
-    await processEmail(emailData, client, { gmail, store, cabinet, gemini });
+      console.log(`DEBUG: calling processEmail for ${msg.id}`);
+      await processEmail(emailData, client, { gmail, store, cabinet, gemini });
+      threadsHandledThisLoop.add(msg.threadId);
+    } catch (err) {
+      console.error(`❌ Failed to process email ${msg.id}:`, err.message);
+    }
     
     // Add a short 2 second delay between messages to respect Google AI rate limits without timing out Cloud Run
     console.log("Waiting 2 seconds between messages...");
     await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    threadsHandledThisLoop.add(msg.threadId);
   }
   console.log("DEBUG: scanInbox loop finished");
 }
@@ -388,6 +583,24 @@ export async function scanInbox(userId = "default-user") {
  * Webhook notification handler for Pub/Sub partial sync.
  */
 export async function handlePubSubNotification(notificationData, client, deps = {}) {
+  const userId = client?.id;
+
+  // 0. Launch Gate: Refuse to process if client is not approved
+  if (!client || client.status !== 'approved') {
+    console.log(`[Pub/Sub] Refusing to process client ${userId} with status: '${client?.status}' (requires 'approved')`);
+    return;
+  }
+
+  // 0.5. Trial Expiration Check
+  const draftsCreated = client.draftsCreated || 0;
+  const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
+  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
+  const isTrialExpired = draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false);
+  if (isTrialExpired) {
+    console.log(`[Pub/Sub] Trial expired for ${userId} (draftsCreated: ${draftsCreated}). Skipping notification.`);
+    return;
+  }
+
   let g = deps.gmail;
   if (!g) {
     const authClient = new GoogleOAuthClient();
@@ -395,7 +608,6 @@ export async function handlePubSubNotification(notificationData, client, deps = 
     g = google.gmail({ version: 'v1', auth: authClient.getClient() });
   }
   const s = deps.store || store;
-  const userId = client.id;
   
   // 1. Update heartbeat (THE CIRCUIT BREAKER)
   try {
@@ -557,12 +769,20 @@ const server = http.createServer(async (req, res) => {
         const clientSummary = activeClients.find(c => c.email === emailAddress);
         
         if (!clientSummary) {
+          console.log(`[Webhook] Client ${emailAddress} not found in active approved clients. Refusing to process.`);
           res.writeHead(200, { 'Content-Type': 'text/plain' });
           res.end('OK');
           return;
         }
 
         const client = await store.getClient(clientSummary.id);
+
+        if (!client || client.status !== 'approved') {
+          console.log(`[Webhook] Client ${emailAddress} status is '${client?.status}' (not approved). Refusing to process.`);
+          res.writeHead(200, { 'Content-Type': 'text/plain' });
+          res.end('OK');
+          return;
+        }
 
         // 3. Process
         const authClient = new GoogleOAuthClient();
@@ -701,3 +921,4 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 export { server };
+

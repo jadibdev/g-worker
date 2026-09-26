@@ -21,7 +21,7 @@ export default function ScanProgressCard({ progress, status }: ScanProgressCardP
       </div>
       
       <p className={styles.subtitle}>
-        Your worker is scanning your inbox history to understand your business context and relationships. This usually takes 2-3 minutes.
+        G-worker is scanning your inbox history to understand your business context and relationships. This usually takes 2-3 minutes.
       </p>
 
       <div className={styles.progressSection}>
@@ -38,7 +38,7 @@ export default function ScanProgressCard({ progress, status }: ScanProgressCardP
       </div>
 
       <p className={styles.footerText}>
-        Once complete, your worker will begin drafting with full context of your business operations and key relationships.
+        Once complete, G-worker will begin drafting with full context of your business operations and key relationships.
       </p>
     </div>
   );

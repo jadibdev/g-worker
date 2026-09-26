@@ -3,12 +3,12 @@
   align-items: center;
   gap: var(--space-xs);
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--color-text-tertiary);
+  font-size: 12px;
+  color: var(--color-system-gray);
   text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
+  letter-spacing: 0.05em;
   opacity: 0;
-  animation: fadeSlideIn var(--duration-med) var(--ease-out) forwards;
+  animation: fadeSlideIn 200ms ease-out forwards;
 }
 
 .check {

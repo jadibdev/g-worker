@@ -30,19 +30,19 @@
 .emptyTitle {
   font-size: 20px;
   font-weight: 500;
-  color: var(--color-text-primary);
+  color: var(--color-primary-ink);
   margin: 0 0 8px 0;
 }
 
 .emptySub {
   font-size: 15px;
-  color: var(--color-text-secondary);
+  color: var(--color-muted-copy);
   margin: 0 0 24px 0;
 }
 
 .securityText {
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--color-system-gray);
   margin: 24px 0 0 0;
   display: flex;
   align-items: center;
@@ -53,7 +53,7 @@
 
 .uploadBtnPrimary {
   background: var(--color-amber);
-  color: var(--color-bg-primary);
+  color: var(--color-canvas);
   padding: 12px 24px;
   border-radius: 8px;
   font-size: 13px;
@@ -98,7 +98,7 @@
 
 .subtitleCompact {
   font-size: 15px;
-  color: var(--color-text-secondary);
+  color: var(--color-muted-copy);
   margin: 0;
 }
 
@@ -172,7 +172,7 @@
 .itemName {
   font-size: 15px;
   font-weight: 500;
-  color: var(--color-text-primary);
+  color: var(--color-primary-ink);
   margin: 0 0 4px 0;
   white-space: nowrap;
   overflow: hidden;
@@ -181,13 +181,13 @@
 
 .itemMeta {
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--color-system-gray);
   margin: 0 0 8px 0;
 }
 
 .itemDesc {
   font-size: 13px;
-  color: var(--color-text-secondary);
+  color: var(--color-muted-copy);
   margin: 0;
   line-height: 1.4;
   display: -webkit-box;
@@ -202,7 +202,7 @@
   right: 12px;
   background: none;
   border: none;
-  color: var(--color-text-tertiary);
+  color: var(--color-system-gray);
   font-size: 14px;
   cursor: pointer;
   padding: 4px;

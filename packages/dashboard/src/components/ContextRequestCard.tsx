@@ -2,19 +2,30 @@ import { useState, useRef } from 'react';
 import styles from '../styles/components/context-request.module.css';
 import { submitContextRule } from '../app/actions';
 
+interface CabinetItem {
+  id: string;
+  name: string;
+  type: string;
+  storageName: string;
+  createdAt: string;
+}
+
 interface ContextRequestCardProps {
   activity: {
-    id: number;
+    id: string | number;
     category: string;
     description: string;
     missingContext: string;
     timestamp: string;
     subject: string;
+    contextHistory?: string[];
+    draftBody?: string;
   };
-  cabinetItems?: any[];
+  cabinetItems: CabinetItem[];
+  isInline?: boolean;
 }
 
-export default function ContextRequestCard({ activity, cabinetItems = [] }: ContextRequestCardProps) {
+export default function ContextRequestCard({ activity, cabinetItems, isInline = false }: ContextRequestCardProps) {
   const [answer, setAnswer] = useState('');
   const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,6 +56,11 @@ export default function ContextRequestCard({ activity, cabinetItems = [] }: Cont
     setIsSubmitting(true);
     try {
       await submitContextRule(activity.id, answer, selectedFileIds);
+      setAnswer('');
+      setSelectedFileIds([]);
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+      }
     } catch (err) {
       console.error("Failed to submit context:", err);
     } finally {
@@ -61,22 +77,29 @@ export default function ContextRequestCard({ activity, cabinetItems = [] }: Cont
     formData.append('file', file);
     formData.append('description', `Direct upload for context: ${activity.subject}`);
     
-    const { uploadToCabinet } = await import('../app/cabinetActions');
-    const res = await uploadToCabinet(formData);
-    setIsUploading(false);
-
-    if (res.success && res.item) {
-      const newItemId = res.item.id;
-      setSelectedFileIds(prev => {
-        if (prev.includes(newItemId)) return prev;
-        return [...prev, newItemId];
-      });
+    try {
+      const { uploadToCabinet } = await import('../app/cabinetActions');
+      const res = await uploadToCabinet(formData);
+      
+      if (res.success && res.item) {
+        const newItemId = res.item.id;
+        setSelectedFileIds(prev => {
+          if (prev.includes(newItemId)) return prev;
+          return [...prev, newItemId];
+        });
+      }
+    } catch (err) {
+      console.error("Failed to upload file:", err);
+    } finally {
+      setIsUploading(false);
+      // Reset input
+      e.target.value = '';
     }
   };
 
   const toggleFile = (id: string) => {
     setSelectedFileIds(prev => 
-      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+      prev.includes(id) ? prev.filter(fId => fId !== id) : [...prev, id]
     );
   };
 
@@ -90,24 +113,48 @@ export default function ContextRequestCard({ activity, cabinetItems = [] }: Cont
   };
 
   return (
-    <div className={styles.card}>
-      <div className={styles.header}>
-        <div className={styles.tag}>
-          <span>⚠️</span>
-          <span>{activity.category}</span>
-        </div>
-        <span className={styles.timestamp}>{timeAgo(activity.timestamp)}</span>
-      </div>
+    <div className={`${styles.card} ${isInline ? styles.cardInline : ''}`}>
+      {!isInline && (
+        <>
+          <div className={styles.header}>
+            <div className={styles.tag}>
+              <span>⚠️</span>
+              <span>{activity.category}</span>
+            </div>
+            <span className={styles.timestamp}>{timeAgo(activity.timestamp)}</span>
+          </div>
+          <h4 className={styles.subject}>Context needed for "{activity.subject}"</h4>
+        </>
+      )}
 
-      <h4 className={styles.subject}>Context needed for "{activity.subject}"</h4>
+      {activity.contextHistory && activity.contextHistory.length > 0 && (
+        <div className={styles.contextHistory}>
+          {activity.contextHistory.map((historyItem, idx) => (
+            <div key={idx} className={styles.historyItem}>
+              <span className={styles.checkIcon}>✓</span>
+              <div className={styles.historyTextGroup}>
+                <span className={styles.historyLabel}>You provided:</span>
+                <span className={styles.historyText}>"{historyItem}"</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className={styles.missingInfo}>
         <p className={styles.missingInfoText}>
-          "{!activity.missingContext || activity.missingContext === 'null'
+          "{!(activity.missingContext || activity.description) || (activity.missingContext === 'null' && activity.description === 'null')
             ? 'I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?'
-            : activity.missingContext}"
+            : (activity.missingContext || activity.description)}"
         </p>
       </div>
+
+      {activity.draftBody && activity.draftBody.trim().length > 0 && (
+        <div style={{ backgroundColor: '#f0f4f8', padding: '16px', borderRadius: '4px', margin: '0 24px 16px 24px', border: '1px solid #d9e2ec', color: '#334e68', fontSize: '14px', whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>
+          <strong>📝 PROPOSED DRAFT:</strong><br /><br />
+          {activity.draftBody}
+        </div>
+      )}
 
       {selectedFileIds.length > 0 && (
         <div className={styles.attachmentStrip}>

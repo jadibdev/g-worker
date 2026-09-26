@@ -1,40 +1,53 @@
 .card {
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  background-color: var(--color-card-surface);
+  border: 1px solid var(--color-divider-global);
+  border-radius: var(--radius-sm);
   padding: var(--space-lg);
   display: flex;
   flex-direction: column;
-  transition: transform var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-fast) ease-out, border-color var(--duration-fast) ease-out, box-shadow var(--duration-fast) ease-out;
+  border-top: 3px solid var(--color-divider-global);
 }
 
 .card:hover {
-  border-color: var(--color-text-accent);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
 }
 
+/* Themes */
+.blue { border-top-color: var(--color-primary-blue); }
+.blue .number { color: var(--color-primary-blue); }
+.blue:hover { border-color: var(--color-primary-blue); }
+
+.amber { border-top-color: var(--color-review-label); }
+.amber .number { color: var(--color-review-label); }
+.amber:hover { border-color: var(--color-review-border); }
+
+.green { border-top-color: var(--color-active-green); }
+.green .number { color: var(--color-active-green); }
+.green:hover { border-color: var(--color-context-border); }
+
 .highlight {
-  border-left: 3px solid var(--color-text-accent);
+  border-left: 3px solid;
 }
 
 .label {
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-size: 12px;
   text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
-  color: var(--color-text-tertiary);
+  letter-spacing: 0.05em;
+  color: var(--color-system-gray);
   margin-bottom: var(--space-xs);
 }
 
 .number {
-  font-family: var(--font-mono);
-  font-size: var(--fs-h2);
-  color: var(--color-text-accent);
+  font-family: var(--font-sans);
+  font-size: 32px;
+  font-weight: 700;
   margin-bottom: var(--space-2xs);
 }
 
 .period {
-  font-size: var(--fs-xs);
-  color: var(--color-text-tertiary);
+  font-size: 12px;
+  color: var(--color-system-gray);
 }

@@ -19,6 +19,27 @@ export function getBodyText(payload) {
   return bodyText;
 }
 
+export function getAttachments(payload) {
+  const attachments = [];
+  if (payload.parts) {
+    for (const part of payload.parts) {
+      if (part.filename && part.filename.length > 0) {
+        attachments.push({
+          filename: part.filename,
+          mimeType: part.mimeType,
+          attachmentId: part.body?.attachmentId,
+          size: part.body?.size,
+          inlineData: part.body?.data
+        });
+      }
+      if (part.parts) {
+        attachments.push(...getAttachments(part));
+      }
+    }
+  }
+  return attachments;
+}
+
 export function extractEmail(from) {
   const match = from.match(/<(.+)>/);
   return match ? match[1].toLowerCase() : from.toLowerCase();
@@ -72,7 +93,12 @@ export function makeEmail(to, from, subject, message, messageId, attachments = [
     lines.push(`Content-Disposition: attachment; filename="${attachment.filename}"`);
     lines.push(`Content-Transfer-Encoding: base64`);
     lines.push('');
-    lines.push(attachment.base64Data);
+    
+    // RFC 2045 requires base64 to be wrapped at 76 characters
+    const b64 = attachment.base64Data;
+    for (let i = 0; i < b64.length; i += 76) {
+      lines.push(b64.slice(i, i + 76));
+    }
   }
 
   lines.push(`--${boundary}--`);
@@ -93,5 +119,37 @@ export function getMimeType(filename) {
     case 'jpeg': return 'image/jpeg';
     default: return 'application/octet-stream';
   }
+}
+
+/**
+ * Downloads or decodes an inbound email attachment.
+ * If inlineData is provided, decodes the base64url string directly without an API call.
+ * Otherwise, fetches the attachment from the Gmail API and decodes it.
+ *
+ * @param {object} gmailClient - Authorized Gmail API client
+ * @param {string} messageId - The Gmail message ID
+ * @param {string} attachmentId - The attachment ID within the message
+ * @param {string|null} [inlineData=null] - Optional base64url data already present on the message part
+ * @returns {Promise<Buffer>} The decoded attachment data as a Buffer
+ */
+export async function downloadAttachment(gmailClient, messageId, attachmentId, inlineData = null) {
+  if (inlineData) {
+    const normalized = inlineData.replace(/-/g, '+').replace(/_/g, '/');
+    return Buffer.from(normalized, 'base64');
+  }
+
+  const res = await gmailClient.users.messages.attachments.get({
+    userId: 'me',
+    messageId,
+    id: attachmentId,
+  });
+
+  const rawData = res?.data?.data;
+  if (!rawData || typeof rawData !== 'string') {
+    return Buffer.alloc(0);
+  }
+
+  const normalized = rawData.replace(/-/g, '+').replace(/_/g, '/');
+  return Buffer.from(normalized, 'base64');
 }
 

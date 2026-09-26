@@ -1,6 +1,6 @@
 /* ================================================
    GLOBAL STYLES
-   AI Walkthrough — Trust Artifact Website
+   PlainTextOps - Gmail Worker Pivot
    ================================================ */
 
 @import './tokens.css';
@@ -22,13 +22,9 @@ html {
 }
 
 body {
-  font-family: var(--font-body);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-regular);
-  line-height: var(--lh-body);
-  letter-spacing: var(--ls-body);
-  color: var(--color-text-primary);
-  background-color: var(--color-bg-primary);
+  font-family: var(--font-sans);
+  color: var(--color-primary-ink);
+  background-color: var(--color-canvas);
   overflow-x: hidden;
 }
 
@@ -38,13 +34,13 @@ img, video, svg {
 }
 
 a {
-  color: var(--color-text-accent);
+  color: var(--color-primary-blue);
   text-decoration: none;
-  transition: color var(--duration-fast) var(--ease-out);
+  transition: opacity var(--duration-fast) var(--ease-fast);
 }
 
 a:hover {
-  color: var(--color-cta-hover);
+  opacity: 0.8;
 }
 
 ul, ol {
@@ -60,44 +56,13 @@ button {
 
 /* --- Typography --- */
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-heading);
-  font-weight: var(--fw-bold);
-  line-height: var(--lh-heading);
-  letter-spacing: var(--ls-heading);
-  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  color: var(--color-primary-ink);
 }
-
-h1 { font-size: var(--fs-hero); }
-h2 { font-size: var(--fs-h2); }
-h3 { font-size: var(--fs-h3); }
-h4 { font-size: var(--fs-h4); }
 
 p {
-  color: var(--color-text-secondary);
-  max-width: 60ch;
-}
-
-blockquote {
-  border-left: 2px solid var(--color-text-accent);
-  padding-left: var(--space-md);
-  font-style: italic;
-  color: var(--color-text-secondary);
-}
-
-/* --- Layout Utilities --- */
-.container {
-  width: 100%;
-  max-width: var(--max-width);
-  margin-inline: auto;
-  padding-inline: var(--space-lg);
-}
-
-.container--narrow {
-  max-width: var(--content-width);
-}
-
-.section {
-  padding-block: var(--space-section);
+  color: var(--color-support-copy);
 }
 
 /* --- Button System --- */
@@ -105,123 +70,54 @@ blockquote {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-xs);
-  padding: var(--space-sm) var(--space-lg);
-  font-family: var(--font-heading);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
-  border-radius: var(--radius-sm);
-  transition: all var(--duration-fast) var(--ease-out);
+  padding: 14px 20px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+  border-radius: var(--radius-xs);
+  transition: opacity var(--duration-fast) var(--ease-fast), box-shadow var(--duration-fast) var(--ease-fast);
   white-space: nowrap;
 }
 
 .btn--primary {
-  background-color: var(--color-cta);
-  color: var(--color-cta-text);
+  background-color: var(--color-primary-blue);
+  color: var(--color-inverse-text);
+  box-shadow: 0 4px 12px rgba(26, 115, 232, 0.15); /* Soft blue, low opacity */
 }
 
 .btn--primary:hover {
-  background-color: var(--color-cta-hover);
-  color: var(--color-cta-text);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 20px hsla(38, 55%, 58%, 0.25);
+  opacity: 0.9;
+  box-shadow: 0 6px 16px rgba(26, 115, 232, 0.25);
 }
 
 .btn--ghost {
   background: transparent;
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
+  color: var(--color-primary-ink);
+  border: 1px solid var(--color-divider-global);
 }
 
 .btn--ghost:hover {
-  border-color: var(--color-text-accent);
-  color: var(--color-text-accent);
-}
-
-@media (max-width: 768px) {
-  .btn {
-    min-height: 48px;
-  }
-}
-
-/* --- Scroll Reveal --- */
-.reveal {
-  opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity var(--duration-slow) var(--ease-out),
-    transform var(--duration-slow) var(--ease-out);
-}
-
-.reveal.visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* Staggered children */
-.reveal-stagger > * {
-  opacity: 0;
-  transform: translateY(20px);
-  transition:
-    opacity var(--duration-med) var(--ease-out),
-    transform var(--duration-med) var(--ease-out);
-}
-
-.reveal-stagger.visible > *:nth-child(1) { transition-delay: 0ms; }
-.reveal-stagger.visible > *:nth-child(2) { transition-delay: 80ms; }
-.reveal-stagger.visible > *:nth-child(3) { transition-delay: 160ms; }
-.reveal-stagger.visible > *:nth-child(4) { transition-delay: 240ms; }
-.reveal-stagger.visible > *:nth-child(5) { transition-delay: 320ms; }
-.reveal-stagger.visible > *:nth-child(6) { transition-delay: 400ms; }
-
-.reveal-stagger.visible > * {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* --- Divider --- */
-.divider {
-  width: 3rem;
-  height: 2px;
-  background: var(--color-text-accent);
-  border: none;
-  margin-block: var(--space-lg);
-}
-
-/* --- Label / Eyebrow --- */
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
-  color: var(--color-text-accent);
-  margin-bottom: var(--space-sm);
-  display: block;
+  border-color: var(--color-border-card);
+  background-color: rgba(0,0,0,0.02);
 }
 
 /* --- Selection --- */
 ::selection {
-  background-color: hsla(38, 55%, 58%, 0.3);
-  color: var(--color-text-primary);
+  background-color: rgba(26, 115, 232, 0.2);
+  color: var(--color-primary-ink);
 }
 
 /* --- Scrollbar --- */
 ::-webkit-scrollbar {
   width: 6px;
 }
-
 ::-webkit-scrollbar-track {
-  background: var(--color-bg-primary);
+  background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border);
+  background: var(--color-divider-global);
   border-radius: 3px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-tertiary);
+  background: var(--color-system-gray);
 }

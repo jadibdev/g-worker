@@ -5,8 +5,9 @@ import Sidebar from '../../components/Sidebar';
 import SettingsCard from '../../components/SettingsCard';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusDot from '../../components/StatusDot';
+import PricingModal from '../../components/PricingModal';
 import styles from '../../styles/pages/settings.module.css';
-import { getMetadata, updateWorkerStatus, updateTone, disconnectClient, requestUpgradeDraft } from '../actions';
+import { getMetadata, updateWorkerStatus, updateTone, disconnectClient, requestUpgradeDraft, getBillingDetails, createCustomerPortalSession } from '../actions';
 
 export default function Settings() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -21,6 +22,10 @@ export default function Settings() {
   const [trialStartedAt, setTrialStartedAt] = useState<number>(0);
   const [isDrafting, setIsDrafting] = useState(false);
   const [draftSuccess, setDraftSuccess] = useState(false);
+  const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
+  const [accessStatus, setAccessStatus] = useState<string>('');
+  const [billingDetails, setBillingDetails] = useState<any>(null);
+  const [isManagingBilling, setIsManagingBilling] = useState(false);
 
   useEffect(() => {
     const fetchData = () => {
@@ -33,8 +38,12 @@ export default function Settings() {
           setEmail(data.email || 'user@example.com');
           setDraftsCreated(data.draftsCreated || 0);
           setTrialStartedAt(data.trialStartedAt ? new Date(data.trialStartedAt).getTime() : 0);
-          if (data.upgradeRequested) {
-            setDraftSuccess(true);
+          setAccessStatus(data.status || '');
+          
+          if (data.status === 'hired') {
+            getBillingDetails().then(bd => {
+              if (bd) setBillingDetails(bd);
+            });
           }
         } else {
           setIsAuthenticated(false);
@@ -69,17 +78,20 @@ export default function Settings() {
     }
   };
 
-  const handleUpgrade = async () => {
-    setIsDrafting(true);
-    setDraftSuccess(false);
+  const handleManageBilling = async () => {
     try {
-      await requestUpgradeDraft();
-      setDraftSuccess(true);
+      setIsManagingBilling(true);
+      const url = await createCustomerPortalSession();
+      if (url) window.location.href = url;
     } catch (err) {
-      console.error("Upgrade draft failed", err);
-      alert("Failed to create the draft. Please try again or email support@plaintextops.com directly.");
+      console.error('Failed to open billing portal:', err);
+      alert('Could not open billing portal. Please try again.');
+      setIsManagingBilling(false);
     }
-    setIsDrafting(false);
+  };
+
+  const handleUpgrade = async () => {
+    setIsPricingModalOpen(true);
   };
 
   if (isLoading) return <div className={styles.layout}></div>;
@@ -91,37 +103,46 @@ export default function Settings() {
 
   const isExpiredByDrafts = draftsCreated >= 50;
   const isExpiredByDays = daysPassed > 14;
-  const isTrialExpired = isAuthenticated && (isExpiredByDrafts || isExpiredByDays);
+  const isTrialExpired = isAuthenticated && accessStatus !== 'hired' && (isExpiredByDrafts || isExpiredByDays);
+  const isHired = accessStatus === 'hired';
 
   return (
     <div className={styles.layout}>
       <Sidebar 
-        agentActive={isAuthenticated && !isTrialExpired ? workerActive : false} 
+        agentActive={isAuthenticated && (!isTrialExpired || isHired) ? workerActive : false} 
         onToggleAgent={handleToggleWorker} 
-        disabled={!isAuthenticated || isTrialExpired} 
+        disabled={!isAuthenticated || (isTrialExpired && !isHired)} 
         isWorkerLive={isWorkerLive}
       />
       
       <main className={styles.main}>
+        <PricingModal 
+          isOpen={isPricingModalOpen} 
+          onClose={() => setIsPricingModalOpen(false)} 
+        />
         <h2 className={styles.pageTitle}>Settings</h2>
 
         <div className={styles.cardStack}>
           {/* Card 1: Worker Plan & Limits */}
-          <SettingsCard title="WORKER & PLAN">
+          <SettingsCard title="EMPLOYMENT STATUS">
             <div className={styles.planHeader}>
               <div className={styles.planTitleWrapper}>
                 <div className={styles.planTitle}>
-                  Gmail Worker 
-                  <span className={isTrialExpired ? styles.planBadgeSuccess : styles.planBadge}>
-                    {isTrialExpired ? 'READY FOR HIRE' : 'PROBATION'}
+                  G-Worker 
+                  <span className={isHired ? styles.planBadgeSuccess : (isTrialExpired ? styles.planBadgeSuccess : styles.planBadge)}>
+                    {isHired ? 'FULL-TIME' : (isTrialExpired ? 'READY FOR HIRE' : 'PROBATION')}
                   </span>
                 </div>
                 <p className={styles.planDesc}>
-                  {isTrialExpired 
-                    ? "Your autonomous worker has successfully completed its probation period. It is now ready for full-time deployment. Please finalize its employment status to resume email drafting."
-                    : "Your autonomous worker is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your business knowledge and Cabinet."}
+                  {isHired
+                    ? "Your colleague is actively deployed as a full-time G-Worker, operating with unlimited email drafting capacity."
+                    : (isTrialExpired 
+                        ? "Your colleague has successfully completed its probation period. It is now ready for full-time deployment. Please finalize its employment status to resume email drafting."
+                        : "Your colleague is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your business knowledge and Cabinet."
+                      )
+                  }
                 </p>
-                {isTrialExpired && (
+                {!isHired && isTrialExpired && (
                   draftSuccess ? (
                     <div className={styles.upgradeSuccess}>
                       <span className={styles.successIcon}>✓</span>
@@ -143,27 +164,53 @@ export default function Settings() {
               </div>
             </div>
 
-            <div className={styles.statsGrid}>
-              <div className={styles.statBox}>
-                <div className={styles.statHeader}>
-                  <span className={styles.statLabel}>Time Remaining</span>
-                  <span className={styles.statValue}>{daysRemaining} <span className={styles.statLimit}>/ 14 Days</span></span>
+            {isHired ? (
+              <div className={styles.billingSection}>
+                <div className={styles.billingInfo}>
+                  <div className={styles.billingItem}>
+                    <span className={styles.billingLabel}>Current Plan</span>
+                    <span className={styles.billingValue}>
+                      {billingDetails ? `${billingDetails.planName} ($${billingDetails.price}/${billingDetails.planName === 'Annual' ? 'yr' : 'mo'})` : 'Loading...'}
+                    </span>
+                  </div>
+                  <div className={styles.billingItem}>
+                    <span className={styles.billingLabel}>{billingDetails?.cancelAtPeriodEnd ? 'Cancels On' : 'Next Payment'}</span>
+                    <span className={styles.billingValue} style={billingDetails?.cancelAtPeriodEnd ? { color: '#ef4444' } : {}}>
+                      {billingDetails ? new Date(billingDetails.currentPeriodEnd).toLocaleDateString() : 'Loading...'}
+                    </span>
+                  </div>
                 </div>
-                <div className={styles.progressBarBg}>
-                  <div className={styles.progressBarFill} style={{ width: `${Math.min(100, timeProgress)}%` }} />
-                </div>
+                <button 
+                  className={styles.manageBillingBtn} 
+                  onClick={handleManageBilling}
+                  disabled={isManagingBilling}
+                >
+                  {isManagingBilling ? 'Opening Portal...' : 'Manage Billing'}
+                </button>
               </div>
+            ) : (
+              <div className={styles.statsGrid}>
+                <div className={styles.statBox}>
+                  <div className={styles.statHeader}>
+                    <span className={styles.statLabel}>Time Remaining</span>
+                    <span className={styles.statValue}>{daysRemaining} <span className={styles.statLimit}>/ 14 Days</span></span>
+                  </div>
+                  <div className={styles.progressBarBg}>
+                    <div className={styles.progressBarFill} style={{ width: `${Math.min(100, timeProgress)}%` }} />
+                  </div>
+                </div>
 
-              <div className={styles.statBox}>
-                <div className={styles.statHeader}>
-                  <span className={styles.statLabel}>Drafts Generated</span>
-                  <span className={styles.statValue}>{draftsCreated} <span className={styles.statLimit}>/ 50 Emails</span></span>
-                </div>
-                <div className={styles.progressBarBg}>
-                  <div className={styles.progressBarFill} style={{ width: `${Math.min(100, draftsProgress)}%` }} />
+                <div className={styles.statBox}>
+                  <div className={styles.statHeader}>
+                    <span className={styles.statLabel}>Drafts Generated</span>
+                    <span className={styles.statValue}>{draftsCreated} <span className={styles.statLimit}>/ 50 Emails</span></span>
+                  </div>
+                  <div className={styles.progressBarBg}>
+                    <div className={styles.progressBarFill} style={{ width: `${Math.min(100, draftsProgress)}%` }} />
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </SettingsCard>
 
           {/* Card 2: Connection */}
@@ -177,14 +224,14 @@ export default function Settings() {
                 <div className={styles.disconnectWrapper}>
                   <button className={styles.disconnectBtn} onClick={handleSignOut}>Sign Out</button>
                   <p className={styles.disconnectText}>
-                    Signing out removes worker access to your Gmail. Your learned context and existing drafts are preserved.
+                    Signing out removes G-worker access to your Gmail. Your learned context and existing drafts are preserved.
                   </p>
                 </div>
               </>
             ) : (
               <div className={styles.connectionRow}>
                 <StatusDot status="paused" label="Not connected" />
-                <span className={styles.email}>Sign in to connect your agent</span>
+                <span className={styles.email}>Sign in to connect your G-worker</span>
               </div>
             )}
           </SettingsCard>

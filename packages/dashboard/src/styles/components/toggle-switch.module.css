@@ -16,13 +16,13 @@
 }
 
 .label {
-  color: var(--color-text-primary);
-  font-size: var(--fs-small);
+  color: var(--color-primary-ink);
+  font-size: 14px;
 }
 
 .subLabel {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-xs);
+  color: var(--color-muted-copy);
+  font-size: 12px;
   margin-top: 2px;
 }
 
@@ -31,16 +31,16 @@
   height: 22px;
   border-radius: var(--radius-lg);
   position: relative;
-  transition: background-color var(--duration-fast) var(--ease-out);
+  transition: background-color var(--duration-fast) ease-out;
   flex-shrink: 0;
 }
 
 .toggle.on {
-  background-color: var(--color-green);
+  background-color: var(--color-context-label);
 }
 
 .toggle.off {
-  background-color: var(--color-bg-elevated);
+  background-color: var(--color-preview-panel);
 }
 
 .knob {
@@ -49,7 +49,7 @@
   border-radius: 50%;
   position: absolute;
   top: 2px;
-  transition: transform var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-fast) ease-out, background-color var(--duration-fast) ease-out;
 }
 
 .toggle.on .knob {
@@ -58,6 +58,6 @@
 }
 
 .toggle.off .knob {
-  background-color: var(--color-text-tertiary);
+  background-color: var(--color-system-gray);
   transform: translateX(2px);
 }

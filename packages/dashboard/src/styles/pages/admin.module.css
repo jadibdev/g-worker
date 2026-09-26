@@ -12,8 +12,8 @@
 }
 
 .title {
-  color: var(--color-text-primary);
-  font-family: var(--font-heading);
+  color: var(--color-primary-ink);
+  font-family: var(--font-sans);
   font-size: 2rem;
   margin-bottom: 8px;
 }
@@ -46,7 +46,7 @@
 }
 
 .email {
-  color: var(--color-text-primary);
+  color: var(--color-primary-ink);
   font-size: 1.1rem;
   font-weight: 600;
   display: block;
@@ -102,8 +102,8 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
   padding: 12px;
-  color: var(--color-text-primary);
-  font-family: var(--font-body);
+  color: var(--color-primary-ink);
+  font-family: var(--font-sans);
   font-size: 0.95rem;
   resize: vertical;
   outline: none;
@@ -117,7 +117,7 @@
 .approveBtn {
   width: 100%;
   background: var(--color-amber);
-  color: var(--color-bg-primary);
+  color: var(--color-canvas);
   border: none;
   border-radius: 8px;
   padding: 14px;
@@ -160,7 +160,7 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
   padding: 12px;
-  color: var(--color-text-primary);
+  color: var(--color-primary-ink);
   margin-bottom: 20px;
   outline: none;
   text-align: center;
@@ -169,8 +169,8 @@
 
 .btn {
   width: 100%;
-  background: var(--color-text-primary);
-  color: var(--color-bg-primary);
+  background: var(--color-primary-ink);
+  color: var(--color-canvas);
   border: none;
   border-radius: 8px;
   padding: 12px;

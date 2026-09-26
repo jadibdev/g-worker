@@ -1,6 +1,6 @@
 .card {
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
+  background-color: var(--color-card-surface);
+  border: 1px solid var(--color-divider-global);
   border-radius: var(--radius-md);
   padding: var(--space-xl);
   display: flex;
@@ -15,17 +15,17 @@
 
 .title {
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-size: 12px;
   text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
+  letter-spacing: 0.05em;
   color: var(--color-text-accent);
   margin: 0;
 }
 
 .subText {
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  color: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--color-muted-copy);
   margin-top: var(--space-xs);
 }
 

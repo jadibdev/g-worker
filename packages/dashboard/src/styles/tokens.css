@@ -1,96 +1,67 @@
 /* ================================================
    DESIGN TOKENS
-   Workers for Google Workspace
+   PlainTextOps - Gmail Worker Pivot (Next.js Dashboard)
    ================================================ */
 
+@import url('https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Necto+Mono:wght@400&display=swap');
+
 :root {
-  /* --- Color Palette ---
-     Warm neutral foundation, minimal aesthetic.
-     Google-complementary status colors. */
+  /* --- Core Surfaces --- */
+  --color-canvas:         #F7F9FC;
+  --color-preview-panel:  #EEF3F8;
+  --color-card-surface:   #FFFFFF;
+  --color-progress-track: #D8E0EB;
 
-  --color-bg-primary:     hsl(0, 0%, 7%);
-  --color-bg-secondary:   hsl(0, 0%, 11%);
-  --color-bg-surface:     hsl(0, 0%, 14%);
-  --color-bg-elevated:    hsl(0, 0%, 18%);
-
-  --color-text-primary:   hsl(0, 0%, 96%);
-  --color-text-secondary: hsl(0, 0%, 65%);
-  --color-text-tertiary:  hsl(0, 0%, 45%);
-
-  --color-border:         hsl(0, 0%, 18%);
-  --color-border-subtle:  hsl(0, 0%, 12%);
-
-  /* Google-complementary Status Colors */
-  --color-blue:           hsl(214, 80%, 60%); /* Information, Google Workspace */
-  --color-blue-bg:        hsla(214, 80%, 60%, 0.1);
+  /* --- Functional States --- */
+  --color-primary-blue:   #1A73E8;
+  --color-active-green:   #34A853;
+  --color-queue-state:    #2E7D32;
   
-  --color-green:          hsl(142, 60%, 45%); /* Worker Active, Success */
-  --color-green-bg:       hsla(142, 60%, 45%, 0.1);
+  --color-context-surface:#EAF4EE;
+  --color-context-border: #CDE6D5;
+  --color-context-label:  #22824B;
+  --color-context-detail: #356046;
   
-  --color-amber:          hsl(38, 90%, 55%);  /* Learning, Attention Required */
-  --color-amber-bg:       hsla(38, 90%, 55%, 0.1);
-  
-  --color-red:            hsl(350, 70%, 55%); /* Errors, Warnings */
-  --color-red-bg:         hsla(350, 70%, 55%, 0.1);
+  --color-review-surface: #FFF7E6;
+  --color-review-border:  #F0D7A0;
+  --color-review-label:   #936E18;
 
-  /* Call to action */
-  --color-cta:            var(--color-text-primary);
-  --color-cta-hover:      hsl(0, 0%, 80%);
-  --color-cta-text:       var(--color-bg-primary);
+  /* --- Typography & Infrastructure --- */
+  --color-primary-ink:    rgb(32, 33, 36);
+  --color-support-copy:   rgb(95, 102, 115);
+  --color-muted-copy:     rgb(107, 114, 128);
+  --color-system-gray:    rgb(95, 107, 122);
+  --color-email-meta:     rgb(122, 133, 148);
+  --color-email-content:  rgb(42, 49, 59);
+  --color-inverse-text:   rgb(255, 255, 255);
+
+  /* --- Borders --- */
+  --color-divider-global: #E0E5EC;
+  --color-border-card:    #DCE3EB;
 
   /* --- Typography --- */
-  --font-heading:  'Outfit', sans-serif;
-  --font-body:     'Inter', sans-serif;
-  --font-mono:     'JetBrains Mono', monospace;
+  --font-sans:     'Satoshi', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+  --font-mono:     'Necto Mono', 'JetBrains Mono', 'Roboto Mono', monospace;
 
-  --fs-hero:       clamp(2.5rem, 5vw, 4.5rem);
-  --fs-h2:         clamp(1.75rem, 3vw, 2.75rem);
-  --fs-h3:         clamp(1.25rem, 2vw, 1.75rem);
-  --fs-h4:         clamp(1.05rem, 1.5vw, 1.25rem);
-  --fs-body:       clamp(1rem, 1.2vw, 1.125rem);
-  --fs-body-lg:    clamp(1.05rem, 1.4vw, 1.25rem);
-  --fs-small:      0.875rem;
-  --fs-xs:         0.75rem;
-
-  --fw-regular:    400;
-  --fw-medium:     500;
-  --fw-semibold:   600;
-  --fw-bold:       700;
-
-  --lh-heading:    1.15;
-  --lh-body:       1.7;
-  --ls-heading:    -0.02em;
-  --ls-body:       0em;
-  --ls-caps:       0.08em;
-
-  /* --- Spacing --- */
-  --space-2xs:     0.25rem;
-  --space-xs:      0.5rem;
-  --space-sm:      1rem;
-  --space-md:      1.5rem;
-  --space-lg:      2rem;
-  --space-xl:      3rem;
-  --space-2xl:     4rem;
-  --space-3xl:     6rem;
-  --space-4xl:     8rem;
-  --space-section: clamp(5rem, 10vh, 10rem);
+  /* --- Spacing Scale (Compact Operational) --- */
+  --space-xs:      8px;
+  --space-sm:      10px;
+  --space-md:      16px;
+  --space-lg:      20px;
+  --space-xl:      28px;
+  --space-2xl:     32px;
+  --space-3xl:     42px;
+  --space-4xl:     64px;
+  --space-5xl:     72px;
 
   /* --- Borders & Radii --- */
-  --radius-sm:     0.375rem;
-  --radius-md:     0.75rem;
-  --radius-lg:     1rem;
-  --radius-xl:     1.5rem;
+  --radius-xs:     8px;
+  --radius-sm:     10px;
+  --radius-lg:     20px;
+  --radius-pill:   100px;
 
   /* --- Motion --- */
-  --ease-out:      cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out:   cubic-bezier(0.65, 0, 0.35, 1);
-  --duration-fast: 200ms;
-  --duration-med:  400ms;
-  --duration-slow: 800ms;
-
-  /* --- Layout --- */
-  --max-width:     72rem;
-  --content-width: 52rem;
-  --narrow-width:  40rem;
-  --nav-height:    4.5rem;
+  --ease-fast:     cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 150ms;
 }

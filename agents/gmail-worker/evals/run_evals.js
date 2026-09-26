@@ -41,9 +41,27 @@ const JADIBDEV_CLIENT = {
     ]
   },
   cabinet: [
-    { name: "Resume.md", type: "Other" },
-    { name: "RATES.pdf", type: "Other" },
-    { name: "SALES_CASE_STUDY.md", type: "Other" }
+    {
+      id: "resume-uuid-001",
+      name: "Resume.md",
+      type: "Other",
+      description: "Sam Rivera Resume for Enterprise SDR and AI sales automation roles.",
+      contentExcerpt: "SAM RIVERA (MJ) - ENTERPRISE SDR & AI SALES CONSULTANT\nSummary: Experienced sales professional specializing in AI automation, pipeline setup, Clay & HubSpot integrations, outbound strategies, and enterprise SDR execution."
+    },
+    {
+      id: "rates-uuid-001",
+      name: "RATES.pdf",
+      type: "Other",
+      description: "Consulting rate card for AI outbound strategy.",
+      contentExcerpt: "PLAINTEXTOPS CONSULTING RATES (2026):\nAdvisory & Strategy Call: $250/hr\nOutbound Pipeline Setup (Clay + HubSpot): $5,000 fixed\nCustom AI Agent Development: $8,000 fixed."
+    },
+    {
+      id: "case-study-uuid-001",
+      name: "SALES_CASE_STUDY.md",
+      type: "Other",
+      description: "B2B SaaS outbound case study.",
+      contentExcerpt: "CASE STUDY: PlaintextOps AI Outbound Engine for Series B SaaS Client\nResult: 340% increase in qualified pipeline and 42% decrease in cost-per-opportunity."
+    }
   ],
   learnedRules: [
     { rule: "If someone is asking for my resume, make sure it is attached and refer to my background as an Enterprise SDR.", source: "user_amber_card" }
@@ -108,9 +126,34 @@ const OASIS_CLIENT = {
     ]
   },
   cabinet: [
-    { name: "Certificate_of_Liability_Insurance_2026.md", type: "Insurance" },
-    { name: "W-9.pdf", type: "Legal" },
-    { name: "POOL_MAINTENANCE_RATES.pdf", type: "Pricing" }
+    {
+      id: "coi-uuid-001",
+      name: "Certificate_of_Liability_Insurance_2026.md",
+      type: "Insurance",
+      description: "Commercial General Liability Insurance certificate with $2M aggregate limit for vendor onboarding.",
+      contentExcerpt: "CERTIFICATE OF COMMERCIAL GENERAL LIABILITY INSURANCE - OASIS POOL & SPA LLC\nPolicy Number: CGL-XX-2026-00000\nCoverage Limits: Each Occurrence $1,000,000 | General Aggregate $2,000,000\nInsured: Oasis Pool & Spa LLC, Tucson AZ\nEffective Dates: 01/01/2026 - 01/01/2027"
+    },
+    {
+      id: "w9-uuid-001",
+      name: "W-9.pdf",
+      type: "Legal",
+      description: "IRS Form W-9 Request for Taxpayer Identification Number and Certification.",
+      contentExcerpt: "FORM W-9 (Rev. March 2024) - Department of the Treasury IRS\nName: Oasis Pool & Spa LLC\nTax Classification: Limited Liability Company\nEmployer Identification Number (EIN): 00-0000000\nSigned and Certified."
+    },
+    {
+      id: "pool-rates-uuid-001",
+      name: "POOL_MAINTENANCE_RATES.pdf",
+      type: "Pricing",
+      description: "Standard residential and commercial swimming pool maintenance rate sheet.",
+      contentExcerpt: "OASIS POOL & SPA - 2026 SERVICE & MAINTENANCE RATE SCHEDULE\n1. Residential Basic Chemical Service: $120/month\n2. Residential Full Service (Cleaning + Chemistry up to 20,000 gal): $180/month - Includes skimming, brushing, vacuuming, basket emptying, filter backwash, complete chemical balancing.\n3. Commercial Pool Maintenance: Custom quote based on gallonage & bather load."
+    },
+    {
+      id: "terms-uuid-oasis-2026",
+      name: "Commercial_Service_Terms_Agreement.pdf",
+      type: "Legal",
+      description: "", // ZERO description (Empty Metadata Eval)
+      contentExcerpt: "OASIS POOL & SPA COMMERCIAL SERVICE TERMS & GENERAL CONDITIONS:\nSection 1: Service Terms. Standard commercial pool maintenance agreements require Net 30 payment terms, 12-month initial service commitment, and 30 days written notice for contract termination. Emergency repairs billed at standard hourly diagnostic rate."
+    }
   ],
   learnedRules: [
     { rule: "When responding to inquiries regarding pool construction, highlight free, no-obligation on-site consultations, provide details about specialized financing partners, offer to match competitor quotes for identical builds, include upgraded features as incentives, and invite scheduling a consultation.", source: "user_amber_card_response" },
@@ -200,7 +243,7 @@ async function runEvals() {
       }
     } else {
       console.log(`📡 Hitting Gemini API for ${t.id}...`);
-      result = await gemini.analyzeEmailWithContext(prompt);
+      result = await gemini.draftEmailWithContext(prompt);
       cache[t.id] = result;
     }
 
@@ -226,10 +269,11 @@ async function runEvals() {
       errors.push(`RequirementsMet mismatch: Expected ${expected.requirementsMet}, got ${result.requirementsMet}`);
     }
     
-    const resAttachments = result.attachments || [];
-    if (!arrayEquals(resAttachments, expected.attachments)) {
+    const resAttachments = result.attachment_uuids || result.attachments || [];
+    const expAttachments = expected.attachment_uuids || expected.attachments || [];
+    if (!arrayEquals(resAttachments, expAttachments)) {
       passed = false;
-      errors.push(`Attachments mismatch: Expected [${expected.attachments.join(',')}], got [${resAttachments.join(',')}]`);
+      errors.push(`Attachments mismatch: Expected [${expAttachments.join(',')}], got [${resAttachments.join(',')}]`);
     }
 
     if (passed) {

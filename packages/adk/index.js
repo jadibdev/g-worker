@@ -1,11 +1,14 @@
 export { GoogleOAuthClient } from './src/auth/oauthClient.js';
 export { GoogleDwdClient } from './src/auth/dwdClient.js';
-export { GeminiClient } from './src/ai/geminiClient.js';
+export { GeminiClient, draftSchema, triageSchema, evalSchema, contextSchema, ruleSchema, enrichSchema } from './src/ai/geminiClient.js';
 export { ClientStore } from './src/store/clientStore.js';
 export { InboxScanner } from './src/context/inboxScanner.js';
 export { PromptAssembler } from './src/context/promptAssembler.js';
 export { CorrectionProcessor } from './src/context/correctionProcessor.js';
 export { LeadEnricher } from './src/context/leadEnricher.js';
 export * as GmailUtils from './src/utils/gmailUtils.js';
+export { downloadAttachment } from './src/utils/gmailUtils.js';
 export { CabinetStore } from './src/store/cabinetStore.js';
 export { ContextGuard } from './src/context/contextGuard.js';
+export { parseAttachment } from './src/utils/attachmentParser.js';
+export * as AttachmentParser from './src/utils/attachmentParser.js';

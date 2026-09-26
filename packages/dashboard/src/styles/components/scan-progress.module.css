@@ -1,6 +1,6 @@
 .card {
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
+  background: var(--color-card-surface);
+  border: 1px solid var(--color-divider-global);
   border-left: 3px solid var(--color-text-accent);
   border-radius: var(--radius-md);
   padding: var(--space-lg);
@@ -15,20 +15,20 @@
 }
 
 .icon {
-  font-size: var(--fs-h3);
+  font-size: 32px;
 }
 
 .title {
-  font-family: var(--font-heading);
-  font-size: var(--fs-h4);
-  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: 24px;
+  color: var(--color-primary-ink);
   margin: 0;
 }
 
 .body {
-  font-size: var(--fs-body);
-  color: var(--color-text-secondary);
-  line-height: var(--lh-body);
+  font-size: 16px;
+  color: var(--color-muted-copy);
+  line-height: 1.5;
   margin-bottom: var(--space-lg);
 }
 
@@ -42,24 +42,24 @@
   align-items: flex-end;
   margin-bottom: var(--space-xs);
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-size: 12px;
   text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
+  letter-spacing: 0.05em;
 }
 
 .percentage {
   color: var(--color-text-accent);
-  font-size: var(--fs-small);
+  font-size: 14px;
 }
 
 .statusText {
-  color: var(--color-text-tertiary);
+  color: var(--color-system-gray);
 }
 
 .progressBar {
   width: 100%;
   height: 8px;
-  background: var(--color-bg-primary);
+  background: var(--color-canvas);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -67,12 +67,12 @@
 .progressFill {
   height: 100%;
   background: var(--color-text-accent);
-  transition: width 0.5s var(--ease-out);
+  transition: width 0.5s ease-out;
 }
 
 .footer {
-  font-size: var(--fs-xs);
-  color: var(--color-text-tertiary);
+  font-size: 12px;
+  color: var(--color-system-gray);
   margin: 0;
   font-style: italic;
 }

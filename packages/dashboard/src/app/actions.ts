@@ -1,9 +1,10 @@
 'use server';
 
-import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard } from '@plaintextops/adk';
+import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard, parseAttachment, CorrectionProcessor } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
+import Stripe from 'stripe';
 import path from 'path';
 import fs from 'fs/promises';
 import { verifySession, signSession, getUserId } from '@/lib/session';
@@ -85,7 +86,14 @@ export async function getClientData(): Promise<any> {
   const userId = await getUserId();
   if (!userId) return null;
   noStore();
-  const client = await store.getClientWithActivities(userId) as any;
+  
+  let client;
+  try {
+    client = await store.getClientWithActivities(userId) as any;
+  } catch (err) {
+    console.error(`[actions.ts] getClientData error for ${userId}:`, err);
+    return { _dbError: true };
+  }
   
   if (client) {
     if (client.lastHeartbeat) {
@@ -192,7 +200,7 @@ export async function saveBusinessContext(businessContext: any) {
   revalidatePath('/');
 }
 
-export async function submitContextRule(activityId: number, ruleText: string, fileIds: string[] = []) {
+export async function submitContextRule(activityId: string | number, ruleText: string, fileIds: string[] = []) {
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   const client = await store.getClientWithActivities(userId) as any;
@@ -202,7 +210,6 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
   let finalRule = ruleText;
   if (ruleText.trim()) {
     try {
-      const { CorrectionProcessor } = await import('@plaintextops/adk');
       const processor = new CorrectionProcessor();
       finalRule = await processor.generalize(ruleText, {
         type: 'context_provision',
@@ -223,36 +230,53 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
       authClient.setRefreshToken(client.refreshToken);
       const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
       const gemini = new GeminiClient();
-      const guard = new ContextGuard(gemini, store);
+      const guard = new ContextGuard(gemini, store, cabinet);
 
       // 3. Validate context completeness and intent (Transient vs Rule)
-      const validation = await guard.processResponse(userId, activity, ruleText, fileIds);
+      const validation = await guard.processResponse(client, activity, ruleText, fileIds);
       const analysis = validation.analysis;
 
       // 4. Save as a PERMANENT rule only if the AI says it's not a one-time override
-      if (!validation.isTransient) {
+      if (!validation.isTransient && finalRule.trim()) {
         const learnedRules = client.learnedRules || [];
         learnedRules.push({
           id: `rule_${Date.now()}`,
-          createdAt: new Date().toISOString(),
           rule: finalRule,
+          createdAt: new Date().toISOString(),
           source: "user_amber_card_response"
         });
         await store.saveClient(userId, { learnedRules });
         console.log(`[submitContextRule] Saved permanent rule: ${finalRule}`);
       } else {
-        console.log(`[submitContextRule] Detected transient override. Not saving as rule.`);
+        console.log(`[submitContextRule] Detected transient override or empty text. Not saving as rule.`);
       }
 
       // 5. If requirements are NOT met (and no override), update the card and stop
+      const populatedCabinet = await store.getFilesFromRegistry(userId, client.cabinet || []);
+      
       if (!validation.isComplete) {
         console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
         
+        const fileNames = fileIds.map(id => {
+          const file = populatedCabinet.find((c: any) => c.id === id);
+          return file ? file.name : null;
+        }).filter(Boolean);
+        
+        let historyEntry = ruleText.trim();
+        if (fileNames.length > 0) {
+           const fileText = `Attached files: ${fileNames.join(', ')}`;
+           historyEntry = historyEntry ? `${historyEntry} (${fileText})` : fileText;
+        }
+
+        const updatedContextHistory = [...(activity.contextHistory || []), historyEntry].filter(Boolean);
+
         // OPTIMIZED: Update only the target activity document
         await store.addActivity(userId, {
           ...activity,
-          missingContext: analysis.missingContext,
-          requirements: validation.remaining
+          contextHistory: updatedContextHistory,
+          missingContext: validation.analysis.missingContext || analysis.missingContext,
+          requirements: validation.remaining,
+          draftBody: validation.analysis.draftResponse || analysis.draftResponse || activity.draftBody
         });
         
         revalidatePath('/');
@@ -269,7 +293,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         const pendingReqs = activity.requirements || [];
         
         for (const req of pendingReqs) {
-          const match = (client.cabinet || []).find((f: any) => 
+          const match = populatedCabinet.find((f: any) => 
             f.name.toLowerCase().includes(req.toLowerCase()) || 
             f.type.toLowerCase().includes(req.toLowerCase())
           );
@@ -283,7 +307,7 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         const allFileIds = Array.from(new Set([...fileIds, ...autoFileIds]));
 
         for (const fId of allFileIds) {
-          const fileItem = (client.cabinet || []).find((i: any) => i.id === fId);
+          const fileItem = populatedCabinet.find((i: any) => i.id === fId);
           if (fileItem) {
             try {
               const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
@@ -302,14 +326,17 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         }
 
         // --- NEW: AI-DETECTED ATTACHMENTS ---
-        // Ensure any files the AI wanted to attach (returned in analysis.attachments) are also attached
-        const aiAttachments = analysis.attachments || [];
-        for (const filename of aiAttachments) {
-          // Avoid duplicating files already attached
-          if (attachments.some(a => a.filename === filename)) continue;
+        const aiAttachments = analysis.attachment_uuids || [];
+        for (const uuid of aiAttachments) {
+          if (!(client.cabinet || []).includes(uuid)) {
+            console.error(`[submitContextRule] AI requested invalid UUID: ${uuid}`);
+            throw new Error(`AI requested an attachment not found in your cabinet.`);
+          }
           
-          const fileItem = (client.cabinet || []).find((i: any) => i.name === filename);
+          const fileItem = await store.getFileFromRegistry(userId, uuid);
+          
           if (fileItem) {
+            if (attachments.some(a => a.filename === fileItem.name)) continue;
             try {
               const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
               if (fileBuffer) {
@@ -322,7 +349,11 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
               }
             } catch (err: any) {
               console.error(`[submitContextRule] AI Attachment failed:`, err.message);
+              throw new Error(`Failed to attach ${fileItem.name}`);
             }
+          } else {
+            console.error(`[submitContextRule] AI requested missing attachment metadata: ${uuid}`);
+            throw new Error(`AI requested an attachment whose metadata is missing.`);
           }
         }
 
@@ -357,7 +388,6 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         if (!draftedThreads.includes(activity.threadId)) {
           draftedThreads.push(activity.threadId);
         }
-
         await store.saveClient(userId, { 
           draftedThreads: draftedThreads.slice(-100)
         });
@@ -367,21 +397,32 @@ export async function submitContextRule(activityId: number, ruleText: string, fi
         // Delete the Amber Card and log success activity
         await store.deleteActivity(userId, activityId);
         await store.addActivity(userId, {
-          id: Date.now().toString(),
+          id: `draft_${activity.threadId}_${Date.now()}`,
           category: activity.category,
-          description: `Draft created for "${activity.subject}" (Context applied)`
+          description: `Draft created for "${activity.subject}" (Context applied)`,
+          threadId: activity.threadId,
+          draftId: draftRes.data.id,
+          sender: activity.sender,
+          subject: activity.subject,
+          body: activity.body,
+          draftBody: analysis.draftResponse,
+          rfcMessageId: activity.rfcMessageId,
+          attachments: attachments.map(a => a.filename)
         });
         
       }
-    } catch (err) {
-      console.error("[submitContextRule] Re-draft failed:", err);
+    } catch (err: any) {
+      console.error("[submitContextRule] Evaluation failed:", err);
+      const fs = require('fs');
+      fs.appendFileSync('error.log', new Date().toISOString() + ' - submitContextRule Error: ' + err.message + '\n' + err.stack + '\n');
+      throw err;
     }
   }
 
   revalidatePath('/');
 }
 
-export async function submitPositiveFeedback(activityId: number) {
+export async function submitPositiveFeedback(activityId: string | number) {
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   // Positive signals can be logged for future reinforcement training or analytics
@@ -389,7 +430,7 @@ export async function submitPositiveFeedback(activityId: number) {
   revalidatePath('/');
 }
 
-export async function submitCorrectionRule(activityId: number, ruleText: string) {
+export async function submitCorrectionRule(activityId: string | number, ruleText: string) {
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   const client = await store.getClientWithActivities(userId) as any;
@@ -402,7 +443,6 @@ export async function submitCorrectionRule(activityId: number, ruleText: string)
   // 2. Generalize the rule using Gemini
   let finalRule = ruleText;
   try {
-    const { CorrectionProcessor } = await import('@plaintextops/adk');
     const processor = new CorrectionProcessor();
     finalRule = await processor.generalize(ruleText, {
       category: activity?.category,
@@ -507,3 +547,310 @@ export async function requestUpgradeDraft() {
 
   return draftRes.data.id;
 }
+ 
+
+export async function forceProcessRecentEmail() {
+  console.log("=== FORCING RECENT EMAIL PROCESS VIA DASHBOARD ===");
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+
+  const client = await store.getClientWithActivities(userId) as any;
+  if (!client) throw new Error("Client not found");
+
+  const authClient = new GoogleOAuthClient();
+  authClient.setRefreshToken(client.refreshToken);
+  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+
+  // 1. Fetch the most recent unread message
+  const res = await gmail.users.messages.list({ userId: 'me', q: 'is:unread', maxResults: 1 });
+  const messages = res.data.messages || [];
+  
+  if (messages.length === 0) {
+    console.log("No unread messages found!");
+    return { success: false, message: "No unread messages found." };
+  }
+
+  const emailDataRes = await gmail.users.messages.get({ userId: 'me', id: messages[0].id as string });
+  const emailData = emailDataRes.data;
+
+  // IDEMPOTENCY CHECK
+  const activities = client.activities || [];
+  const alreadyProcessed = activities.some((a: any) => a.threadId === emailData.threadId);
+  if (alreadyProcessed) {
+     console.log(`Email thread ${emailData.threadId} already processed. Skipping to avoid duplicate.`);
+     return { success: false, message: "Email was already processed." };
+  }
+
+  // STRIP UNREAD LABEL
+  try {
+    await gmail.users.messages.modify({
+      userId: 'me',
+      id: emailData.id as string,
+      requestBody: {
+        removeLabelIds: ['UNREAD']
+      }
+    });
+    console.log(`Stripped UNREAD label from ${emailData.id}`);
+  } catch (err) {
+    console.error(`Failed to remove UNREAD label:`, err);
+  }
+
+  // 2. Extract Details
+  const payload = emailData.payload || {};
+  const headers = payload.headers || [];
+  const subject = headers.find((h: any) => h.name === 'Subject')?.value || 'No Subject';
+  const from = headers.find((h: any) => h.name === 'From')?.value || 'Unknown Sender';
+  const rfcMessageId = headers.find((h: any) => h.name === 'Message-ID')?.value || '';
+  const fromEmail = GmailUtils.extractEmail(from);
+  
+  const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
+  const tone = client.tone || "Professional & Warm";
+
+  console.log(`Reading: "${subject}" from ${from}`);
+
+  // Fetch and parse attachments (Mirroring Phase 4 Worker)
+  const inboundAttachments = GmailUtils.getAttachments(payload);
+  let totalExtractedLength = 0;
+
+  for (const att of inboundAttachments) {
+    if (att.size > 5 * 1024 * 1024) {
+      att.extractedText = `[Attached: ${att.filename} - too large to process]`;
+      att.extractionFailed = true;
+      continue;
+    }
+    try {
+      const buffer = await GmailUtils.downloadAttachment(gmail, emailData.id as string, att.attachmentId as string, att.inlineData);
+      const text = await parseAttachment(buffer, att.mimeType);
+      if (!text || text.trim() === '') {
+        att.extractionFailed = true;
+      } else if (totalExtractedLength >= 8000) {
+        att.extractedText = '...[TOTAL ATTACHMENT BUDGET EXCEEDED]';
+      } else {
+        const remainingBudget = 8000 - totalExtractedLength;
+        if (text.length > remainingBudget) {
+          att.extractedText = text.slice(0, remainingBudget) + '\n...[TOTAL ATTACHMENT BUDGET EXCEEDED]';
+          totalExtractedLength += remainingBudget;
+        } else {
+          att.extractedText = text;
+          totalExtractedLength += text.length;
+        }
+      }
+    } catch (err) {
+      console.error(`Failed to process attachment ${att.filename}:`, err);
+      att.extractionFailed = true;
+    }
+  }
+
+  // 3. AI Analysis
+  const fullPrompt = PromptAssembler.assemble({
+    userName: client.name || "The User",
+    businessContext: client.businessContext,
+    contact: (client.contacts || {})[fromEmail],
+    learnedRules: client.learnedRules || [],
+    email: { sender: from, subject, body: bodyText, attachments: inboundAttachments },
+    tone,
+    cabinet: await store.getFilesFromRegistry(userId, client.cabinet || []),
+    representationMode: client.representationMode || 'individual'
+  });
+
+  console.log("🤖 Generating AI Draft...");
+  const gemini = new GeminiClient();
+  const analysis = await gemini.draftEmailWithContext(fullPrompt);
+  
+  let action = analysis.isActionable && (analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true) ? 'draft' : 'amber';
+
+  const attachments: any[] = [];
+  const missingAttachments: string[] = [];
+
+  if (action === 'draft') {
+    for (const uuid of (analysis.attachment_uuids || [])) {
+      if (!(client.cabinet || []).includes(uuid)) {
+        missingAttachments.push(`[Invalid UUID Requested: ${uuid}]`);
+        continue;
+      }
+      const fileItem = await store.getFileFromRegistry(userId, uuid);
+      if (fileItem) {
+        const cabinetStore = new CabinetStore();
+        const fileBuffer = await cabinetStore.downloadFile(userId, fileItem.storageName);
+        if (fileBuffer) {
+          attachments.push({ filename: fileItem.name, contentType: GmailUtils.getMimeType(fileItem.name), base64Data: fileBuffer.toString('base64') });
+        } else {
+          missingAttachments.push(fileItem.name);
+        }
+      } else {
+        missingAttachments.push(`[Metadata missing for ${uuid}]`);
+      }
+    }
+
+    if (missingAttachments.length > 0) {
+      console.log(`⚠️ Overriding to Amber Card: AI requested attachments not found in cabinet: ${missingAttachments.join(', ')}`);
+      action = 'amber';
+      analysis.missingContext = `I intended to attach these files but couldn't find them in the cabinet: ${missingAttachments.join(', ')}. Please upload them or provide the information.`;
+      analysis.requirements = missingAttachments;
+    }
+  }
+
+  if (action === 'draft') {
+    // 4. Create the real draft in Gmail
+    const rawMessage = GmailUtils.makeEmail(fromEmail, 'me', subject, analysis.draftResponse || "", rfcMessageId, attachments);
+    const draftRes = await gmail.users.drafts.create({
+      userId: 'me',
+      requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
+    });
+    
+    // 5. Save the Activity to Firestore
+    console.log("✅ Creating Draft Activity in Firestore...");
+    await store.addActivity(userId, {
+      id: `draft_${emailData.threadId}_${Date.now()}`,
+      category: analysis.category?.toUpperCase() || 'INFO',
+      description: `Draft created for "${subject}"`,
+      threadId: emailData.threadId,
+      draftId: draftRes.data.id,
+      sender: from,
+      subject,
+      body: bodyText,
+      draftBody: analysis.draftResponse || "No draft provided",
+      rfcMessageId,
+      attachments: attachments.map(a => a.filename)
+    });
+    revalidatePath('/');
+    console.log("Done! Refreshed Dashboard.");
+    return { success: true, message: `Draft generated for: ${subject}` };
+  } else if (analysis.isActionable) {
+    console.log("🟡 Email needs context (Amber Card).");
+    await store.addActivity(userId, {
+      id: `amber_${emailData.threadId}`,
+      type: 'context_needed',
+      category: analysis.category?.toUpperCase() || 'INFO',
+      description: `Context needed for "${subject}"`,
+      missingContext: analysis.missingContext || "I am missing some files or context needed to write a complete draft. Could you provide the details or upload the necessary documents below?",
+      requirements: analysis.requirements || [],
+      draftBody: analysis.draftResponse,
+      sender: from,
+      subject,
+      body: bodyText,
+      attachments: inboundAttachments.map((a: any) => ({
+        filename: a.filename || "Unnamed File",
+        extractedText: a.extractedText || null,
+        extractionFailed: a.extractionFailed || false
+      })),
+      rfcMessageId,
+      threadId: emailData.threadId
+    });
+    revalidatePath('/');
+    console.log("Done! Refreshed Dashboard with Amber Card.");
+    return { success: true, message: `Context required for: ${subject}` };
+  } else {
+    console.log("⚠️ Email was not actionable.");
+    return { success: false, message: "Email was not actionable." };
+  }
+}
+
+
+export async function approveAndSendDraft(activityId: string | number, updatedBody?: string) {
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  
+  const client = await store.getClientWithActivities(userId) as any;
+  if (!client) throw new Error("Client not found");
+
+  const authClient = new GoogleOAuthClient();
+  authClient.setRefreshToken(client.refreshToken);
+  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+
+  const activities = client.activities || [];
+  const activity = activities.find((a: any) => a.id === activityId);
+
+  if (activity && activity.draftId) {
+     if (updatedBody) {
+        const emailAttachments: any[] = [];
+        const populatedCabinet = await store.getFilesFromRegistry(userId, client.cabinet || []);
+        for (const filename of (activity.attachments || [])) {
+          const fileItem = populatedCabinet.find((i: any) => i.name === filename);
+          if (fileItem) {
+            const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
+            if (fileBuffer) {
+              emailAttachments.push({
+                filename: fileItem.name,
+                contentType: GmailUtils.getMimeType(fileItem.name),
+                base64Data: fileBuffer.toString('base64')
+              });
+            }
+          }
+        }
+        
+        const rawMessage = GmailUtils.makeEmail(activity.sender, 'me', activity.subject, updatedBody, activity.rfcMessageId, emailAttachments);
+        await gmail.users.drafts.update({
+          userId: 'me', id: activity.draftId, requestBody: { message: { raw: rawMessage, threadId: activity.threadId } }
+        });
+     }
+     
+     await gmail.users.drafts.send({
+        userId: 'me',
+        requestBody: { id: activity.draftId }
+     });
+     
+     await store.incrementAnalytics(userId, 'draftsSent');
+     await store.addActivity(userId, {
+       ...activity,
+       type: 'sent',
+       status: 'sent',
+       description: `Draft sent for "${activity.subject}"`,
+       draftBody: updatedBody || activity.draftBody,
+       sentAt: new Date().toISOString()
+     });
+     revalidatePath('/');
+  }
+}
+
+
+export async function getBillingDetails() {
+  const userId = await getUserId();
+  if (!userId) return null;
+
+  const client = await store.getClient(userId) as any;
+  if (!client || !client.stripeSubscriptionId) return null;
+
+  try {
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
+      apiVersion: '2023-10-16' as any,
+    });
+    const subscription: any = await stripe.subscriptions.retrieve(client.stripeSubscriptionId);
+    
+    // Get plan details
+    const plan = subscription.items.data[0].plan;
+    const interval = plan.interval; // 'month' or 'year'
+    const amount = plan.amount ? plan.amount / 100 : 0;
+    
+    return {
+      planName: interval === 'year' ? 'Annual' : 'Monthly',
+      price: amount,
+      currentPeriodEnd: new Date(subscription.current_period_end * 1000).toISOString(),
+      status: subscription.status,
+      cancelAtPeriodEnd: subscription.cancel_at_period_end
+    };
+  } catch (err) {
+    console.error('Failed to get billing details:', err);
+    return null;
+  }
+}
+
+export async function createCustomerPortalSession() {
+  const userId = await getUserId();
+  if (!userId) throw new Error('Unauthorized');
+
+  const client = await store.getClient(userId) as any;
+  if (!client || !client.stripeCustomerId) throw new Error('No Stripe Customer ID found');
+
+  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
+    apiVersion: '2023-10-16' as any,
+  });
+
+  const session = await stripe.billingPortal.sessions.create({
+    customer: client.stripeCustomerId,
+    return_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/settings`,
+  });
+
+  return session.url;
+}
+
