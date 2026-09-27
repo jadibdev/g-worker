@@ -58,7 +58,7 @@ export default function CabinetPage() {
       />
       
       <main className={styles.main}>
-        <header className={styles.header}>
+        <header className={`${styles.header} ${styles.mobileHiddenHeader}`}>
           <h2 className={styles.welcome}>Cabinet</h2>
         </header>
 
@@ -67,4 +67,5 @@ export default function CabinetPage() {
     </div>
   );
 }
+
 

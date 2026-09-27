@@ -33,15 +33,17 @@ export default function Sidebar({
           <Logo small />
         </div>
         
-        <div className={styles.mobileToggle}>
-          <ToggleSwitch checked={agentActive && !disabled} onChange={onToggleAgent} disabled={disabled} />
-          <div className={styles.mobileStatusDot}>
-            <StatusDot 
-              status={disabled ? 'paused' : (!isWorkerLive ? 'paused' : (agentActive ? 'active' : 'paused'))} 
-              label="" 
-            />
+        {!disabled && (
+          <div className={styles.mobileToggle}>
+            <ToggleSwitch checked={agentActive && !disabled} onChange={onToggleAgent} disabled={disabled} />
+            <div className={styles.mobileStatusDot}>
+              <StatusDot 
+                status={!isWorkerLive ? 'paused' : (agentActive ? 'active' : 'paused')} 
+                label="" 
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         <nav className={styles.nav}>
           <Link 

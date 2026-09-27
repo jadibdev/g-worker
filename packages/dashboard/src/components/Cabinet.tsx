@@ -66,7 +66,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
         <div className={styles.emptyDropzone}>
           <div className={styles.emptyIcon}>📂</div>
           <h3 className={styles.emptyTitle}>Expand G-worker's context.</h3>
-          <p className={styles.emptySub}>The more business documents you upload, the more accurate G-worker's drafts become. Include frequently used files so G-worker can automatically attach them when needed.</p>
+          <p className={styles.emptySub}>Upload business context to help G-worker write more accurate replies. Include your go-to files so G-worker can auto-attach them when needed.</p>
           
           <label className={`${styles.uploadBtnPrimary} ${(isUploading || disabled) ? styles.disabled : ''}`}>
             {isUploading ? 'UPLOADING...' : 'UPLOAD DOCUMENT'}
@@ -84,7 +84,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
       ) : (
         <>
           <div className={styles.headerCompact}>
-            <p className={styles.subtitleCompact}>The more business documents you upload, the more accurate your worker's drafts become. Include frequently used files so your worker can automatically attach them when needed.</p>
+            <p className={styles.subtitleCompact}>Keep your go-to files here. G-worker will automatically attach them to drafts when relevant.</p>
             <label className={`${styles.uploadBtnSecondary} ${(isUploading || disabled) ? styles.disabled : ''}`}>
               {isUploading ? 'UPLOADING...' : '+ ADD DOCUMENT'}
               <input 
@@ -124,3 +124,6 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
     </div>
   );
 }
+
+
+

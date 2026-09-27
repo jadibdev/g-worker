@@ -133,27 +133,7 @@ export default function Home() {
       
       <main className={styles.main}>
         <header className={styles.header}>
-          {isAuthenticated ? (
-            <>
-              <div style={{ display: 'flex', alignItems: 'center', marginBottom: 'var(--space-md)' }}>
-                <button
-                  onClick={async () => {
-                    const { forceProcessRecentEmail } = await import('./actions');
-                    try {
-                      const res = await forceProcessRecentEmail();
-                      if (res.success) alert(res.message);
-                      else alert('Completed, but no draft was generated. ' + res.message);
-                    } catch (err: any) {
-                      alert('Error: ' + err.message);
-                    }
-                  }}
-                  style={{ background: '#3b82f6', color: 'white', borderColor: '#2563eb', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
-                >
-                  DEV: Force Scan Inbox
-                </button>
-              </div>
-            </>
-          ) : (
+            {isAuthenticated ? null : (
             <div className={styles.previewHeader}>
               <h2 className={styles.welcome}>Try G-worker.</h2>
               <p className={styles.subtext}>
@@ -300,4 +280,5 @@ export default function Home() {
     </div>
   );
 }
+
 
