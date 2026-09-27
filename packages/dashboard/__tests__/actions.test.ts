@@ -22,8 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/headers', () => ({
   cookies: vi.fn().mockResolvedValue({
     get: vi.fn().mockImplementation((name) => {
-      if (name === 'adminSession') return { value: 'admin_cookie' };
-      if (name === 'sessionId') return { value: 'user_cookie' };
+      if (name === '__session') return { value: 'admin_cookie' };
       return null;
     }),
     set: vi.fn(),
@@ -233,3 +232,4 @@ describe('Dashboard Server Actions', () => {
     });
   });
 });
+
