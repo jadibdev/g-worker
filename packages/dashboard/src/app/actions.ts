@@ -809,7 +809,15 @@ export async function getBillingDetails() {
   if (!userId) return null;
 
   const client = await store.getClient(userId) as any;
-  if (!client || !client.stripeSubscriptionId) return null;
+  if (!client) return null;
+    if (!client.stripeSubscriptionId) {
+      return {
+        planName: 'Legacy / Founding Member',
+        price: 0,
+        currentPeriodEnd: new Date('2099-12-31').toISOString(),
+        cancelAtPeriodEnd: false
+      };
+    }
 
   try {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
@@ -840,7 +848,8 @@ export async function createCustomerPortalSession() {
   if (!userId) throw new Error('Unauthorized');
 
   const client = await store.getClient(userId) as any;
-  if (!client || !client.stripeCustomerId) throw new Error('No Stripe Customer ID found');
+  if (!client) throw new Error('Unauthorized');
+    if (!client.stripeCustomerId) throw new Error('LEGACY_ACCOUNT');
 
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
     apiVersion: '2023-10-16' as any,
@@ -853,6 +862,8 @@ export async function createCustomerPortalSession() {
 
   return session.url;
 }
+
+
 
 
 

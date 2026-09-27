@@ -83,9 +83,9 @@ export default function Settings() {
       setIsManagingBilling(true);
       const url = await createCustomerPortalSession();
       if (url) window.location.href = url;
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to open billing portal:', err);
-      alert('Could not open billing portal. Please try again.');
+      if (err && err.message && err.message.includes('LEGACY_ACCOUNT')) { alert('As a legacy founding member, you do not require a billing portal. Thank you for your early support!'); } else { alert('Could not open billing portal. Please try again.'); }
       setIsManagingBilling(false);
     }
   };
@@ -240,3 +240,5 @@ export default function Settings() {
     </div>
   );
 }
+
+
