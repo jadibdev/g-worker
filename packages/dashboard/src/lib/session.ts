@@ -43,12 +43,13 @@ export function verifySession(cookieValue: string): string | null {
 
 export async function getUserId(): Promise<string | null> {
   const cookieStore = await cookies();
-  const sessionId = cookieStore.get('sessionId')?.value;
-  if (!sessionId) return null;
+  const __session = cookieStore.get('__session')?.value;
+  if (!__session) return null;
   
-  const verifiedId = verifySession(sessionId);
+  const verifiedId = verifySession(__session);
   if (verifiedId) return verifiedId;
   
   return null;
 }
+
 

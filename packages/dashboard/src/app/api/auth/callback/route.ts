@@ -69,7 +69,7 @@ export async function GET(request: Request) {
 
     const response = NextResponse.redirect(new URL('/', baseUrl));
     const signedSession = signSession(userId);
-    response.cookies.set('sessionId', signedSession, {
+    response.cookies.set('__session', signedSession, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       path: '/',
@@ -81,3 +81,4 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL('/?error=auth_failed', baseUrl));
   }
 }
+

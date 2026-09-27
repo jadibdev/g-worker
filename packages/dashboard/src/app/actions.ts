@@ -14,17 +14,17 @@ const store = new ClientStore();
 const cabinet = new CabinetStore();
 
 
-async function verifyAdminSession() {
+async function verify__session() {
   const cookieStore = await cookies();
-  const adminSession = cookieStore.get('adminSession')?.value;
-  if (!adminSession) return false;
+  const __session = cookieStore.get('__session')?.value;
+  if (!__session) return false;
   
-  const verifiedId = verifySession(adminSession);
+  const verifiedId = verifySession(__session);
   return verifiedId === "admin";
 }
 
 export async function isAdminAuthenticated() {
-  return await verifyAdminSession();
+  return await verify__session();
 }
 
 // Simple in-memory rate limiter for admin login to prevent brute-force attacks
@@ -65,7 +65,7 @@ export async function verifyAdminPassword(password: string) {
     adminLoginAttempts.lockoutUntil = 0;
     const cookieStore = await cookies();
     const signedAdmin = signSession("admin");
-    cookieStore.set('adminSession', signedAdmin, {
+    cookieStore.set('__session', signedAdmin, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       path: '/',
@@ -187,7 +187,7 @@ export async function disconnectClient() {
   });
   
   const cookieStore = await cookies();
-  cookieStore.delete('sessionId');
+  cookieStore.delete('__session');
   
   revalidatePath('/');
   revalidatePath('/settings');
@@ -468,7 +468,7 @@ export async function submitCorrectionRule(activityId: string | number, ruleText
 }
 
 export async function approveClient(userId: string, initialRules: string[]) {
-  if (!(await verifyAdminSession())) {
+  if (!(await verify__session())) {
     throw new Error("Unauthorized");
   }
   const client = await store.getClient(userId) as any;
@@ -496,7 +496,7 @@ export async function approveClient(userId: string, initialRules: string[]) {
 }
 
 export async function getPendingRequests() {
-  if (!(await verifyAdminSession())) {
+  if (!(await verify__session())) {
     throw new Error("Unauthorized");
   }
   return store.getPendingClients();
@@ -853,4 +853,6 @@ export async function createCustomerPortalSession() {
 
   return session.url;
 }
+
+
 

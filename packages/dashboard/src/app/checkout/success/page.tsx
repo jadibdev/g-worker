@@ -6,17 +6,17 @@ import { getUserId } from '@/lib/session';
 
 export default async function CheckoutSuccessPage({ searchParams }: { searchParams: Promise<{ session_id?: string }> | { session_id?: string } }) {
   const params = await Promise.resolve(searchParams);
-  const sessionId = params.session_id;
+  const __session = params.session_id;
   const userId = await getUserId();
   
   let success = false;
 
-  if (sessionId && userId) {
+  if (__session && userId) {
     try {
       const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
         apiVersion: '2023-10-16' as any,
       });
-      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      const session = await stripe.checkout.sessions.retrieve(__session);
       
       // If it's a subscription, status might be 'paid' or 'no_payment_required', or simply we can check if it exists
       // The safest check for subscription is checking status
@@ -109,3 +109,4 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
     </div>
   );
 }
+
