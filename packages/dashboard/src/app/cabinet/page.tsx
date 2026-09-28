@@ -38,7 +38,14 @@ export default function CabinetPage() {
     await updateWorkerStatus(active);
   };
 
-  if (isLoading) return <div className={styles.layout}></div>;
+  if (isLoading) return (
+      <div className={styles.layout}>
+        <Sidebar agentActive={false} onToggleAgent={async () => {}} disabled={true} activeTab="cabinet" />
+        <main className={styles.main} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ opacity: 0.5, fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--color-support-copy)' }}>Loading...</div>
+        </main>
+      </div>
+    );
 
   const cabinetItems = isAuthenticated ? populatedCabinet : [];
 
@@ -67,5 +74,6 @@ export default function CabinetPage() {
     </div>
   );
 }
+
 
 

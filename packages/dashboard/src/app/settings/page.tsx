@@ -94,7 +94,14 @@ export default function Settings() {
     setIsPricingModalOpen(true);
   };
 
-  if (isLoading) return <div className={styles.layout}></div>;
+  if (isLoading) return (
+      <div className={styles.layout}>
+        <Sidebar agentActive={false} onToggleAgent={async () => {}} disabled={true} />
+        <main className={styles.main} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ opacity: 0.5, fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--color-support-copy)' }}>Loading...</div>
+        </main>
+      </div>
+    );
 
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
   const daysRemaining = Math.max(0, 14 - Math.floor(daysPassed));
@@ -240,5 +247,6 @@ export default function Settings() {
     </div>
   );
 }
+
 
 

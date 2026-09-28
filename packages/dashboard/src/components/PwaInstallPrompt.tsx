@@ -59,19 +59,19 @@ export default function PwaInstallPrompt() {
     return (
       <div style={{
         position: 'fixed', bottom: '80px', left: '16px', right: '16px',
-        backgroundColor: 'var(--color-bg-primary)', border: '1px solid var(--color-amber)',
+        backgroundColor: 'var(--color-card-surface)', border: '1px solid var(--color-primary-blue)',
         padding: '16px', borderRadius: '12px', zIndex: 9999, display: 'flex',
         justifyContent: 'space-between', alignItems: 'center',
         boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
       }}>
-        <div style={{ fontSize: '14px', color: 'var(--color-text-primary)' }}>
-          <strong>Install PTO App</strong>
-          <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: 'var(--color-text-secondary)' }}>Add to your home screen for the full experience.</p>
+        <div style={{ fontSize: '14px', color: 'var(--color-primary-ink)' }}>
+          <strong>Install Plaintext Ops</strong>
+          <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: 'var(--color-support-copy)' }}>Add to your home screen for the full experience.</p>
         </div>
         <button 
           onClick={handleInstallClick}
           style={{
-            backgroundColor: 'var(--color-amber)', color: '#fff', border: 'none',
+            backgroundColor: 'var(--color-primary-blue)', color: '#fff', border: 'none',
             padding: '8px 16px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer'
           }}>
           Install
@@ -85,13 +85,13 @@ export default function PwaInstallPrompt() {
     return (
       <div style={{
         position: 'fixed', bottom: '80px', left: '16px', right: '16px',
-        backgroundColor: 'var(--color-bg-primary)', border: '1px solid var(--color-border)',
+        backgroundColor: 'var(--color-card-surface)', border: '1px solid var(--color-border-card)',
         padding: '16px', borderRadius: '12px', zIndex: 9999,
         boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
       }}>
-        <div style={{ fontSize: '14px', color: 'var(--color-text-primary)', textAlign: 'center' }}>
-          <strong>Install PTO App</strong>
-          <p style={{ margin: '8px 0 0 0', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+        <div style={{ fontSize: '14px', color: 'var(--color-primary-ink)', textAlign: 'center' }}>
+          <strong>Install Plaintext Ops</strong>
+          <p style={{ margin: '8px 0 0 0', fontSize: '13px', color: 'var(--color-support-copy)' }}>
             To install, tap the <span style={{display: 'inline-block', border: '1px solid #666', borderRadius: '4px', padding: '0 4px'}}>Share</span> icon at the bottom of your screen, then select <strong>Add to Home Screen</strong>.
           </p>
         </div>
@@ -99,7 +99,7 @@ export default function PwaInstallPrompt() {
           onClick={() => setIsIOS(false)} 
           style={{
             width: '100%', marginTop: '12px', backgroundColor: 'transparent',
-            color: 'var(--color-text-tertiary)', border: 'none', cursor: 'pointer'
+            color: 'var(--color-muted-copy)', border: 'none', cursor: 'pointer'
           }}>
           Dismiss
         </button>
@@ -109,3 +109,5 @@ export default function PwaInstallPrompt() {
 
   return null;
 }
+
+

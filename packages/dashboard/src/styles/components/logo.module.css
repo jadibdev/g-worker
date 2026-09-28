@@ -6,7 +6,8 @@
 }
 
 .logo.small {
-  font-size: 14px;
+  font-size: 18px;
+  letter-spacing: -0.04em;
 }
 
 .plain {
@@ -17,4 +18,10 @@
   font-family: var(--font-sans);
   color: var(--color-text-accent);
   font-weight: 600;
+}
+
+.logo.small .ops {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  color: var(--color-primary-ink);
 }

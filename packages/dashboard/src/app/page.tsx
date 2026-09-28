@@ -111,7 +111,14 @@ export default function Home() {
   const isHired = accessStatus === 'hired';
   const isTrialExpired = isAuthenticated && !isHired && (isExpiredByDrafts || isExpiredByDays);
 
-  if (isLoading) return <div className={styles.layout}></div>;
+  if (isLoading) return (
+      <div className={styles.layout}>
+        <Sidebar agentActive={false} onToggleAgent={async () => {}} disabled={true} />
+        <main className={styles.main} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ opacity: 0.5, fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--color-support-copy)' }}>Loading...</div>
+        </main>
+      </div>
+    );
 
   const handleSaveContext = async (updatedContext: any) => {
     await saveBusinessContext(updatedContext);
@@ -152,7 +159,7 @@ export default function Home() {
                     </div>
                     {waitlistStatus === 'success' ? (
                       <div className={styles.waitlistSuccess}>
-                        <span>✓ Request received. Once you get an approval email, return here and click 'Sign in with Google' to connect your Worker.</span>
+                        <span>✓ Request received. Once you get an approval email, return here and click Sign in with Google to connect to G-worker.</span>
                       </div>
                     ) : (
                       <form className={styles.waitlistForm} onSubmit={handleWaitlistSubmit}>
@@ -211,7 +218,7 @@ export default function Home() {
 
           {isAuthenticated && (
             <section className={styles.feedSection}>
-              <h4 className={styles.feedTitle}>G-Worker Activity</h4>
+              <h4 className={styles.feedTitle}>G-worker Activity</h4>
               <div className={styles.feedList}>
               {(() => {
                 const threadGroups = new Map<string, any[]>();
@@ -280,5 +287,9 @@ export default function Home() {
     </div>
   );
 }
+
+
+
+
 
 

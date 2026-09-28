@@ -11,12 +11,12 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Plaintext Ops Dashboard",
-  description: "Manage your Plaintext Ops agent.",
+  title: "PlainTextOps G-worker",
+  description: "Manage your PlainTextOps G-worker.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "PTO",
+    title: "PlainTextOps G-worker",
   },
 };
 
@@ -34,3 +34,8 @@ export default function RootLayout({
     </html>
   );
 }
+
+
+
+
+
