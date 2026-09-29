@@ -1,14 +1,14 @@
 .card {
-  background: var(--color-review-surface);
-  border: 1px solid var(--color-review-border);
+  background: #FFF6E5;
+  border: 1px solid #F1D89F;
   border-radius: var(--radius-sm);
   padding: var(--space-lg);
   margin-bottom: 0;
 }
 
 .cardInline {
-  background: var(--color-review-surface);
-  border: 1px solid var(--color-review-border);
+  background: #FFF6E5;
+  border: 1px solid #F1D89F;
   border-radius: var(--radius-sm);
   padding: var(--space-md) var(--space-lg);
 }
@@ -38,7 +38,7 @@
 
 .missingInfoText {
   font-size: 14px;
-  color: var(--color-review-label);
+  color: #8D5B16;
   line-height: 1.5;
 }
 
@@ -80,7 +80,7 @@
 
 .historyText {
   font-size: 13px;
-  color: var(--color-review-label);
+  color: #8D5B16;
   line-height: 1.4;
   font-style: italic;
 }
@@ -108,7 +108,7 @@
 }
 
 .promptBar:focus-within {
-  border-color: var(--color-review-label);
+  border-color: #8D5B16;
 }
 
 .textarea {
@@ -169,7 +169,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-review-label);
+  background: #8D5B16;
   color: white;
   border: none;
   width: 32px;
@@ -194,7 +194,7 @@
 .btnSend.loading {
   opacity: 0.9;
   background: var(--color-divider-global-card);
-  color: var(--color-review-label);
+  color: #8D5B16;
 }
 
 @keyframes spin {
@@ -280,7 +280,7 @@
 
 .selectorItem.selected {
   background: rgba(147, 110, 24, 0.1);
-  color: var(--color-review-label);
+  color: #8D5B16;
 }
 
 .emptySelector {

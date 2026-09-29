@@ -26,6 +26,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
   const [showBadgeModal, setShowBadgeModal] = useState(false);
   const [waitlistStatus, setWaitlistStatus] = useState<'idle' | 'submitting' | 'success'>('idle');
+  const [activeTab, setActiveTab] = useState<'needs_attention' | 'drafts_ready' | 'completed'>('needs_attention');
 
   const handleWaitlistSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,6 +220,26 @@ export default function Home() {
           {isAuthenticated && (
             <section className={styles.feedSection}>
               <h4 className={styles.feedTitle}>G-worker Activity</h4>
+              <div style={{ display: 'flex', gap: '16px', borderBottom: '1px solid #e2e8f0', marginBottom: '16px' }}>
+                {(['needs_attention', 'drafts_ready', 'completed'] as const).map(tab => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveTab(tab)}
+                    style={{
+                      padding: '8px 12px',
+                      background: 'none',
+                      border: 'none',
+                      borderBottom: activeTab === tab ? '2px solid #0f172a' : '2px solid transparent',
+                      color: activeTab === tab ? '#0f172a' : '#64748b',
+                      fontWeight: activeTab === tab ? 600 : 400,
+                      cursor: 'pointer',
+                      textTransform: 'capitalize'
+                    }}
+                  >
+                    {tab.replace('_', ' ')}
+                  </button>
+                ))}
+              </div>
               <div className={styles.feedList}>
               {(() => {
                 const threadGroups = new Map<string, any[]>();
@@ -233,9 +254,26 @@ export default function Home() {
                     independentActivities.push(act);
                   }
                 }
-                const threadList = Array.from(threadGroups.values());
+                const getBucket = (act: any) => {
+                  if (act.type === 'context_needed' || act.missingContext) return 'needs_attention';
+                  if (act.isSent || act.category === 'SUCCESS') return 'completed';
+                  if (act.draftBody || act.status === 'amber') return 'drafts_ready';
+                  return 'completed';
+                };
 
-                if (threadList.length === 0 && independentActivities.length === 0) {
+                const threadList = Array.from(threadGroups.values()).filter(threadActivities => {
+                  const hasNeedsAttention = threadActivities.some(a => getBucket(a) === 'needs_attention');
+                  if (hasNeedsAttention) return activeTab === 'needs_attention';
+                  
+                  const hasDraftsReady = threadActivities.some(a => getBucket(a) === 'drafts_ready');
+                  if (hasDraftsReady) return activeTab === 'drafts_ready';
+                  
+                  return activeTab === 'completed';
+                });
+
+                const filteredIndependent = independentActivities.filter(act => getBucket(act) === activeTab);
+
+                if (threadList.length === 0 && filteredIndependent.length === 0) {
                   return (
                     <p className={styles.emptyFeed}>
                       {!isAuthenticated 
@@ -252,7 +290,7 @@ export default function Home() {
                     {threadList.map((threadActivities) => (
                       <EmailThreadCard key={threadActivities[0].threadId || threadActivities[0].id} activities={threadActivities} cabinetItems={cabinetItems} />
                     ))}
-                    {independentActivities.map((act: any) => (
+                    {filteredIndependent.map((act: any) => (
                       act.type === 'context_needed' ? (
                         <ContextRequestCard key={act.id} activity={act} cabinetItems={cabinetItems} />
                       ) : (

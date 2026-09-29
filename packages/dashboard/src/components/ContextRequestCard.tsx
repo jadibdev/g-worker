@@ -174,7 +174,7 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
         <textarea 
           ref={textareaRef}
           className={styles.textarea} 
-          placeholder="Type the answer here..." 
+          placeholder="Answer G-worker..." 
           value={answer}
           onChange={handleTextareaChange}
           onKeyDown={handleKeyDown}
@@ -212,18 +212,10 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
             className={`${styles.btnSend} ${isSubmitting ? styles.loading : ''}`} 
             onClick={handleSubmit}
             disabled={isSubmitting || (!answer.trim() && selectedFileIds.length === 0)}
-            title="Send"
+            title="Answer G-worker"
+            style={{ width: 'auto', padding: '0 16px', borderRadius: '4px', fontWeight: 'bold' }}
           >
-            {isSubmitting ? (
-              <svg className={styles.spinner} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
-              </svg>
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="22" y1="2" x2="11" y2="13"></line>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-              </svg>
-            )}
+            {isSubmitting ? 'Sending...' : 'Answer G-worker'}
           </button>
         </div>
       </div>

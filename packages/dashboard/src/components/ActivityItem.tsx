@@ -64,16 +64,16 @@ export default function ActivityItem({ id, category, description, timestamp, bod
             <span className={styles.savedBadge}>✓ Saved</span>
           ) : (
             <>
-              <button className={`${styles.pillBtn} ${styles.approve}`} onClick={async () => {
+              <button className={`${styles.pillBtn} ${styles.approve}`} onClick={() => setIsCorrecting(!isCorrecting)} title="Review Draft">
+                📝 Review Draft
+              </button>
+              <button className={`${styles.pillBtn} ${styles.teach}`} onClick={async () => {
                 const { approveAndSendDraft } = await import('../app/actions');
                 await approveAndSendDraft(id);
                 setStatus('saved');
                 setTimeout(() => setStatus('idle'), 2000);
               }} title="Approve and Send">
                 ✓ Approve & Send
-              </button>
-              <button className={`${styles.pillBtn} ${styles.teach}`} onClick={() => setIsCorrecting(!isCorrecting)} title="Review Draft">
-                📝 Review Draft
               </button>
             </>
           )}

@@ -144,9 +144,8 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
 
       {contextNeededActivity && !isSent && (
         <>
-          <div className={styles.stateWrapper}>
-            <div className={styles.stateLabel}>G-WORKER IS PREPARING THE WORK</div>
-            <div className={styles.progressBar} style={{ '--progress': '50%' } as React.CSSProperties}></div>
+          <div className={styles.stateWrapper} style={{ backgroundColor: '#EDF3F7', color: '#596574', padding: '8px 12px', borderRadius: '6px', marginBottom: '12px' }}>
+            <div className={styles.stateLabel} style={{ margin: 0, color: '#596574' }}>G-WORKER IS PREPARING THE WORK</div>
           </div>
           <div className={styles.stateWrapper}>
             <div className={styles.stateLabel}>CONTEXT MISSING</div>
@@ -157,11 +156,10 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
 
       {draftActivity && (
         <>
-          <div className={styles.stateWrapper}>
-            <div className={styles.stateLabel}>
+          <div className={styles.stateWrapper} style={!isSent ? { backgroundColor: '#EDF3F7', color: '#596574', padding: '8px 12px', borderRadius: '6px', marginBottom: '12px' } : {}}>
+            <div className={styles.stateLabel} style={!isSent ? { margin: 0, color: '#596574' } : {}}>
               {isSent ? 'G-WORKER HAS FINISHED ITS WORK' : 'G-WORKER IS PREPARING THE WORK'}
             </div>
-            <div className={styles.progressBar} style={{ '--progress': isSent ? '100%' : '75%' } as React.CSSProperties}></div>
           </div>
           
           <div className={styles.stateWrapper}>
@@ -193,11 +191,14 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
                 ) : status === 'saved' ? (
                   <span className={styles.savedBadge}>✓ Saved</span>
                 ) : (
-                  <>
+                  <div style={{ display: 'flex', gap: '8px' }}>
                     <button className={`${styles.pillBtn} ${styles.approve}`} onClick={() => setIsExpanded(!isExpanded)} title="Review Draft">
                       Review Draft
                     </button>
-                  </>
+                    <button className={`${styles.pillBtn} ${styles.teach}`} onClick={handlePositive} disabled={status === 'sending'} title="Approve & Send">
+                      {status === 'sending' ? 'Sending...' : 'Approve & Send'}
+                    </button>
+                  </div>
                 )}
               </div>
               
