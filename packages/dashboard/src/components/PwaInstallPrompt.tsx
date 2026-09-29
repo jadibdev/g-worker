@@ -59,7 +59,7 @@ export default function PwaInstallPrompt() {
     return (
       <div style={{
         position: 'fixed', bottom: '80px', left: '16px', right: '16px',
-        backgroundColor: 'var(--color-card-surface)', border: '1px solid var(--color-primary-blue)',
+        backgroundColor: 'var(--color-card-surface)', border: '1px solid var(--color-primary-accent)',
         padding: '16px', borderRadius: '12px', zIndex: 9999, display: 'flex',
         justifyContent: 'space-between', alignItems: 'center',
         boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
@@ -71,7 +71,7 @@ export default function PwaInstallPrompt() {
         <button 
           onClick={handleInstallClick}
           style={{
-            backgroundColor: 'var(--color-primary-blue)', color: '#fff', border: 'none',
+            backgroundColor: 'var(--color-primary-accent)', color: '#fff', border: 'none',
             padding: '8px 16px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer'
           }}>
           Install
@@ -109,5 +109,6 @@ export default function PwaInstallPrompt() {
 
   return null;
 }
+
 
 

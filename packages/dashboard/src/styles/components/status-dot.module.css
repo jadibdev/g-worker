@@ -1,7 +1,7 @@
-.container {
+﻿.container {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-xs);
+  gap: 8px;
 }
 
 .dot {
@@ -12,12 +12,16 @@
   transition: background-color 200ms ease-out;
 }
 
-.active { background-color: hsl(142, 60%, 50%); }
+.active { background-color: #366B4B; }
 .paused { background-color: var(--color-system-gray); }
 .error { background-color: hsl(0, 60%, 55%); }
 
 .label {
+  margin-left: 8px;
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--color-muted-copy);
 }
+
+
+

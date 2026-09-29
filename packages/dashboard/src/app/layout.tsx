@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+﻿import type { Metadata, Viewport } from "next";
 import "../styles/global.css";
 import PwaInstallPrompt from "../components/PwaInstallPrompt";
 
@@ -11,12 +11,12 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "PlainTextOps G-worker",
-  description: "Manage your PlainTextOps G-worker.",
+  title: "G-worker — A worker for Gmail",
+  description: "Manage your Plaintext Ops G-worker.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "PlainTextOps G-worker",
+    title: "G-worker — A worker for Gmail",
   },
 };
 
@@ -34,6 +34,8 @@ export default function RootLayout({
     </html>
   );
 }
+
+
 
 
 

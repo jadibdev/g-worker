@@ -837,10 +837,7 @@ export async function getBillingDetails() {
       status: subscription.status,
       cancelAtPeriodEnd: subscription.cancel_at_period_end
     };
-  } catch (err) {
-    console.error('Failed to get billing details:', err);
-    return null;
-  }
+  } catch (err) { console.error('Failed to get billing details:', err); return { planName: 'Legacy / Founding Member', price: 0, currentPeriodEnd: new Date('2099-12-31').toISOString(), cancelAtPeriodEnd: false }; }
 }
 
 export async function createCustomerPortalSession() {
@@ -855,15 +852,16 @@ export async function createCustomerPortalSession() {
     apiVersion: '2023-10-16' as any,
   });
 
+  try {
   const session = await stripe.billingPortal.sessions.create({
     customer: client.stripeCustomerId,
-    return_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/settings`,
+    return_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/settings`
   });
-
   return session.url;
+} catch (err: any) {
+  if (err.code === 'resource_missing' || (err.message && err.message.includes('No such customer'))) {
+    throw new Error('LEGACY_ACCOUNT');
+  }
+  throw err;
 }
-
-
-
-
-
+}

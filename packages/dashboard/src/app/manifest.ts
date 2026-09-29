@@ -1,9 +1,9 @@
-import { MetadataRoute } from 'next'
+﻿import { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'PlainTextOps G-worker',
-    short_name: 'PlainTextOps',
+    name: 'G-worker — A worker for Gmail',
+    short_name: 'G-worker',
     description: 'Manage your PlainTextOps G-worker.',
     start_url: '/',
     display: 'standalone',
@@ -18,6 +18,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
   }
 }
+
 
 
 

@@ -1,27 +1,25 @@
 .logo {
   display: inline-flex;
-  font-family: var(--font-mono);
-  font-size: 32px;
-  letter-spacing: -0.02em;
-}
-
-.logo.small {
-  font-size: 18px;
-  letter-spacing: -0.04em;
-}
-
-.plain {
-  color: var(--color-primary-ink);
-}
-
-.ops {
+  align-items: center;
+  gap: 12px;
   font-family: var(--font-sans);
-  color: var(--color-text-accent);
+  font-size: 20px;
   font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-primary-ink);
+  cursor: pointer;
+  text-decoration: none;
+  padding: 6px;
+  margin-left: -6px;
+  border-radius: 6px;
+  transition: background-color var(--duration-fast) ease;
 }
 
-.logo.small .ops {
-  font-family: var(--font-mono);
-  font-weight: 400;
-  color: var(--color-primary-ink);
+.logo:hover {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+.mark {
+  border-radius: 6px;
+  flex-shrink: 0;
 }

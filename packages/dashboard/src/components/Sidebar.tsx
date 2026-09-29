@@ -30,7 +30,7 @@ export default function Sidebar({
     <aside className={styles.sidebar}>
       <div className={styles.top}>
         <div className={styles.logoWrapper}>
-          <Logo small />
+          <Logo />
         </div>
         
         {!disabled && (

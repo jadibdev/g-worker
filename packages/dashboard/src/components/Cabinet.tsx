@@ -63,13 +63,13 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
   return (
     <div className={styles.wrapper}>
       {items.length === 0 ? (
-        <div className={styles.emptyDropzone}>
-          <div className={styles.emptyIcon}>📂</div>
-          <h3 className={styles.emptyTitle}>Expand G-worker's context.</h3>
-          <p className={styles.emptySub}>Upload business context to help G-worker write more accurate replies. Include your go-to files so G-worker can auto-attach them when needed.</p>
+        <div className={styles.emptyPanel}>
+          <div className={styles.emptyIcon}>📁</div>
+          <h3 className={styles.emptyTitle}>Give G-worker the context to get it right.</h3>
+          <p className={styles.emptySub}>Add the documents G-worker should reference when drafting replies and attaching files. You can review and manage them here anytime.</p>
           
           <label className={`${styles.uploadBtnPrimary} ${(isUploading || disabled) ? styles.disabled : ''}`}>
-            {isUploading ? 'UPLOADING...' : 'UPLOAD DOCUMENT'}
+            {isUploading ? 'Uploading...' : 'Add files to Cabinet'}
             <input 
               type="file" 
               onChange={handleFileUpload} 
@@ -77,6 +77,9 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
               style={{ display: 'none' }}
             />
           </label>
+          <p className={styles.exampleText}>
+            Try proposals, pricing sheets, FAQs, or frequently shared files
+          </p>
           <p className={styles.securityText}>
             🔒 Secure & Private. Documents are encrypted and never used to train public models.
           </p>
@@ -114,7 +117,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
                   onClick={() => handleDelete(item.id)}
                   title="Remove from Cabinet"
                 >
-                  ✕
+                  🗑️
                 </button>
               </div>
             ))}
@@ -124,6 +127,3 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
     </div>
   );
 }
-
-
-

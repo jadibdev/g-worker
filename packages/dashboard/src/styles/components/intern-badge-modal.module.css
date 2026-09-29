@@ -4,9 +4,9 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(7, 8, 10, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background-color: rgba(7, 8, 10, 0.4);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -15,139 +15,123 @@
 }
 
 .modal {
+  position: relative;
   width: 90%;
-  max-width: 500px;
-  background: var(--color-card-surface);
-  border: 1px solid var(--color-divider-global);
+  max-width: 480px;
+  background: #FFFFFF;
+  border: 1px solid #DDE5EA;
   border-radius: var(--radius-lg);
-  padding: var(--space-lg);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+  padding: 32px 32px 24px 32px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
   animation: slideUp 200ms ease-out forwards;
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: 24px;
+}
+
+.closeControl {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: transparent;
+  border: none;
+  font-size: 16px;
+  color: #A3B1BB;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.closeControl:hover {
+  background: #F4F7F9;
+  color: #1C2024;
 }
 
 .header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2xs);
+  gap: 8px;
 }
 
 .title {
   font-family: var(--font-sans);
-  font-size: 22px;
-  color: var(--color-primary-ink);
+  font-size: 20px;
+  font-weight: 700;
+  color: #1C2024;
   margin: 0;
-  line-height: var(--lh-heading);
-  letter-spacing: var(--ls-heading);
 }
 
 .subtitle {
   font-size: 14px;
-  color: var(--color-muted-copy);
+  color: #596574;
   line-height: 1.5;
   margin: 0;
 }
 
-.checklist {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  margin: var(--space-2xs) 0;
-}
-
-.item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  background: var(--color-canvas);
-  border: 1px solid var(--color-border-card);
+.infoPanel {
+  background: #F9FAFB;
+  border: 1px solid #DDE5EA;
   border-radius: var(--radius-md);
-  padding: var(--space-sm);
-  transition: border-color var(--duration-fast) ease-out, 
-              background var(--duration-fast) ease-out;
-}
-
-.item:hover {
-  border-color: var(--color-primary-blue);
-}
-
-.icon {
-  font-size: 1.25rem;
-  line-height: 1;
-  user-select: none;
-}
-
-.details {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.label {
-  font-weight: 600;
-  color: var(--color-primary-ink);
-  font-size: 14px;
+  padding: 16px;
 }
 
 .description {
-  color: var(--color-muted-copy);
-  font-size: 12px;
-  line-height: 1.4;
+  color: #596574;
+  font-size: 13px;
+  line-height: 1.5;
+  display: block;
+}
+
+.description strong {
+  color: #1C2024;
+  font-weight: 600;
 }
 
 .actions {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  margin-top: var(--space-2xs);
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
 }
 
 .primaryBtn {
-  background: var(--color-primary-blue);
-  color: var(--color-inverse-text);
+  background: #E9A83B;
+  color: #1C2024;
   border: none;
   font-family: inherit;
   font-size: 14px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: var(--space-sm) var(--space-md);
+  padding: 10px 20px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all var(--duration-fast) ease-out;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  transition: opacity 0.15s ease;
 }
 
 .primaryBtn:hover {
   opacity: 0.9;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(26, 115, 232, 0.2);
-}
-
-.primaryBtn:active {
-  transform: translateY(0);
 }
 
 .cancelBtn {
   background: transparent;
-  color: var(--color-system-gray);
+  color: #596574;
   border: none;
   font-family: inherit;
-  font-size: 12px;
-  font-weight: var(--fw-medium);
-  padding: var(--space-xs) var(--space-md);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 10px 16px;
   cursor: pointer;
-  transition: color var(--duration-fast) ease-out;
-  align-self: center;
+  transition: color 0.15s ease;
+  border-radius: var(--radius-sm);
 }
 
 .cancelBtn:hover {
-  color: var(--color-muted-copy);
+  color: #1C2024;
+  background: #F9FAFB;
 }
 
 @keyframes fadeIn {
@@ -158,7 +142,7 @@
 @keyframes slideUp {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;

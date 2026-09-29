@@ -1,4 +1,4 @@
-.layout {
+﻿.layout {
   display: flex;
   min-height: 100vh;
 }
@@ -33,7 +33,7 @@
 .previewHeader .subtext {
   font-family: var(--font-sans);
   font-size: 16px;
-  color: var(--color-muted-copy);
+  color: #596574;
   max-width: var(--content-width);
   line-height: 1.5;
   margin-top: 0;
@@ -45,7 +45,7 @@
 .welcome {
   font-family: var(--font-sans);
   font-size: 32px;
-  color: var(--color-primary-ink);
+  color: #1C2024;
   margin-bottom: var(--space-xs);
   letter-spacing: 0.04em;
   word-spacing: 0.15em;
@@ -90,7 +90,7 @@
 .subtleAlertText {
   font-family: var(--font-sans);
   font-size: 14px;
-  color: var(--color-muted-copy);
+  color: #596574;
   line-height: 1.5;
 }
 
@@ -140,7 +140,7 @@
 .emptyFeed {
   font-family: var(--font-sans);
   font-size: 16px;
-  color: var(--color-muted-copy);
+  color: #596574;
   text-align: center;
   padding: var(--space-2xl) 0;
 }
@@ -199,7 +199,7 @@
   align-items: center;
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--color-muted-copy);
+  color: #596574;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   width: 100%;
@@ -245,10 +245,10 @@
 }
 
 .waitlistButton {
-  background-color: var(--color-card-surface);
-  border: 1px solid var(--color-divider-global);
+  background-color: #E9A83B;
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  color: var(--color-primary-ink);
+  color: #1C2024;
   padding: 12px var(--space-md);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -259,9 +259,7 @@
 }
 
 .waitlistButton:hover {
-  background-color: var(--color-preview-panel);
-  border-color: var(--color-primary-ink);
-  color: var(--color-primary-ink);
+  opacity: 0.9;
   transform: translateY(-1px);
 }
 
@@ -318,4 +316,6 @@
 @media (max-width: 768px) { .header { text-align: center; } }
 
 @media (max-width: 768px) { .mobileHiddenHeader { display: none; } }
+
+
 

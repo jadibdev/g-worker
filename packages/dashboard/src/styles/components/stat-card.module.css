@@ -15,9 +15,9 @@
 }
 
 /* Themes */
-.blue { border-top-color: var(--color-primary-blue); }
-.blue .number { color: var(--color-primary-blue); }
-.blue:hover { border-color: var(--color-primary-blue); }
+.blue { border-top-color: var(--color-primary-accent); }
+.blue .number { color: var(--color-primary-accent); }
+.blue:hover { border-color: var(--color-primary-accent); }
 
 .amber { border-top-color: var(--color-review-label); }
 .amber .number { color: var(--color-review-label); }
@@ -51,3 +51,4 @@
   font-size: 12px;
   color: var(--color-system-gray);
 }
+

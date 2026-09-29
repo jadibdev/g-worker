@@ -14,13 +14,14 @@ body {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
   color: var(--color-primary-ink);
   font-weight: 700;
 }
 
 a {
-  color: var(--color-primary-blue);
+  color: var(--color-primary-accent);
   text-decoration: none;
   transition: opacity var(--duration-fast) var(--ease-fast);
 }
@@ -48,5 +49,9 @@ input, textarea {
 
 input:focus, textarea:focus {
   outline: none;
-  border-color: var(--color-primary-blue);
+  border-color: var(--color-primary-accent);
 }
+
+
+
+

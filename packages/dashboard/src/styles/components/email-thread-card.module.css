@@ -129,7 +129,7 @@
   left: 0;
   height: 100%;
   width: var(--progress, 60%);
-  background: var(--color-primary-blue);
+  background: var(--color-primary-accent);
   border-radius: var(--radius-pill);
   transition: width 0.5s ease;
 }
@@ -190,7 +190,7 @@
 }
 
 .approve {
-  background: var(--color-primary-blue);
+  background: var(--color-primary-accent);
   color: white;
 }
 
@@ -372,3 +372,4 @@
   color: var(--color-system-gray);
   font-family: var(--font-sans);
 }
+

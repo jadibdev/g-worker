@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect } from 'react';
 import Sidebar from '../../components/Sidebar';
@@ -130,7 +130,24 @@ export default function Settings() {
         <h2 className={styles.pageTitle}>Settings</h2>
 
         <div className={styles.cardStack}>
-          {/* Card 1: Worker Plan & Limits */}
+          {/* Card 1: Connection (if disconnected) */}
+          {!isAuthenticated && (
+            <SettingsCard title="CONNECTION">
+              <div className={styles.connectionRowDisconnected}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <StatusDot status="paused" label="Not connected" />
+                </div>
+                <button 
+                  className={styles.connectWorkspaceBtn} 
+                  onClick={() => window.location.href = '/api/auth/google'}
+                >
+                  Connect Gmail
+                </button>
+              </div>
+            </SettingsCard>
+          )}
+
+          {/* Card 2: Worker Plan & Limits */}
           <SettingsCard title="EMPLOYMENT STATUS">
             <div className={styles.planHeader}>
               <div className={styles.planTitleWrapper}>
@@ -152,7 +169,7 @@ export default function Settings() {
                 {!isHired && isTrialExpired && (
                   draftSuccess ? (
                     <div className={styles.upgradeSuccess}>
-                      <span className={styles.successIcon}>✓</span>
+                      <span className={styles.successIcon}>âœ“</span>
                       <div>
                         <strong>Upgrade Requested!</strong>
                         <p>Your request has been sent to the PlainTextOps team. We will get back to you shortly.</p>
@@ -196,57 +213,40 @@ export default function Settings() {
                 </button>
               </div>
             ) : (
-              <div className={styles.statsGrid}>
-                <div className={styles.statBox}>
-                  <div className={styles.statHeader}>
-                    <span className={styles.statLabel}>Time Remaining</span>
-                    <span className={styles.statValue}>{daysRemaining} <span className={styles.statLimit}>/ 14 Days</span></span>
-                  </div>
-                  <div className={styles.progressBarBg}>
-                    <div className={styles.progressBarFill} style={{ width: `${Math.min(100, timeProgress)}%` }} />
-                  </div>
-                </div>
-
-                <div className={styles.statBox}>
-                  <div className={styles.statHeader}>
-                    <span className={styles.statLabel}>Drafts Generated</span>
-                    <span className={styles.statValue}>{draftsCreated} <span className={styles.statLimit}>/ 50 Emails</span></span>
-                  </div>
-                  <div className={styles.progressBarBg}>
-                    <div className={styles.progressBarFill} style={{ width: `${Math.min(100, draftsProgress)}%` }} />
-                  </div>
-                </div>
-              </div>
+              <div className={styles.statsCompactGrid}>
+  <div className={styles.statCompactBox}>
+    <span className={styles.statLabelCompact}>TIME REMAINING</span>
+    <span className={styles.statValueCompact}>{daysRemaining} <span className={styles.statLimitCompact}>/ 14 Days</span></span>
+  </div>
+  <div className={styles.statCompactBox}>
+    <span className={styles.statLabelCompact}>DRAFTS GENERATED</span>
+    <span className={styles.statValueCompact}>{draftsCreated} <span className={styles.statLimitCompact}>/ 50 Emails</span></span>
+  </div>
+</div>
             )}
           </SettingsCard>
 
-          {/* Card 2: Connection */}
-          <SettingsCard title="CONNECTION">
-            {isAuthenticated ? (
-              <>
-                <div className={styles.connectionRow}>
-                  <StatusDot status="active" label="Gmail connected" />
-                  <span className={styles.email}>{email}</span>
-                </div>
-                <div className={styles.disconnectWrapper}>
-                  <button className={styles.disconnectBtn} onClick={handleSignOut}>Sign Out</button>
-                  <p className={styles.disconnectText}>
-                    Signing out removes G-worker access to your Gmail. Your learned context and existing drafts are preserved.
-                  </p>
-                </div>
-              </>
-            ) : (
-              <div className={styles.connectionRow}>
-                <StatusDot status="paused" label="Not connected" />
-                <span className={styles.email}>Sign in to connect your G-worker</span>
+          {/* Card 2: Connection (if authenticated) */}
+          {isAuthenticated && (
+            <SettingsCard title="CONNECTION">
+              <div className={styles.connectionRowConnected}>
+                <StatusDot status="active" label="Gmail connected" />
+                <span className={styles.email}>{email}</span>
               </div>
-            )}
-          </SettingsCard>
+              <div className={styles.disconnectWrapper}>
+                <button className={styles.disconnectBtn} onClick={handleSignOut}>Sign Out</button>
+                <p className={styles.disconnectText}>
+                  Signing out removes G-worker access to your Gmail. Your learned context and existing drafts are preserved.
+                </p>
+              </div>
+            </SettingsCard>
+          )}
         </div>
       </main>
     </div>
   );
 }
+
 
 
 
