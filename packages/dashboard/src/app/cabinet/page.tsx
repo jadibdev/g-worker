@@ -24,7 +24,7 @@ export default function CabinetPage() {
         setWorkerActive(data.workerActive ?? true);
       }
       setIsLoading(false);
-    });
+    }).catch(err => { console.error(err); setIsLoading(false); });
   };
 
   useEffect(() => {
