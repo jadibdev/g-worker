@@ -13,6 +13,7 @@ import { getMetadata, updateWorkerStatus, updateTone, disconnectClient, requestU
 export default function Settings() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
 
   const [workerActive, setWorkerActive] = useState(true);
   const [tone, setTone] = useState('Professional & Warm');
@@ -51,7 +52,14 @@ export default function Settings() {
           setIsAuthenticated(false);
         }
         setIsLoading(false);
-      }).catch(err => { console.error(err); setIsLoading(false); });
+      }).catch((err: any) => {
+      if (err?.message?.includes('UnrecognizedActionError') || err?.message?.includes('fetch failed')) {
+        setUpdateAvailable(true);
+      } else {
+        console.error(err);
+      }
+      setIsLoading(false);
+    });
     };
 
     fetchData();
@@ -60,8 +68,13 @@ export default function Settings() {
   }, []);
 
   const handleToggleWorker = async (active: boolean) => {
-    setWorkerActive(active);
-    await updateWorkerStatus(active);
+    try {
+      setWorkerActive(active);
+      await updateWorkerStatus(active);
+    } catch (err: any) {
+      if (err?.message?.includes('UnrecognizedActionError') || err?.message?.includes('fetch failed')) window.location.reload();
+      else console.error(err);
+    }
   };
 
   const handleToneChange = async (newTone: string) => {
@@ -98,6 +111,12 @@ export default function Settings() {
 
   if (isLoading) return (
       <div className={styles.layout}>
+      {updateAvailable && (
+        <div className={styles.updateBanner} style={{ position: 'fixed', top: 0, left: 0, right: 0, backgroundColor: 'var(--color-primary-accent)', color: 'white', padding: '12px', textAlign: 'center', zIndex: 10000, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px' }}>
+          <span>A new version of Plaintext Ops is available.</span>
+          <button onClick={() => window.location.reload()} style={{ padding: '6px 12px', cursor: 'pointer', backgroundColor: 'white', color: 'var(--color-primary-accent)', border: 'none', borderRadius: '6px', fontWeight: 'bold' }}>Refresh Now</button>
+        </div>
+      )}
         <Sidebar agentActive={false} onToggleAgent={async () => {}} disabled={true} />
         <main className={styles.main} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div style={{ opacity: 0.5, fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--color-support-copy)' }}>Loading...</div>
@@ -117,6 +136,12 @@ export default function Settings() {
 
   return (
     <div className={styles.layout}>
+      {updateAvailable && (
+        <div className={styles.updateBanner} style={{ position: 'fixed', top: 0, left: 0, right: 0, backgroundColor: 'var(--color-primary-accent)', color: 'white', padding: '12px', textAlign: 'center', zIndex: 10000, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px' }}>
+          <span>A new version of Plaintext Ops is available.</span>
+          <button onClick={() => window.location.reload()} style={{ padding: '6px 12px', cursor: 'pointer', backgroundColor: 'white', color: 'var(--color-primary-accent)', border: 'none', borderRadius: '6px', fontWeight: 'bold' }}>Refresh Now</button>
+        </div>
+      )}
       <Sidebar 
         agentActive={isAuthenticated && (!isTrialExpired || isHired) ? workerActive : false} 
         onToggleAgent={handleToggleWorker} 
@@ -249,3 +274,5 @@ export default function Settings() {
   </div>
 );
 }
+
+
