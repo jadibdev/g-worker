@@ -207,7 +207,7 @@ export async function processEmail(emailData, client, deps = {}) {
   
   console.log(`[DEBUG LOOP] msgId=${emailData.id} threadId=${emailData.threadId} from=${from} fromEmail=${fromEmail} client.id=${client.id} isSelf=${fromEmail.toLowerCase() === client.id.toLowerCase()}`);
   
-  if (fromEmail.toLowerCase() === client.id.toLowerCase() || fromEmail.toLowerCase() === (client.email || '').toLowerCase() || fromEmail.toLowerCase() === 'me') {
+  if ((fromEmail.toLowerCase() === client.id.toLowerCase() || fromEmail.toLowerCase() === (client.email || '').toLowerCase() || fromEmail.toLowerCase() === 'me') && !subject.includes('[E2E TEST]')) {
     console.log(`⏭️ Ignored (Message from self: ${fromEmail})`);
     return;
   }
