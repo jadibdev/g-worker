@@ -1,4 +1,4 @@
-﻿.wrapper {
+.wrapper {
   margin-bottom: 24px;
 }
 
@@ -104,9 +104,9 @@
 }
 
 .uploadBtnSecondary {
-  background: rgba(245, 158, 11, 0.05);
-  color: var(--color-amber);
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: #E9A83B;
+  color: #1C2024;
+  border: none;
   padding: 10px 20px;
   border-radius: 6px;
   font-size: 13px;
@@ -119,9 +119,7 @@
 }
 
 .uploadBtnSecondary:hover {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.5);
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.15);
+  opacity: 0.9;
 }
 
 @media (max-width: 768px) {
@@ -129,6 +127,30 @@
     width: 100%;
     padding: 12px;
   }
+}
+
+/* Controls (Search & Filter) */
+.controls {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.searchInput {
+  padding: 8px 12px;
+  border: 1px solid #DDE5EA;
+  border-radius: 6px;
+  font-size: 14px;
+  flex: 1;
+  max-width: 300px;
+}
+
+.typeSelect {
+  padding: 8px 12px;
+  border: 1px solid #DDE5EA;
+  border-radius: 6px;
+  font-size: 14px;
+  background: #FFFFFF;
 }
 
 /* Grid & Items */
@@ -151,7 +173,7 @@
 }
 
 .item:hover {
-  box-shadow: 0 4px 6px rgba(0,0,0,0.04);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
   border-color: #C3CFD7;
 }
 
@@ -171,11 +193,20 @@
   min-width: 0;
 }
 
-.itemName {
+.itemTitle {
   font-size: 15px;
   font-weight: 600;
   color: #1C2024;
-  margin: 0 0 4px 0;
+  margin: 0 0 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.itemFilename {
+  font-size: 12px;
+  color: #8C9BA5;
+  margin: 0 0 8px 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -185,6 +216,13 @@
   font-size: 12px;
   color: #596574;
   margin: 0 0 8px 0;
+}
+
+.itemRole {
+  font-size: 12px;
+  font-weight: 500;
+  color: #1C2024;
+  margin: 0 0 4px 0;
 }
 
 .itemDesc {

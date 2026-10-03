@@ -22,7 +22,8 @@ interface CabinetProps {
 export default function Cabinet({ items, onUpdate, disabled = false }: CabinetProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [description, setDescription] = useState('');
-
+  const [searchQuery, setSearchQuery] = useState('');
+  
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -60,6 +61,41 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
+  const getFileIcon = (filename: string) => {
+    const lower = filename.toLowerCase();
+    if (lower.endsWith('.md')) return '📝';
+    if (lower.endsWith('.pdf')) return '📑';
+    return '📄';
+  };
+
+  const getHumanReadableTitle = (filename: string) => {
+    const withoutExt = filename.replace(/\.[^/.]+$/, "");
+    return withoutExt.replace(/[_-]/g, ' ');
+  };
+
+  const getRoleAndContext = (desc: string = '') => {
+    let role = "Available to attach";
+    let context = desc.trim();
+    
+    if (desc.startsWith("Direct upload")) {
+      role = "Reference for replies";
+      if (desc.startsWith("Direct upload for context:")) {
+        context = desc.replace("Direct upload for context:", "").trim();
+      } else {
+        context = desc.replace("Direct upload", "").trim();
+      }
+    }
+    return { role, context };
+  };
+
+  const filteredItems = items.filter(item => {
+    const title = getHumanReadableTitle(item.name);
+    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          title.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesSearch;
+  });
+
+  
   return (
     <div className={styles.wrapper}>
       {items.length === 0 ? (
@@ -89,7 +125,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
           <div className={styles.headerCompact}>
             <p className={styles.subtitleCompact}>Keep your go-to files here. G-worker will automatically attach them to drafts when relevant.</p>
             <label className={`${styles.uploadBtnSecondary} ${(isUploading || disabled) ? styles.disabled : ''}`}>
-              {isUploading ? 'UPLOADING...' : '+ ADD DOCUMENT'}
+              {isUploading ? 'UPLOADING...' : 'Add files'}
               <input 
                 type="file" 
                 onChange={handleFileUpload} 
@@ -99,28 +135,46 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
             </label>
           </div>
           
+          <div className={styles.controls}>
+            <input 
+              type="text" 
+              placeholder="Search files..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={styles.searchInput}
+            />
+            
+          </div>
+
           <div className={styles.grid}>
-            {items.map(item => (
-              <div key={item.id} className={styles.item}>
-                <div className={styles.itemIcon}>
-                  {item.name.toLowerCase().endsWith('.pdf') ? '📄' : '📁'}
+            {filteredItems.map(item => {
+              const title = getHumanReadableTitle(item.name);
+              const { role, context } = getRoleAndContext(item.description);
+              
+              return (
+                <div key={item.id} className={styles.item} title={item.name}>
+                  <div className={styles.itemIcon}>
+                    {getFileIcon(item.name)}
+                  </div>
+                  <div className={styles.itemInfo}>
+                    <h4 className={styles.itemTitle}>{title}</h4>
+                    <p className={styles.itemFilename}>{item.name}</p>
+                    <p className={styles.itemMeta}>
+                      {item.type} • {formatSize(item.size)} • {new Date(item.uploadedAt).toLocaleDateString()}
+                    </p>
+                    <p className={styles.itemRole}>Role: {role}</p>
+                    {context && <p className={styles.itemDesc}>{context}</p>}
+                  </div>
+                  <button 
+                    className={styles.deleteBtn}
+                    onClick={() => handleDelete(item.id)}
+                    title="Remove from Cabinet"
+                  >
+                    🗑️
+                  </button>
                 </div>
-                <div className={styles.itemInfo}>
-                  <h4 className={styles.itemName}>{item.name}</h4>
-                  <p className={styles.itemMeta}>
-                    {item.type} • {formatSize(item.size)} • {new Date(item.uploadedAt).toLocaleDateString()}
-                  </p>
-                  {item.description && <p className={styles.itemDesc}>{item.description}</p>}
-                </div>
-                <button 
-                  className={styles.deleteBtn}
-                  onClick={() => handleDelete(item.id)}
-                  title="Remove from Cabinet"
-                >
-                  🗑️
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}

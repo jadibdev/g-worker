@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect } from 'react';
 import Sidebar from '../../components/Sidebar';
@@ -6,6 +6,7 @@ import SettingsCard from '../../components/SettingsCard';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusDot from '../../components/StatusDot';
 import PricingModal from '../../components/PricingModal';
+import InternBadgeModal from '../../components/InternBadgeModal';
 import styles from '../../styles/pages/settings.module.css';
 import { getMetadata, updateWorkerStatus, updateTone, disconnectClient, requestUpgradeDraft, getBillingDetails, createCustomerPortalSession } from '../actions';
 
@@ -26,6 +27,7 @@ export default function Settings() {
   const [accessStatus, setAccessStatus] = useState<string>('');
   const [billingDetails, setBillingDetails] = useState<any>(null);
   const [isManagingBilling, setIsManagingBilling] = useState(false);
+  const [showBadgeModal, setShowBadgeModal] = useState(false);
 
   useEffect(() => {
     const fetchData = () => {
@@ -137,10 +139,7 @@ export default function Settings() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <StatusDot status="paused" label="Not connected" />
                 </div>
-                <button 
-                  className={styles.connectWorkspaceBtn} 
-                  onClick={() => window.location.href = '/api/auth/google'}
-                >
+                <button className={styles.connectWorkspaceBtn} onClick={() => setShowBadgeModal(true)}>
                   Connect Gmail
                 </button>
               </div>
@@ -159,10 +158,10 @@ export default function Settings() {
                 </div>
                 <p className={styles.planDesc}>
                   {isHired
-                    ? "Your colleague is actively deployed as a full-time G-Worker, operating with unlimited email drafting capacity."
+                    ? "Your G-Worker is actively deployed full-time, operating with unlimited email drafting capacity."
                     : (isTrialExpired 
-                        ? "Your colleague has successfully completed its probation period. It is now ready for full-time deployment. Please finalize its employment status to resume email drafting."
-                        : "Your colleague is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your business knowledge and Cabinet."
+                        ? "Your G-Worker has successfully completed its probation period. It is now ready for full-time deployment. Please finalize its employment status to resume email drafting."
+                        : "Your G-Worker is currently operating in early-access probation mode. It will analyze incoming emails and draft contextual responses based on your business knowledge and Cabinet."
                       )
                   }
                 </p>
@@ -198,10 +197,10 @@ export default function Settings() {
                     </span>
                   </div>
                   <div className={styles.billingItem}>
-                    <span className={styles.billingLabel}>{billingDetails?.cancelAtPeriodEnd ? 'Cancels On' : 'Next Payment'}</span>
-                    <span className={styles.billingValue} style={billingDetails?.cancelAtPeriodEnd ? { color: '#ef4444' } : {}}>
-                      {billingDetails ? new Date(billingDetails.currentPeriodEnd).toLocaleDateString() : 'Loading...'}
-                    </span>
+                    <span className={styles.billingLabel}>{billingDetails?.cancelAtPeriodEnd ? 'Cancels On' : (billingDetails && new Date(billingDetails.currentPeriodEnd).getFullYear() > 2090 ? 'Status' : 'Next Payment')}</span>
+                      <span className={styles.billingValue} style={billingDetails?.cancelAtPeriodEnd ? { color: '#ef4444' } : {}}>
+                        {billingDetails ? (new Date(billingDetails.currentPeriodEnd).getFullYear() > 2090 ? 'No upcoming payment' : new Date(billingDetails.currentPeriodEnd).toLocaleDateString()) : 'Loading...'}
+                      </span>
                   </div>
                 </div>
                 <button 
@@ -229,24 +228,24 @@ export default function Settings() {
           {/* Card 2: Connection (if authenticated) */}
           {isAuthenticated && (
             <SettingsCard title="CONNECTION">
-              <div className={styles.connectionRowConnected}>
-                <StatusDot status="active" label="Gmail connected" />
-                <span className={styles.email}>{email}</span>
-              </div>
-              <div className={styles.disconnectWrapper}>
-                <button className={styles.disconnectBtn} onClick={handleSignOut}>Sign Out</button>
-                <p className={styles.disconnectText}>
-                  Signing out removes G-worker access to your Gmail. Your learned context and existing drafts are preserved.
-                </p>
-              </div>
+              <div className={styles.connectionRowConnected} style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#366B4B', fontWeight: 600, fontSize: '15px' }}>
+                    <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#366B4B' }}></div>
+                    Gmail connected
+                  </div>
+                  <span className={styles.email} style={{ color: '#596574', fontWeight: 400 }}>{email}</span>
+                </div>
+                <div className={styles.disconnectWrapper} style={{ marginTop: '24px' }}>
+                  <button className={styles.disconnectBtn} onClick={handleSignOut}>Disconnect Gmail</button>
+                  <p className={styles.disconnectText}>
+                    Disconnecting removes G-worker access to your Gmail. Your learned context and existing drafts are preserved.
+                  </p>
+                </div>
             </SettingsCard>
           )}
         </div>
-      </main>
-    </div>
-  );
+            <InternBadgeModal isOpen={showBadgeModal} onConfirm={() => window.location.href = '/api/auth/google'} onClose={() => setShowBadgeModal(false)} />
+    </main>
+  </div>
+);
 }
-
-
-
-

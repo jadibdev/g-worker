@@ -1,4 +1,4 @@
-﻿.layout { display: flex; min-height: 100vh; }
+.layout { display: flex; min-height: 100vh; }
 .main { flex-grow: 1; margin-left: 240px; padding: var(--space-3xl) var(--space-4xl); max-width: 800px; }
 .pageTitle { font-family: var(--font-sans); font-size: 32px; color: var(--color-primary-ink); margin-bottom: var(--space-2xl); animation: fadeIn 200ms ease-out; }
 .cardStack { display: flex; flex-direction: column; gap: var(--space-lg); animation: fadeIn 400ms ease-out; }
@@ -16,8 +16,8 @@
 .planTitleWrapper { display: flex; flex-direction: column; gap: var(--space-2xs); }
 .planTitle { font-family: var(--font-sans); font-size: 16px; font-weight: 700; color: #1C2024; display: flex; align-items: center; }
 .planBadge { display: inline-block; background: #FFF6E5; color: #8D5B16; border: 1px solid #F1D89F; font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; margin-left: 8px; }
-.planBadgeSuccess { display: inline-block; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; margin-left: 8px; box-shadow: 0 0 10px rgba(16, 185, 129, 0.1); }
-.planDesc { font-family: var(--font-sans); font-size: 14px; color: #596574; line-height: 1.5; margin-top: var(--space-xs); max-width: 600px; margin-bottom: 24px; }
+.planBadgeSuccess { display: inline-block; background: #E9F5EE; color: #366B4B; border: 1px solid #C4E2D1; font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; margin-left: 8px; }
+.planDesc { font-family: var(--font-sans); font-size: 14px; color: #596574; line-height: 1.5; margin-top: var(--space-xs); max-width: 600px; margin-bottom: 16px; }
 .statsCompactGrid { display: flex; gap: 32px; align-items: flex-start; }
 .statCompactBox { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .statLabelCompact { font-family: var(--font-sans); font-size: 11px; font-weight: 700; color: #596574; letter-spacing: 0.05em; text-transform: uppercase; }
@@ -30,7 +30,7 @@
 .upgradeSuccess strong { display: block; font-weight: 600; margin-bottom: 2px; }
 .upgradeSuccess p { color: var(--color-muted-copy); font-size: 12px; }
 .successIcon { color: var(--color-success); font-size: 24px; font-weight: 700; }
-.billingSection { margin-top: 32px; padding-top: 24px; border-top: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; }
+.billingSection { padding-top: 16px; border-top: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; }
 .billingInfo { display: flex; gap: 48px; }
 .billingItem { display: flex; flex-direction: column; gap: 8px; }
 .billingLabel { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; font-weight: 600; }

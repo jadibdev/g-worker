@@ -160,7 +160,7 @@ export default function Home() {
                     </div>
                     {waitlistStatus === 'success' ? (
                       <div className={styles.waitlistSuccess}>
-                        <span>✓ Request received. Once you get an approval email, return here and click Sign in with Google to connect to G-worker.</span>
+                        <span>Ã¢Å“â€œ Request received. Once you get an approval email, return here and click Sign in with Google to connect to G-worker.</span>
                       </div>
                     ) : (
                       <form className={styles.waitlistForm} onSubmit={handleWaitlistSubmit}>
@@ -209,8 +209,8 @@ export default function Home() {
               {isTrialExpired && (
                 <div className={styles.subtleAlert}>
                   <span className={styles.subtleAlertText}>
-                    <strong>Ready for Full-Time.</strong> Your colleague has successfully completed probation. 
-                    <a href="/settings" className={styles.subtleAlertLink}>Review deployment settings →</a>
+                    <strong>Ready for Full-Time.</strong> Your G-Worker has successfully completed probation. 
+                    <a href="/settings" className={styles.subtleAlertLink}>Review deployment settings Ã¢â€ â€™</a>
                   </span>
                 </div>
               )}
@@ -274,13 +274,21 @@ export default function Home() {
                 const filteredIndependent = independentActivities.filter(act => getBucket(act) === activeTab);
 
                 if (threadList.length === 0 && filteredIndependent.length === 0) {
+                  let emptyMessage = '';
+                  if (!isAuthenticated) {
+                    emptyMessage = 'Request access above to hire this worker as an intern for 50 emails or 14 days, whichever comes first, at  and evaluate if they are a good fit for your business.';
+                  } else if (activeTab === 'completed') {
+                    emptyMessage = 'You have no completed activities yet. Successfully sent emails and approved drafts will appear here.';
+                  } else if (activeTab === 'needs_attention') {
+                    emptyMessage = 'You are all caught up! There are no items needing your attention right now.';
+                  } else {
+                    emptyMessage = emailsAnalyzed > 0
+                      ? 'Your intern checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created.'
+                      : 'Drafts will appear here as they are created.';
+                  }
                   return (
                     <p className={styles.emptyFeed}>
-                      {!isAuthenticated 
-                        ? "Request access above to hire this worker as an intern for 50 emails or 14 days, whichever comes first, at $0 and evaluate if they are a good fit for your business."
-                        : emailsAnalyzed > 0
-                          ? "Your intern checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created."
-                          : "Drafts will appear here as they are created."}
+                      {emptyMessage}
                     </p>
                   );
                 }
