@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { GoogleOAuthClient, ClientStore, InboxScanner, GeminiClient } from '@plaintextops/adk';
 import { signSession } from '@/lib/session';
+import { google } from 'googleapis';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -65,6 +66,22 @@ export async function GET(request: Request) {
       console.log(`[Auth] Existing user ${userId} re-authenticated. Skipping scan.`);
       // Clear any stuck scanning status just in case
       await store.saveClient(userId, { scanStatus: 'complete' });
+    }
+
+    try {
+      console.log(`[Auth] Initializing/Renewing Pub/Sub watch for ${userId}...`);
+      const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+      const watchRes = await gmail.users.watch({
+        userId: 'me',
+        requestBody: {
+          labelIds: ['INBOX'],
+          topicName: process.env.GMAIL_PUBSUB_TOPIC || 'projects/plaintextops/topics/gmail-notifications'
+        }
+      });
+      console.log(`[Auth] Successfully registered watch for ${userId}. History ID: ${watchRes.data.historyId}`);
+      await store.updateWatchStatus(userId, watchRes.data.historyId, watchRes.data.expiration);
+    } catch (err) {
+      console.error(`[Auth] Failed to register watch for ${userId}:`, err);
     }
 
     const response = NextResponse.redirect(new URL('/', baseUrl));
