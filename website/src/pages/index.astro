@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import '../styles/global.css';
 
 export const prerender = true;
-const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com' : 'http://localhost:3000';
+const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com?ref=home' : 'http://localhost:3000';
 ---
 
 <Base title="G-worker — A worker for Gmail" description="G-worker triages Gmail, drafts contextually accurate replies, and attaches relevant documents inside Google Workspace. Nothing sends without your approval.">

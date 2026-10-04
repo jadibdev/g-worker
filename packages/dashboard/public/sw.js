@@ -7,7 +7,13 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // A fetch handler is required for PWA installability.
-  // We simply pass through all requests to avoid breaking OAuth redirects.
-  return;
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' }).catch(() => {
+        return fetch(event.request);
+      })
+    );
+  } else {
+    return;
+  }
 });
