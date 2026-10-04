@@ -1,4 +1,4 @@
-import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils, parseAttachment } from '@plaintextops/adk';
+﻿import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils, parseAttachment } from '@plaintextops/adk';
 import { google } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
 import dotenv from 'dotenv';
@@ -36,7 +36,7 @@ async function reconcileDrafts(gmail, store, userId, client) {
   const pending = client.pendingDrafts || [];
   if (pending.length === 0) return;
 
-  console.log(`🔍 Reconciling ${pending.length} pending drafts for ${userId}...`);
+  console.log(`ðŸ” Reconciling ${pending.length} pending drafts for ${userId}...`);
 
   for (const p of pending) {
     try {
@@ -71,7 +71,7 @@ async function reconcileDrafts(gmail, store, userId, client) {
 
       if (isSent || isDeleted) {
         if (isSent) {
-          console.log(`✅ SUCCESS: Draft for "${p.subject}" was sent. Thread: ${p.threadId}`);
+          console.log(`âœ… SUCCESS: Draft for "${p.subject}" was sent. Thread: ${p.threadId}`);
           await store.incrementAnalytics(userId, 'draftsSent');
           await store.addActivity(userId, {
             id: `sent_${p.threadId}`,
@@ -79,12 +79,12 @@ async function reconcileDrafts(gmail, store, userId, client) {
             description: `Draft for "${p.subject}" successfully sent.`
           });
         } else {
-          console.log(`🗑️ INFO: Draft for "${p.subject}" was deleted without sending. Thread: ${p.threadId}`);
+          console.log(`ðŸ—‘ï¸ INFO: Draft for "${p.subject}" was deleted without sending. Thread: ${p.threadId}`);
         }
         await store.deletePendingDraft(userId, p.draftId);
       }
     } catch (err) {
-      console.error(`⚠️ Failed to reconcile draft ${p.draftId}:`, err.message);
+      console.error(`âš ï¸ Failed to reconcile draft ${p.draftId}:`, err.message);
     }
   }
 }
@@ -124,8 +124,8 @@ export async function processEmail(emailData, client, deps = {}) {
   const s = deps.store || store;
   
   // --- STATUS CHECK (Launch Gate) ---
-  if (client.status !== 'approved') {
-    console.log(`⏭️ Ignored (Client status is '${client.status}', required: 'approved' for ${userId})`);
+  if ((client.status !== 'approved' && client.status !== 'hired')) {
+    console.log(`â­ï¸ Ignored (Client status is '${client.status}', required: 'approved' for ${userId})`);
     return;
   }
   // -----------------------------------
@@ -137,14 +137,14 @@ export async function processEmail(emailData, client, deps = {}) {
 
   const isTrialExpired = draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false);
   if (isTrialExpired) {
-    console.log(`⏭️ Ignored (Trial Expired for ${userId})`);
+    console.log(`â­ï¸ Ignored (Trial Expired for ${userId})`);
     return;
   }
   // -------------------------
 
   // --- WORKER ACTIVE CHECK ---
   if (client.workerActive === false) {
-    console.log(`⏭️ Ignored (Worker toggled off by user ${userId})`);
+    console.log(`â­ï¸ Ignored (Worker toggled off by user ${userId})`);
     return;
   }
   // ---------------------------
@@ -153,7 +153,7 @@ export async function processEmail(emailData, client, deps = {}) {
   const activities = client.activities || [];
   const alreadyProcessed = activities.some(a => a.threadId === emailData.threadId);
   if (alreadyProcessed) {
-    console.log(`⏭️ Ignored (Activity already exists for thread: ${emailData.threadId})`);
+    console.log(`â­ï¸ Ignored (Activity already exists for thread: ${emailData.threadId})`);
     return;
   }
 
@@ -161,14 +161,14 @@ export async function processEmail(emailData, client, deps = {}) {
   if (s.acquireMessageLock) {
     const isLocked = await s.acquireMessageLock(userId, emailData.id);
     if (!isLocked) {
-      console.log(`⏭️ Ignored (Already processed or locked: ${emailData.id})`);
+      console.log(`â­ï¸ Ignored (Already processed or locked: ${emailData.id})`);
       return;
     }
   } else {
     // Fallback for tests or older mocks that don't have acquireMessageLock yet
     const processedList = client.processedMessageIds || [];
     if (processedList.includes(emailData.id)) {
-      console.log(`⏭️ Ignored (Already processed: ${emailData.id})`);
+      console.log(`â­ï¸ Ignored (Already processed: ${emailData.id})`);
       return;
     }
     await s.addProcessedMessage(userId, emailData.id);
@@ -208,7 +208,7 @@ export async function processEmail(emailData, client, deps = {}) {
   console.log(`[DEBUG LOOP] msgId=${emailData.id} threadId=${emailData.threadId} from=${from} fromEmail=${fromEmail} client.id=${client.id} isSelf=${fromEmail.toLowerCase() === client.id.toLowerCase()}`);
   
   if ((fromEmail.toLowerCase() === client.id.toLowerCase() || fromEmail.toLowerCase() === (client.email || '').toLowerCase() || fromEmail.toLowerCase() === 'me') && !subject.includes('[E2E TEST]')) {
-    console.log(`⏭️ Ignored (Message from self: ${fromEmail})`);
+    console.log(`â­ï¸ Ignored (Message from self: ${fromEmail})`);
     return;
   }
   
@@ -216,12 +216,12 @@ export async function processEmail(emailData, client, deps = {}) {
   const pendingDrafts = client.pendingDrafts || [];
   console.log(`[DEBUG PENDING] pendingDrafts count=${pendingDrafts.length}. Checking msgId=${emailData.id}`);
   if (pendingDrafts.some(d => d.messageId === emailData.id || d.draftId === emailData.id || d.draftId === emailData.threadId)) {
-    console.log(`⏭️ Ignored (Message is a pending draft)`);
+    console.log(`â­ï¸ Ignored (Message is a pending draft)`);
     return;
   }
   
   console.log(`--------------------------------------------------`);
-  console.log(`📧 Reading: "${subject}"`);
+  console.log(`ðŸ“§ Reading: "${subject}"`);
   
   const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
   const inboundAttachments = GmailUtils.getAttachments(payload);
@@ -327,7 +327,7 @@ export async function processEmail(emailData, client, deps = {}) {
     }
 
     if (missingAttachments.length > 0) {
-      console.log(`⚠️ Overriding to Amber Card: AI requested attachments not found in cabinet: ${missingAttachments.join(', ')}`);
+      console.log(`âš ï¸ Overriding to Amber Card: AI requested attachments not found in cabinet: ${missingAttachments.join(', ')}`);
       action = 'amber';
       analysis.missingContext = `I intended to attach these files but couldn't find them in the cabinet: ${missingAttachments.join(', ')}. Please upload them or provide the information.`;
       analysis.requirements = missingAttachments;
@@ -403,7 +403,7 @@ export async function processEmail(emailData, client, deps = {}) {
         attachments: attachments.map(a => a.filename)
       });
 
-      console.log(`✅ Draft Created: ${draftRes.data.id}`);
+      console.log(`âœ… Draft Created: ${draftRes.data.id}`);
     }
   }
 
@@ -439,10 +439,10 @@ export async function processEmail(emailData, client, deps = {}) {
         extractionFailed: a.extractionFailed || false
       }))
     });
-    console.log(`⚠️ Amber Card Created: ${amberId}`);
+    console.log(`âš ï¸ Amber Card Created: ${amberId}`);
   } else {
     // IGNORE
-    console.log(`⏭️ Ignored (Non-Actionable/Notification)`);
+    console.log(`â­ï¸ Ignored (Non-Actionable/Notification)`);
   }
 }
 
@@ -471,7 +471,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
     return;
   }
 
-  if (client.status !== 'approved') {
+  if ((client.status !== 'approved' && client.status !== 'hired')) {
     console.log(`[Worker] User ${userId} is not approved (status: ${client.status}). Skipping scan...`);
     return;
   }
@@ -500,7 +500,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
   try {
     await reconcileDrafts(gmail, store, userId, client);
   } catch (err) {
-    console.error(`⚠️ Reconciliation failed for ${userId}, skipping to scan:`, err.message);
+    console.error(`âš ï¸ Reconciliation failed for ${userId}, skipping to scan:`, err.message);
   }
 
   // 5. Scan Recovery
@@ -531,7 +531,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
       client.historyId = watchRes.data.historyId;
     }
   } catch (err) {
-    console.error(`⚠️ Failed to set up push watch for ${userId}:`, err.message);
+    console.error(`âš ï¸ Failed to set up push watch for ${userId}:`, err.message);
   }
 
   // 6. Fetch Inbox
@@ -569,7 +569,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
       await processEmail(emailData, client, { gmail, store, cabinet, gemini });
       threadsHandledThisLoop.add(msg.threadId);
     } catch (err) {
-      console.error(`❌ Failed to process email ${msg.id}:`, err.message);
+      console.error(`âŒ Failed to process email ${msg.id}:`, err.message);
     }
     
     // Add a short 2 second delay between messages to respect Google AI rate limits without timing out Cloud Run
@@ -586,7 +586,7 @@ export async function handlePubSubNotification(notificationData, client, deps = 
   const userId = client?.id;
 
   // 0. Launch Gate: Refuse to process if client is not approved
-  if (!client || client.status !== 'approved') {
+  if (!client || (client.status !== 'approved' && client.status !== 'hired')) {
     console.log(`[Pub/Sub] Refusing to process client ${userId} with status: '${client?.status}' (requires 'approved')`);
     return;
   }
@@ -704,7 +704,7 @@ function verifyWorkerApiKey(req) {
 
 // HTTP Server trigger for Cloud Scheduler and future webhook integrations
 const server = http.createServer(async (req, res) => {
-  console.log(`📥 [HTTP] Request received: ${req.method} ${req.url}`);
+  console.log(`ðŸ“¥ [HTTP] Request received: ${req.method} ${req.url}`);
 
   // 1. Health check route (unauthenticated for Cloud Run)
   if (req.method === 'GET' && req.url === '/health') {
@@ -777,7 +777,7 @@ const server = http.createServer(async (req, res) => {
 
         const client = await store.getClient(clientSummary.id);
 
-        if (!client || client.status !== 'approved') {
+        if (!client || (client.status !== 'approved' && client.status !== 'hired')) {
           console.log(`[Webhook] Client ${emailAddress} status is '${client?.status}' (not approved). Refusing to process.`);
           res.writeHead(200, { 'Content-Type': 'text/plain' });
           res.end('OK');
@@ -838,7 +838,7 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       console.log(`[HTTP] Request received: GET /`);
-      console.log(`🚀 Starting scanInbox trigger for all active clients...`);
+      console.log(`ðŸš€ Starting scanInbox trigger for all active clients...`);
       const activeClients = await store.getActiveClients();
       for (const client of activeClients) {
         await scanInbox(client.id);
@@ -870,24 +870,24 @@ const server = http.createServer(async (req, res) => {
     }
 
     try {
-      console.log(`🚀 Starting multi-tenant scanInbox trigger...`);
+      console.log(`ðŸš€ Starting multi-tenant scanInbox trigger...`);
       const activeClients = await store.getActiveClients();
-      console.log(`👥 Found ${activeClients.length} active clients to scan.`);
+      console.log(`ðŸ‘¥ Found ${activeClients.length} active clients to scan.`);
       
       // Process each client sequentially to avoid rate limits initially
       for (const client of activeClients) {
         try {
           await scanInbox(client.id);
         } catch (clientErr) {
-          console.error(`❌ Scan failed for client ${client.id}:`, clientErr.message);
+          console.error(`âŒ Scan failed for client ${client.id}:`, clientErr.message);
         }
       }
       
-      console.log(`✅ Multi-tenant scan execution completed successfully.`);
+      console.log(`âœ… Multi-tenant scan execution completed successfully.`);
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       res.end(`Worker completed scan for ${activeClients.length} clients`);
     } catch (err) {
-      console.error(`❌ Global scan execution failed:`, err);
+      console.error(`âŒ Global scan execution failed:`, err);
       res.writeHead(500, { 'Content-Type': 'text/plain' });
       res.end(`Worker scan failed: ${err.message}`);
     }
@@ -900,7 +900,7 @@ const server = http.createServer(async (req, res) => {
 
 if (process.env.NODE_ENV !== 'test') {
   const serverInstance = server.listen(port, () => {
-    console.log(`📡 Gmail Worker listening on port ${port}`);
+    console.log(`ðŸ“¡ Gmail Worker listening on port ${port}`);
   });
 
   const gracefulShutdown = (signal) => {

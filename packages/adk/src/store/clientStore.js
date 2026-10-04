@@ -1,4 +1,4 @@
-import { Firestore } from '@google-cloud/firestore';
+﻿import { Firestore } from '@google-cloud/firestore';
 
 export class ClientStore {
   // --- File Registry & Migration Methods ---
@@ -307,7 +307,7 @@ export class ClientStore {
         .get();
       const clients = snapshot.docs
         .map(doc => ({ id: doc.id, ...doc.data() }))
-        .filter(c => c.status === 'approved');
+        .filter(c => c.status === 'approved' || c.status === 'hired');
       return await Promise.all(clients.map(c => this._migrateLegacyCabinet(c.id, c)));
     } catch (err) {
       console.error(`[ClientStore] Error listing active clients:`, err.message);
