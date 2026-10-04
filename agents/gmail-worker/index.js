@@ -1,4 +1,4 @@
-﻿import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils, parseAttachment } from '@plaintextops/adk';
+import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils, parseAttachment } from '@plaintextops/adk';
 import { google } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
 import dotenv from 'dotenv';
@@ -151,7 +151,7 @@ export async function processEmail(emailData, client, deps = {}) {
 
   // IDEMPOTENCY CHECK BY THREAD ID
   const activities = client.activities || [];
-  const alreadyProcessed = activities.some(a => a.threadId === emailData.threadId);
+  const alreadyProcessed = activities.some(a => a.emailId === emailData.id);
   if (alreadyProcessed) {
     console.log(`â­ï¸ Ignored (Activity already exists for thread: ${emailData.threadId})`);
     return;
@@ -179,20 +179,6 @@ export async function processEmail(emailData, client, deps = {}) {
     const authClient = new GoogleOAuthClient();
     if (client.refreshToken) authClient.setRefreshToken(client.refreshToken);
     g = google.gmail({ version: 'v1', auth: authClient.getClient() });
-  }
-
-  // STRIP UNREAD LABEL
-  try {
-    await g.users.messages.modify({
-      userId: 'me',
-      id: emailData.id,
-      requestBody: {
-        removeLabelIds: ['UNREAD']
-      }
-    });
-    console.log(`Stripped UNREAD label from ${emailData.id}`);
-  } catch (err) {
-    console.error(`Failed to remove UNREAD label:`, err.message);
   }
 
   const c = deps.cabinet || cabinet;
@@ -394,6 +380,7 @@ export async function processEmail(emailData, client, deps = {}) {
         category: analysis.category.toUpperCase(),
         description: `Draft created for "${subject}"`,
         threadId: emailData.threadId,
+        emailId: emailData.id,
         sender: from,
         subject,
         body: bodyText,
