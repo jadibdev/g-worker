@@ -135,7 +135,7 @@ export async function processEmail(emailData, client, deps = {}) {
   const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
 
-  const isTrialExpired = draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false);
+  const isTrialExpired = client.status !== 'hired' && (draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false));
   if (isTrialExpired) {
     console.log(`â­ï¸ Ignored (Trial Expired for ${userId})`);
     return;
@@ -479,7 +479,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
   const draftsCreated = client.draftsCreated || 0;
   const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
-  const isTrialExpired = draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false);
+  const isTrialExpired = client.status !== 'hired' && (draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false));
   if (isTrialExpired) {
     console.log(`[Worker] Trial expired for ${userId} (draftsCreated: ${draftsCreated}). Skipping scan.`);
     return;
@@ -595,7 +595,7 @@ export async function handlePubSubNotification(notificationData, client, deps = 
   const draftsCreated = client.draftsCreated || 0;
   const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
   const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
-  const isTrialExpired = draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false);
+  const isTrialExpired = client.status !== 'hired' && (draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false));
   if (isTrialExpired) {
     console.log(`[Pub/Sub] Trial expired for ${userId} (draftsCreated: ${draftsCreated}). Skipping notification.`);
     return;
