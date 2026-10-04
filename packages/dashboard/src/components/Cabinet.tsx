@@ -28,20 +28,44 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // 1. Check file type
+    const allowedTypes = ['application/pdf', 'text/plain', 'text/csv', 'text/markdown', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    // Fallback for .md and .csv which might have weird mime types on some OS
+    const isValidExt = file.name.endsWith('.md') || file.name.endsWith('.csv') || file.name.endsWith('.txt');
+    
+    if (!allowedTypes.includes(file.type) && !isValidExt) {
+      alert("Unsupported format. Please upload a PDF, CSV, TXT, MD, or DOCX document.");
+      e.target.value = '';
+      return;
+    }
+
+    // 2. Check file size (4.5MB client limit to stay safely under 5MB server limit)
+    if (file.size > 4.5 * 1024 * 1024) {
+      alert("File is too large. Maximum size is 4.5MB.");
+      e.target.value = '';
+      return;
+    }
+
     setIsUploading(true);
     const formData = new FormData();
     formData.append('file', file);
     formData.append('description', description);
     formData.append('type', file.type.includes('pdf') ? 'Legal' : 'Other');
 
-    const res = await uploadToCabinet(formData);
-    setIsUploading(false);
-    
-    if (res.success) {
-      setDescription('');
-      onUpdate();
-    } else {
-      alert(res.error || 'Upload failed');
+    try {
+      const res = await uploadToCabinet(formData);
+      setIsUploading(false);
+      
+      if (res.success) {
+        setDescription('');
+        onUpdate();
+      } else {
+        alert(res.error || 'Upload failed');
+      }
+    } catch (err: any) {
+      console.error(err);
+      alert("Upload failed. Please try again.");
+      setIsUploading(false);
     }
   };
 
@@ -110,6 +134,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
               type="file" 
               onChange={handleFileUpload} 
               disabled={isUploading || disabled} 
+              accept=".pdf,.csv,.txt,.md,.docx"
               style={{ display: 'none' }}
             />
           </label>
@@ -130,6 +155,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
                 type="file" 
                 onChange={handleFileUpload} 
                 disabled={isUploading || disabled} 
+                accept=".pdf,.csv,.txt,.md,.docx"
                 style={{ display: 'none' }}
               />
             </label>
