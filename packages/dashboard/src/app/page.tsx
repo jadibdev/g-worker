@@ -182,7 +182,7 @@ export default function Home() {
                     </div>
                     {waitlistStatus === 'success' ? (
                       <div className={styles.waitlistSuccess}>
-                        <span>Ã¢Å“â€œ Request received. Once you get an approval email, return here and click Sign in with Google to connect to G-worker.</span>
+                        <span>✓ Request received. Once you get an approval email, return here and click Sign in with Google to connect to G-worker.</span>
                       </div>
                     ) : (
                       <form className={styles.waitlistForm} onSubmit={handleWaitlistSubmit}>
@@ -232,7 +232,7 @@ export default function Home() {
                 <div className={styles.subtleAlert}>
                   <span className={styles.subtleAlertText}>
                     <strong>Ready for Full-Time.</strong> Your G-Worker has successfully completed probation. 
-                    <a href="/settings" className={styles.subtleAlertLink}>Review deployment settings Ã¢â€ â€™</a>
+                    <a href="/settings" className={styles.subtleAlertLink}>Review deployment settings →</a>
                   </span>
                 </div>
               )}

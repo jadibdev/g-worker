@@ -7,7 +7,7 @@
 .connectionRowConnected { display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm); background: #E9F5EE; padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid #C4E2D1; }
 .connectWorkspaceBtn { background-color: #E9A83B; color: #1C2024; border: 1px solid transparent; border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: 14px; font-weight: 600; padding: 10px 16px; cursor: pointer; transition: opacity var(--duration-fast); }
 .connectWorkspaceBtn:hover { opacity: 0.9; }
-.email { font-family: var(--font-mono); font-size: 14px; color: #1C2024; font-weight: 500; }
+.email { font-family: var(--font-mono); font-size: 14px; color: #1C2024; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .disconnectWrapper { display: flex; flex-direction: column; gap: var(--space-xs); align-items: flex-start; }
 .disconnectBtn { font-family: var(--font-sans); font-size: 14px; color: var(--color-muted-copy); border: 1px solid var(--color-divider-global); border-radius: var(--radius-sm); padding: var(--space-xs) var(--space-md); transition: all var(--duration-fast) ease-out; background: white; cursor: pointer; }
 .disconnectBtn:hover { border-color: hsl(0, 60%, 55%); color: hsl(0, 60%, 55%); }
