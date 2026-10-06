@@ -151,7 +151,8 @@ export async function processEmail(emailData, client, deps = {}) {
 
   // IDEMPOTENCY CHECK BY THREAD ID
   const activities = client.activities || [];
-  const alreadyProcessed = activities.some(a => a.emailId === emailData.id);
+  const processedList = client.processedMessageIds || [];
+  const alreadyProcessed = activities.some(a => a.emailId === emailData.id) || processedList.includes(emailData.id);
   if (alreadyProcessed) {
     console.log(`â­ï¸ Ignored (Activity already exists for thread: ${emailData.threadId})`);
     return;
@@ -174,11 +175,27 @@ export async function processEmail(emailData, client, deps = {}) {
     await s.addProcessedMessage(userId, emailData.id);
   }
 
+  // Add to memory array to prevent processing again in the same loop
+  if (!client.processedMessageIds) client.processedMessageIds = [];
+  client.processedMessageIds.push(emailData.id);
+
   let g = deps.gmail;
   if (!g) {
     const authClient = new GoogleOAuthClient();
     if (client.refreshToken) authClient.setRefreshToken(client.refreshToken);
     g = google.gmail({ version: 'v1', auth: authClient.getClient() });
+  }
+
+  // Strip UNREAD label so it doesn't get fetched again by scanInbox
+  try {
+    await g.users.messages.modify({
+      userId: 'me',
+      id: emailData.id,
+      requestBody: { removeLabelIds: ['UNREAD'] }
+    });
+    console.log(`[DEBUG] Stripped UNREAD label from ${emailData.id}`);
+  } catch (err) {
+    console.error(`[DEBUG] Failed to strip UNREAD label from ${emailData.id}:`, err.message);
   }
 
   const c = deps.cabinet || cabinet;
@@ -524,7 +541,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
   // 6. Fetch Inbox
   const response = await gmail.users.messages.list({
     userId: 'me',
-    q: 'label:INBOX -label:SENT -label:DRAFT',
+    q: 'is:unread label:INBOX -label:SENT -label:DRAFT',
     maxResults: 10,
   });
 
