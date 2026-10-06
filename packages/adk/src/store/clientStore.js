@@ -1,4 +1,4 @@
-﻿import { Firestore } from '@google-cloud/firestore';
+import { Firestore } from '@google-cloud/firestore';
 
 export class ClientStore {
   // --- File Registry & Migration Methods ---
@@ -252,9 +252,18 @@ export class ClientStore {
   async logActivity(userId, activity) {
     try {
       const id = activity.id?.toString() || Date.now().toString();
+      
+      // Strip undefined values to prevent Firestore from dropping fields or throwing errors
+      const cleanActivity = {};
+      for (const key of Object.keys(activity)) {
+        if (activity[key] !== undefined) {
+          cleanActivity[key] = activity[key];
+        }
+      }
+
       await this.collection.doc(userId).collection('activities').doc(id).set({
         timestamp: new Date().toISOString(),
-        ...activity
+        ...cleanActivity
       });
     } catch (err) {
       console.error(`[ClientStore] Error logging activity:`, err.message);
