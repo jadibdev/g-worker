@@ -562,7 +562,7 @@ export async function forceProcessRecentEmail() {
   const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
 
   // 1. Fetch the most recent unread message
-  const res = await gmail.users.messages.list({ userId: 'me', q: 'is:unread', maxResults: 1 });
+  const res = await gmail.users.messages.list({ userId: 'me', q: 'is:unread -label:DRAFT -label:SENT', maxResults: 1 });
   const messages = res.data.messages || [];
   
   if (messages.length === 0) {
