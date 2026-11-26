@@ -62,6 +62,16 @@ export function createServices(config: AppConfig): Services {
   };
 }
 
+export interface LazyServices extends Services {
+  /** Builds the services now (if not yet built) and returns them. */
+  getServices(): Services;
+  /**
+   * Replaces the instance the proxies forward to, e.g. with in-memory fakes in
+   * tests that reach module-level services through an entry point.
+   */
+  setServices(instance: Services): void;
+}
+
 /**
  * Wraps a services factory so nothing is built (and no config is read) until a
  * service is first used. Entry points that are imported by tests or by
@@ -71,7 +81,7 @@ export function createServices(config: AppConfig): Services {
  * `services.store.x()` works on the returned object exactly as on the real
  * `Services`: each property is a proxy that forwards to the instance.
  */
-export function createLazyServices(factory: () => Services): Services & { getServices(): Services } {
+export function createLazyServices(factory: () => Services): LazyServices {
   let instance: Services | undefined;
   const getServices = (): Services => (instance ??= factory());
 
@@ -89,6 +99,9 @@ export function createLazyServices(factory: () => Services): Services & { getSer
 
   return {
     getServices,
+    setServices(next: Services) {
+      instance = next;
+    },
     get config() {
       return getServices().config;
     },

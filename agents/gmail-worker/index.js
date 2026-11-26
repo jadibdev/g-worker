@@ -29,7 +29,7 @@ function inferRepresentationMode(email) {
 // The worker's composition root: config is read and services are built once,
 // on first use (so importing this module in tests needs no env). The startup
 // block below forces it, so a bad config fails the process at boot.
-const services = createLazyServices(() => createServices(loadConfig()));
+export const services = createLazyServices(() => createServices(loadConfig()));
 const { store, cabinet, ai: gemini } = services;
 
 /**
@@ -460,6 +460,8 @@ export async function processEmail(emailData, client, deps = {}) {
  */
 export async function scanInbox(userId = "default-user", deps = {}) {
   const s = deps.store || store;
+  const c = deps.cabinet || cabinet;
+  const gem = deps.gemini || gemini;
   console.log(`=== Starting inbox scan for user: ${userId} ===`);
 
   // 1. Update heartbeat (THE CIRCUIT BREAKER)
@@ -472,7 +474,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
   }
 
   // 2. Fetch latest client state
-  const client = await store.getClient(userId);
+  const client = await s.getClient(userId);
   if (!client) {
     console.log(`[Worker] User ${userId} not found.`);
     return;
@@ -505,7 +507,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
 
   // 4. Reconcile drafts (Safe Loop)
   try {
-    await reconcileDrafts(gmail, store, userId, client);
+    await reconcileDrafts(gmail, s, userId, client);
   } catch (err) {
     console.error(`âš ï¸ Reconciliation failed for ${userId}, skipping to scan:`, err.message);
   }
@@ -514,7 +516,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
   if (client.scanStatus === 'scanning') {
     console.log(`[Worker] Detected stuck scan for ${userId}. Attempting recovery...`);
     const { InboxScanner } = await import('@plaintextops/adk');
-    const scanner = new InboxScanner(authClient, gemini, store, userId);
+    const scanner = new InboxScanner(authClient, gem, s, userId);
     // Await recovery so Cloud Run doesn't freeze the CPU mid-recovery
     await scanner.runFullScan().catch(e => console.error(`[Worker] Scan recovery failed:`, e.message));
   }
@@ -534,7 +536,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
           topicName: PUBSUB_TOPIC
         }
       });
-      await store.updateWatchStatus(userId, watchRes.data.historyId, watchRes.data.expiration);
+      await s.updateWatchStatus(userId, watchRes.data.historyId, watchRes.data.expiration);
       client.historyId = watchRes.data.historyId;
     }
   } catch (err) {
@@ -573,7 +575,7 @@ export async function scanInbox(userId = "default-user", deps = {}) {
       const emailData = msgData.data;
 
       console.log(`DEBUG: calling processEmail for ${msg.id}`);
-      await processEmail(emailData, client, { gmail, store, cabinet, gemini });
+      await processEmail(emailData, client, { gmail, store: s, cabinet: c, gemini: gem });
       threadsHandledThisLoop.add(msg.threadId);
     } catch (err) {
       console.error(`âŒ Failed to process email ${msg.id}:`, err.message);

@@ -8,5 +8,5 @@
 export { loadConfig, ConfigError } from './config.ts';
 export type { AppConfig, AIProvider } from './config.ts';
 export { createServices, createLazyServices } from './container.ts';
-export type { Services } from './container.ts';
+export type { Services, LazyServices } from './container.ts';
 export type * from './types/index.ts';

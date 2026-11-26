@@ -37,7 +37,7 @@ export class ContextGuard {
             
             try {
               const mimeType = getMimeType(file.name);
-              text = await parseAttachment(buffer, mimeType);
+              text = await parseAttachment(buffer, mimeType, { ai: this.gemini });
             } catch (err) {
               text = `[File attached: ${file.name}, but content could not be read. Assume it was provided.]`;
             }

@@ -4,7 +4,7 @@ import { EventEmitter } from 'events';
 // Pre-set NODE_ENV to prevent server auto-listening during import
 process.env.NODE_ENV = 'test';
 
-import { handlePubSubNotification, scanInbox, server } from '../index.js';
+import { handlePubSubNotification, scanInbox, server, services } from '../index.js';
 
 describe('Gmail Worker - Launch Gates & Webhook Authorization Integration Tests', () => {
   let mockStore;
@@ -105,6 +105,10 @@ describe('Gmail Worker - Launch Gates & Webhook Authorization Integration Tests'
       gemini: mockGemini,
       cabinet: mockCabinet
     };
+
+    // The HTTP handlers take no deps; point the worker's module-level services
+    // at the same fakes so no test needs config, credentials or a real store.
+    services.setServices({ config: {}, store: mockStore, cabinet: mockCabinet, ai: mockGemini });
   });
 
   describe('Three Allowlists Sync: Webhook & Notification Refusal for Pending Users', () => {
