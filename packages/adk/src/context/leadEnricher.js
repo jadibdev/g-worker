@@ -1,8 +1,10 @@
-import { GeminiClient } from '../ai/geminiClient.js';
-
 export class LeadEnricher {
-  constructor() {
-    this.gemini = new GeminiClient();
+  /**
+   * @param {import('../types/ai.ts').LegacyAIMethods} ai The AI client from `createServices`.
+   */
+  constructor(ai) {
+    if (!ai) throw new Error('LeadEnricher requires an AI client (services.ai).');
+    this.gemini = ai;
   }
 
   async enrich(email) {

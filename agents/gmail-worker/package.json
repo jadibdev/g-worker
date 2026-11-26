@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "start": "node --dns-result-order=ipv4first index.js",
+    "start": "node --experimental-strip-types --dns-result-order=ipv4first index.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "evals:smoke": "node evals/run_evals.js --smoke",

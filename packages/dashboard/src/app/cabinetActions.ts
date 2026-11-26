@@ -1,12 +1,12 @@
 'use server';
 
-import { ClientStore, CabinetStore, parseAttachment } from '@plaintextops/adk';
+import { parseAttachment } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { getUserId } from '@/lib/session';
+import { services } from '@/lib/services';
 
-const store = new ClientStore();
-const cabinet = new CabinetStore();
+const { store, cabinet } = services;
 
 /**
  * Upload a file to the Cabinet
@@ -36,7 +36,7 @@ export async function uploadToCabinet(formData: FormData) {
     // Extract text for AI context if it's a readable format
     let contentExcerpt = "";
     try {
-      contentExcerpt = await parseAttachment(buffer, file.type);
+      contentExcerpt = await parseAttachment(buffer, file.type, { ai: services.ai });
     } catch (err) {
       console.warn(`[uploadToCabinet] Text extraction skipped or failed for ${file.name}:`, err);
       contentExcerpt = `[File attached: ${file.name}, but content could not be read directly.]`;

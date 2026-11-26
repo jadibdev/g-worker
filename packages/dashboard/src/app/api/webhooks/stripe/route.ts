@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { ClientStore } from '@plaintextops/adk';
+import { services } from '@/lib/services';
 
-const store = new ClientStore();
+const { store } = services;
 
 export async function POST(req: Request) {
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {

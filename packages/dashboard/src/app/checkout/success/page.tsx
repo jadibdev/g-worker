@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Stripe from 'stripe';
-import { ClientStore } from '@plaintextops/adk';
+import { services } from '@/lib/services';
 import { getUserId } from '@/lib/session';
 
 export default async function CheckoutSuccessPage({ searchParams }: { searchParams: Promise<{ session_id?: string }> | { session_id?: string } }) {
@@ -21,7 +21,7 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
       // If it's a subscription, status might be 'paid' or 'no_payment_required', or simply we can check if it exists
       // The safest check for subscription is checking status
       if (session.status === 'complete' && session.client_reference_id === userId) {
-        const store = new ClientStore();
+        const { store } = services;
         await store.saveClient(userId, { 
           status: 'hired',
           stripeCustomerId: session.customer as string,

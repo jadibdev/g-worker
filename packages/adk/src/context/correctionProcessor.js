@@ -1,8 +1,10 @@
-import { GeminiClient } from '../ai/geminiClient.js';
-
 export class CorrectionProcessor {
-  constructor() {
-    this.gemini = new GeminiClient();
+  /**
+   * @param {import('../types/ai.ts').AIClient} ai The AI client from `createServices`.
+   */
+  constructor(ai) {
+    if (!ai) throw new Error('CorrectionProcessor requires an AI client (services.ai).');
+    this.gemini = ai;
   }
 
   /**

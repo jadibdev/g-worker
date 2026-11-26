@@ -1,4 +1,5 @@
-import { GoogleOAuthClient, GeminiClient, ClientStore, CabinetStore, PromptAssembler, GmailUtils, parseAttachment } from '@plaintextops/adk';
+import { GoogleOAuthClient, PromptAssembler, GmailUtils, parseAttachment } from '@plaintextops/adk';
+import { createLazyServices, createServices, loadConfig } from '@plaintextops/adk/services';
 import { google } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
 import dotenv from 'dotenv';
@@ -25,9 +26,11 @@ function inferRepresentationMode(email) {
   return 'individual';
 }
 
-const store = new ClientStore();
-const cabinet = new CabinetStore();
-const gemini = new GeminiClient(); // MOVED OUTSIDE LOOP
+// The worker's composition root: config is read and services are built once,
+// on first use (so importing this module in tests needs no env). The startup
+// block below forces it, so a bad config fails the process at boot.
+const services = createLazyServices(() => createServices(loadConfig()));
+const { store, cabinet, ai: gemini } = services;
 
 /**
  * Reconciles pending drafts by checking if they were sent or deleted.
@@ -256,7 +259,7 @@ export async function processEmail(emailData, client, deps = {}) {
       if (c && typeof c.uploadInboundAttachment === 'function') {
         await c.uploadInboundAttachment(userId, emailData.id, att.filename, buffer, att.mimeType);
       }
-      const text = await parseFn(buffer, att.mimeType);
+      const text = await parseFn(buffer, att.mimeType, { ai: gem });
       if (!text || text.trim() === '') {
         att.extractionFailed = true;
       } else if (totalExtractedLength >= 8000) {
@@ -903,6 +906,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (process.env.NODE_ENV !== 'test') {
+  services.getServices(); // Fail fast on invalid config (throws a ConfigError listing every problem).
+
   const serverInstance = server.listen(port, () => {
     console.log(`ðŸ“¡ Gmail Worker listening on port ${port}`);
   });

@@ -59,10 +59,10 @@ vi.mock('googleapis', () => ({
   }
 }));
 
-// 4. Mock @plaintextops/adk using hoisted mocks
-vi.mock('@plaintextops/adk', () => {
-  return {
-    ClientStore: vi.fn().mockImplementation(() => ({
+// 4. Mock the dashboard's composition root (@/lib/services) using hoisted mocks
+vi.mock('@/lib/services', () => ({
+  services: {
+    store: {
       getClientWithActivities: mocks.mockGetClientWithActivities,
       saveClient: mocks.mockSaveClient,
       addActivity: mocks.mockAddActivity,
@@ -72,18 +72,24 @@ vi.mock('@plaintextops/adk', () => {
       getClient: mocks.mockGetClient,
       addFileToRegistry: mocks.mockAddFileToRegistry,
       getFilesFromRegistry: mocks.mockGetFilesFromRegistry
-    })),
-    CabinetStore: vi.fn().mockImplementation(() => ({
+    },
+    cabinet: {
       downloadFile: mocks.mockDownloadFile,
       uploadFile: mocks.mockUploadFile,
       ensureBucket: mocks.mockEnsureBucket,
       deleteFile: mocks.mockDeleteFile
-    })),
+    },
+    ai: {}
+  }
+}));
+
+// 5. Mock the rest of @plaintextops/adk using hoisted mocks
+vi.mock('@plaintextops/adk', () => {
+  return {
     GoogleOAuthClient: vi.fn().mockImplementation(() => ({
       setRefreshToken: vi.fn(),
       getClient: vi.fn().mockReturnValue({})
     })),
-    GeminiClient: vi.fn().mockImplementation(() => ({})),
     ContextGuard: vi.fn().mockImplementation(() => ({
       processResponse: vi.fn().mockResolvedValue({
         isTransient: false,

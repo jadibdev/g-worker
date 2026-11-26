@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { GoogleOAuthClient, ClientStore, InboxScanner, GeminiClient } from '@plaintextops/adk';
+import { GoogleOAuthClient, InboxScanner } from '@plaintextops/adk';
 import { signSession } from '@/lib/session';
+import { services } from '@/lib/services';
 import { google } from 'googleapis';
 
 export async function GET(request: Request) {
@@ -29,8 +30,7 @@ export async function GET(request: Request) {
     // Fallback name parsing
     const name = email.split('@')[0];
     
-    // Use the new ClientStore
-    const store = new ClientStore();
+    const { store } = services;
     
     // Use the email as the unique user ID (Firebase supports email strings as doc IDs)
     const userId = email.toLowerCase();
@@ -60,7 +60,7 @@ export async function GET(request: Request) {
 
     if (!hasContext) {
       console.log(`[Auth] New user ${userId} detected. Triggering background scan...`);
-      const scanner = new InboxScanner(authClient, new GeminiClient(), store, userId);
+      const scanner = new InboxScanner(authClient, services.ai, store, userId);
       scanner.runFullScan().catch(err => console.error(`[Background Scan Error] for ${userId}:`, err));
     } else {
       console.log(`[Auth] Existing user ${userId} re-authenticated. Skipping scan.`);

@@ -1,11 +1,12 @@
 'use server';
 
-import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils } from '@plaintextops/adk';
+import { GoogleOAuthClient, PromptAssembler, GmailUtils } from '@plaintextops/adk';
 import { revalidatePath } from 'next/cache';
 import { google } from 'googleapis';
 import { getUserId } from '@/lib/session';
+import { services } from '@/lib/services';
 
-const store = new ClientStore();
+const { store } = services;
 
 export async function forceProcessRecentEmail() {
   console.log("=== FORCING RECENT EMAIL PROCESS VIA DASHBOARD ===");
@@ -57,7 +58,7 @@ export async function forceProcessRecentEmail() {
   });
 
   console.log("🤖 Generating AI Draft...");
-  const gemini = new GeminiClient();
+  const gemini = services.ai;
   const analysis = await gemini.draftEmailWithContext(fullPrompt);
   
   // 4. Save the Activity to Firestore

@@ -1,6 +1,6 @@
 'use server';
 
-import { ClientStore, GoogleOAuthClient, GeminiClient, PromptAssembler, GmailUtils, LeadEnricher, CabinetStore, ContextGuard, parseAttachment, CorrectionProcessor } from '@plaintextops/adk';
+import { GoogleOAuthClient, PromptAssembler, GmailUtils, LeadEnricher, ContextGuard, parseAttachment, CorrectionProcessor } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
@@ -8,10 +8,10 @@ import Stripe from 'stripe';
 import path from 'path';
 import fs from 'fs/promises';
 import { verifySession, signSession, getUserId } from '@/lib/session';
+import { services } from '@/lib/services';
 import crypto from 'crypto';
 
-const store = new ClientStore();
-const cabinet = new CabinetStore();
+const { store, cabinet } = services;
 
 
 async function verify__session() {
@@ -139,7 +139,7 @@ export async function submitAccessRequest(email: string) {
   
   try {
     // 1. Enrich the lead using AI
-    const enricher = new LeadEnricher();
+    const enricher = new LeadEnricher(services.ai);
     enrichment = await enricher.enrich(email);
   } catch (err: any) {
     console.error("⚠️ Lead enrichment failed (skipping):", err.message);
@@ -210,7 +210,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
   let finalRule = ruleText;
   if (ruleText.trim()) {
     try {
-      const processor = new CorrectionProcessor();
+      const processor = new CorrectionProcessor(services.ai);
       finalRule = await processor.generalize(ruleText, {
         type: 'context_provision',
         description: `User provided missing context for activity ${activityId}`
@@ -229,7 +229,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
       const authClient = new GoogleOAuthClient();
       authClient.setRefreshToken(client.refreshToken);
       const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
-      const gemini = new GeminiClient();
+      const gemini = services.ai;
       const guard = new ContextGuard(gemini, store, cabinet);
 
       // 3. Validate context completeness and intent (Transient vs Rule)
@@ -443,7 +443,7 @@ export async function submitCorrectionRule(activityId: string | number, ruleText
   // 2. Generalize the rule using Gemini
   let finalRule = ruleText;
   try {
-    const processor = new CorrectionProcessor();
+    const processor = new CorrectionProcessor(services.ai);
     finalRule = await processor.generalize(ruleText, {
       category: activity?.category,
       description: activity?.description
@@ -620,7 +620,7 @@ export async function forceProcessRecentEmail() {
     }
     try {
       const buffer = await GmailUtils.downloadAttachment(gmail, emailData.id as string, att.attachmentId as string, att.inlineData);
-      const text = await parseAttachment(buffer, att.mimeType);
+      const text = await parseAttachment(buffer, att.mimeType, { ai: services.ai });
       if (!text || text.trim() === '') {
         att.extractionFailed = true;
       } else if (totalExtractedLength >= 8000) {
@@ -654,7 +654,7 @@ export async function forceProcessRecentEmail() {
   });
 
   console.log("🤖 Generating AI Draft...");
-  const gemini = new GeminiClient();
+  const gemini = services.ai;
   const analysis = await gemini.draftEmailWithContext(fullPrompt);
   
   let action = analysis.isActionable && (analysis.confidenceLevel === 'HIGH' || analysis.requirementsMet === true) ? 'draft' : 'amber';
@@ -670,8 +670,7 @@ export async function forceProcessRecentEmail() {
       }
       const fileItem = await store.getFileFromRegistry(userId, uuid);
       if (fileItem) {
-        const cabinetStore = new CabinetStore();
-        const fileBuffer = await cabinetStore.downloadFile(userId, fileItem.storageName);
+        const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
         if (fileBuffer) {
           attachments.push({ filename: fileItem.name, contentType: GmailUtils.getMimeType(fileItem.name), base64Data: fileBuffer.toString('base64') });
         } else {

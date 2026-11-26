@@ -1,5 +1,4 @@
 import pdfParseModule from 'pdf-parse/lib/pdf-parse.js';
-import { GeminiClient } from '../ai/geminiClient.js';
 
 // Support both CommonJS export function and ESM default export wrapper
 const pdfParse = typeof pdfParseModule === 'function'
@@ -37,10 +36,12 @@ export function truncateText(text) {
  *
  * @param {Buffer|Uint8Array|ArrayBuffer} buffer - Binary attachment data
  * @param {string} mimeType - MIME type of attachment
+ * @param {{ ai?: Pick<import('../types/ai.ts').AIClient, 'ocrDocument'> }} [options]
+ *   `ai` (from `createServices`) enables the OCR fallback for scanned PDFs.
  * @returns {Promise<string>} Clean extracted text
  * @throws {Error} If buffer is missing or mimeType is unsupported
  */
-export async function parseAttachment(buffer, mimeType) {
+export async function parseAttachment(buffer, mimeType, { ai } = {}) {
   if (!buffer) {
     throw new Error('Attachment buffer is required');
   }
@@ -68,8 +69,8 @@ export async function parseAttachment(buffer, mimeType) {
     if (!text || text.trim() === '') {
       console.log("PDF appears to be scanned/image-based or corrupted. Falling back to Gemini OCR...");
       try {
-        const gemini = new GeminiClient();
-        const ocrText = await gemini.ocrDocument(dataBuffer.toString('base64'), mimeType);
+        if (!ai) throw new Error('No AI client passed to parseAttachment; OCR skipped.');
+        const ocrText = await ai.ocrDocument(dataBuffer.toString('base64'), mimeType);
         if (ocrText) {
           text = ocrText;
         }
