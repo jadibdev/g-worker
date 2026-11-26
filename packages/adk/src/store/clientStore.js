@@ -63,14 +63,19 @@ export class ClientStore {
     return data;
   }
 
-  constructor() {
-    const isLocal = process.env.NODE_ENV !== 'production';
-    
+  /**
+   * @param {{ projectId?: string, keyFilename?: string }} [options] Passed in by
+   *   `createServices`; the env fallback is kept for the one-off scripts and tests.
+   */
+  constructor({
+    projectId = process.env.GOOGLE_CLOUD_PROJECT,
+    keyFilename = process.env.GOOGLE_APPLICATION_CREDENTIALS,
+  } = {}) {
     // Force REST mode in both local and production serverless environments.
     // gRPC can cause connection hangs in Next.js Server Actions on Cloud Run.
     this.db = new Firestore({
-      projectId: process.env.GOOGLE_CLOUD_PROJECT,
-      keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
+      projectId,
+      keyFilename,
       preferRest: true
     });
     this.collection = this.db.collection('clients');

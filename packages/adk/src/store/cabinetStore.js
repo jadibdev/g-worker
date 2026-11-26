@@ -1,12 +1,20 @@
 import { Storage } from '@google-cloud/storage';
 
 export class CabinetStore {
-  constructor() {
+  /**
+   * @param {{ projectId?: string, keyFilename?: string, bucketName?: string }} [options]
+   *   Passed in by `createServices`; the env fallback is kept for the one-off scripts and tests.
+   */
+  constructor({
+    projectId = process.env.GOOGLE_CLOUD_PROJECT,
+    keyFilename = process.env.GOOGLE_APPLICATION_CREDENTIALS,
+    bucketName = process.env.CABINET_BUCKET || `${process.env.GOOGLE_CLOUD_PROJECT}-cabinet`,
+  } = {}) {
     this.storage = new Storage({
-      projectId: process.env.GOOGLE_CLOUD_PROJECT,
-      keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
+      projectId,
+      keyFilename,
     });
-    this.bucketName = process.env.CABINET_BUCKET || `${process.env.GOOGLE_CLOUD_PROJECT}-cabinet`;
+    this.bucketName = bucketName;
     this.bucket = this.storage.bucket(this.bucketName);
   }
 

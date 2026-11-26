@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "main": "index.js",
   "type": "module",
+  "//typescript": "No build step. New code is .ts and is run as-is: the dashboard compiles it through Next's transpilePackages, vitest compiles it on the fly, and the worker runs it with Node's built-in type stripping (--experimental-strip-types; on by default from Node 22.18). So .ts files must use erasable syntax only (no enums, namespaces or parameter properties) and import each other with explicit .ts extensions. `npm run typecheck` runs tsc --noEmit; allowJs lets the remaining .js files convert one at a time.",
   "exports": {
-    ".": "./index.js"
+    ".": "./index.js",
+    "./services": "./src/services.ts"
   },
   "dependencies": {
     "@google-cloud/firestore": "^8.6.0",
@@ -12,12 +14,16 @@
     "@google/genai": "2.15.0",
     "dotenv": "^17.4.2",
     "googleapis": "^171.4.0",
-    "pdf-parse": "^1.1.1"
+    "pdf-parse": "^1.1.1",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3",
     "vitest": "^3.0.0"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
   }
 }

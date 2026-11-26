@@ -116,9 +116,14 @@ export const evalSchema = {
 };
 
 export class GeminiClient {
-  constructor() {
-    const projectId = process.env.GOOGLE_CLOUD_PROJECT;
-    const location = process.env.GOOGLE_CLOUD_LOCATION || 'global';
+  /**
+   * @param {{ projectId?: string, location?: string }} [options] Passed in by
+   *   `createServices`; the env fallback is kept for the one-off scripts and tests.
+   */
+  constructor({
+    projectId = process.env.GOOGLE_CLOUD_PROJECT,
+    location = process.env.GOOGLE_CLOUD_LOCATION || 'global',
+  } = {}) {
 
     if (!projectId) {
       throw new Error("Missing GOOGLE_CLOUD_PROJECT in .env.");
