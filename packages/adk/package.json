@@ -10,20 +10,24 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1178.0",
-    "@google-cloud/firestore": "^8.6.0",
     "@google/genai": "2.15.0",
     "dotenv": "^17.4.2",
+    "drizzle-orm": "0.45.4",
     "googleapis": "^171.4.0",
     "pdf-parse": "^1.1.1",
+    "postgres": "4.1.1",
     "zod": "^4.6.5"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "drizzle-kit": "0.31.11",
     "typescript": "^5.9.3",
     "vitest": "^3.0.0"
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "db:generate": "node scripts/drizzle-kit.mjs generate",
+    "db:migrate": "node --experimental-strip-types src/db/migrate.ts"
   }
 }
