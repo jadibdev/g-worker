@@ -42,8 +42,7 @@ export async function uploadToCabinet(formData: FormData) {
       contentExcerpt = `[File attached: ${file.name}, but content could not be read directly.]`;
     }
     
-    // Upload to GCS
-    await cabinet.ensureBucket();
+    // Upload to the blob store (local disk or S3)
     const uploadRes = await cabinet.uploadFile(userId, storageName, buffer, file.type);
     
     if (uploadRes.error) {
@@ -81,8 +80,8 @@ export async function uploadToCabinet(formData: FormData) {
       await store.addFileToRegistry(userId, cabinetItem);
       await store.saveClient(userId, { cabinet: currentCabinet });
     } catch (dbErr: any) {
-      // Rollback GCS upload if database update fails
-      console.error("[uploadToCabinet] Database update failed, rolling back GCS upload:", dbErr.message);
+      // Roll back the blob upload if database update fails
+      console.error("[uploadToCabinet] Database update failed, rolling back blob upload:", dbErr.message);
       await cabinet.deleteFile(userId, storageName);
       throw new Error("Failed to save file metadata. Upload rolled back.");
     }
@@ -110,7 +109,7 @@ export async function removeFromCabinet(fileId: string) {
       return { error: "File pointer not found in Cabinet." };
     }
 
-    // Soft delete: only remove pointer, do NOT delete from GCS or registry
+    // Soft delete: only remove pointer, do NOT delete from blob storage or registry
     const updatedCabinet = currentCabinet.filter((id: string) => id !== fileId);
     await store.saveClient(userId, { cabinet: updatedCabinet });
 
@@ -123,7 +122,7 @@ export async function removeFromCabinet(fileId: string) {
 }
 
 /**
- * Permanently purge a file from GCS and the Database Registry (Hard Delete)
+ * Permanently purge a file from blob storage and the Database Registry (Hard Delete)
  * Admin / Compliance Use Only
  */
 export async function hardDeleteFromCabinet(fileId: string) {

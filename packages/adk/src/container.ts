@@ -2,8 +2,8 @@ import type { AppConfig } from './config.ts';
 import type { AIClient, LegacyAIMethods } from './types/ai.ts';
 import type { CabinetFiles } from './types/blob.ts';
 import type { TransitionalStore } from './types/store.ts';
+import { BlobCabinet, createBlobStore } from './blob/index.ts';
 import { GeminiClient } from './ai/geminiClient.js';
-import { CabinetStore } from './store/cabinetStore.js';
 import { ClientStore } from './store/clientStore.js';
 
 type AsyncMethods<T> = { [K in keyof T]: (...args: never[]) => Promise<unknown> };
@@ -16,7 +16,7 @@ export interface Services {
   readonly config: AppConfig;
   /** P2 swaps `ClientStore` (Firestore) for `PgStore` and narrows this to `Store`. */
   readonly store: TransitionalStore;
-  /** P3 re-implements `CabinetFiles` on top of a `BlobStore` driver (GCS goes away). */
+  /** Cabinet files on the `BlobStore` driver picked by `BLOB_DRIVER` (local disk or S3). */
   readonly cabinet: CabinetFiles;
   /**
    * P4 swaps `GeminiClient` (Vertex) for the AI SDK client. Built on first
@@ -30,7 +30,7 @@ export interface Services {
  * The composition root (spec §5.1). This is the only place that picks
  * implementations: P2–P4 change this function, not the call sites.
  *
- * For now it returns the existing Firestore / GCS / Vertex implementations.
+ * For now the store and AI client are still the Firestore / Vertex ones.
  */
 export function createServices(config: AppConfig): Services {
   const gcp = config.legacyGcp;
@@ -43,11 +43,7 @@ export function createServices(config: AppConfig): Services {
     keyFilename: gcp?.credentialsFile,
   }) satisfies AsyncMethods<TransitionalStore> as unknown as TransitionalStore;
 
-  const cabinet: CabinetFiles = new CabinetStore({
-    projectId: gcp?.projectId,
-    keyFilename: gcp?.credentialsFile,
-    bucketName: gcp?.cabinetBucket,
-  });
+  const cabinet: CabinetFiles = new BlobCabinet(createBlobStore(config.blob));
 
   let ai: (AIClient & LegacyAIMethods) | undefined;
 

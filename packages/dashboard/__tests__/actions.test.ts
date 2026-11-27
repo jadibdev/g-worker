@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   mockDownloadFile: vi.fn().mockResolvedValue(Buffer.from('mock resume content')),
   mockUploadFile: vi.fn().mockResolvedValue({ success: true }),
   mockDeleteFile: vi.fn().mockResolvedValue(true),
-  mockEnsureBucket: vi.fn().mockResolvedValue(true),
   mockGetClient: vi.fn().mockResolvedValue({ id: 'user_123', status: 'pending_approval', cabinet: [] }),
   mockAddFileToRegistry: vi.fn().mockResolvedValue(true),
   mockGetFilesFromRegistry: vi.fn().mockResolvedValue([])
@@ -76,7 +75,6 @@ vi.mock('@/lib/services', () => ({
     cabinet: {
       downloadFile: mocks.mockDownloadFile,
       uploadFile: mocks.mockUploadFile,
-      ensureBucket: mocks.mockEnsureBucket,
       deleteFile: mocks.mockDeleteFile
     },
     ai: {}
@@ -210,11 +208,10 @@ describe('Dashboard Server Actions', () => {
     });
   });
 
-  describe('uploadToCabinet GCS Rollback Verification', () => {
+  describe('uploadToCabinet Rollback Verification', () => {
     it('rolls back and calls cabinet.deleteFile() when ClientStore database update times out or fails', async () => {
       mocks.mockGetClient.mockResolvedValue({ id: 'user_123', cabinet: [] });
       mocks.mockGetFilesFromRegistry.mockResolvedValue([]);
-      mocks.mockEnsureBucket.mockResolvedValue(true);
       mocks.mockUploadFile.mockResolvedValue({ success: true });
       // Simulate database timeout / error when persisting file metadata
       mocks.mockAddFileToRegistry.mockRejectedValue(new Error('Firestore operation timed out (5000ms)'));
@@ -230,7 +227,7 @@ describe('Dashboard Server Actions', () => {
       // Verify that upload was called
       expect(mocks.mockUploadFile).toHaveBeenCalledWith('user_123', expect.stringContaining('pricing_sheet.pdf'), expect.any(Buffer), 'application/pdf');
 
-      // Verify that rollback deleteFile was called to prevent orphaned GCS binaries
+      // Verify that rollback deleteFile was called to prevent orphaned blobs
       expect(mocks.mockDeleteFile).toHaveBeenCalledWith('user_123', expect.stringContaining('pricing_sheet.pdf'));
 
       // Verify error message returned to caller

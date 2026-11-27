@@ -5,11 +5,10 @@ import { z } from 'zod';
  * `loadConfig()` once at startup and pass the result to `createServices`.
  *
  * TRANSITION (P1): the schema accepts today's GCP variables alongside the
- * spec §4 ones so the Firestore/GCS/Vertex code keeps running. Rules that the
+ * spec §4 ones so the Firestore/Vertex code keeps running. Rules that the
  * spec makes strict but today's deployments can't meet yet are relaxed and
  * marked `TODO(P2..P6)`. Each later PR tightens its own part:
  *   - P2: DATABASE_URL and TOKEN_ENCRYPTION_KEY required; drop GOOGLE_CLOUD_PROJECT (Firestore).
- *   - P3: drop CABINET_BUCKET / GOOGLE_APPLICATION_CREDENTIALS (GCS).
  *   - P4: AI_API_KEY + AI_MODEL_FAST/SMART required; drop GOOGLE_CLOUD_LOCATION (Vertex).
  *   - P5: PUBSUB_PUSH_SA_EMAIL + WEBHOOK_AUDIENCE required when GMAIL_PUBSUB_TOPIC is set.
  *   - P6: ALLOWED_EMAILS and SESSION_SECRET (32+ bytes) required; APP_URL replaces GOOGLE_REDIRECT_URI.
@@ -96,10 +95,8 @@ const envSchema = z.object({
   GOOGLE_CLOUD_PROJECT: optionalString,
   /** @deprecated Vertex region. Removed by P4. */
   GOOGLE_CLOUD_LOCATION: z.string().default('global'),
-  /** @deprecated Service-account key file for Firestore/GCS. Removed by P2/P3. */
+  /** @deprecated Service-account key file for Firestore. Removed by P2. */
   GOOGLE_APPLICATION_CREDENTIALS: optionalString,
-  /** @deprecated GCS bucket for the Cabinet. Removed by P3. */
-  CABINET_BUCKET: optionalString,
   /** @deprecated OAuth redirect; P6 derives it from APP_URL. */
   GOOGLE_REDIRECT_URI: optionalString,
 });
@@ -137,14 +134,13 @@ export interface AppConfig {
   };
   worker: { apiKey?: string; url?: string };
   /**
-   * @deprecated Today's Firestore/GCS/Vertex backends read these. Present only
+   * @deprecated Today's Firestore/Vertex backends read these. Present only
    * when GOOGLE_CLOUD_PROJECT is set; P2–P4 remove the whole block.
    */
   legacyGcp?: {
     projectId: string;
     location: string;
     credentialsFile?: string;
-    cabinetBucket: string;
   };
 }
 
@@ -235,7 +231,6 @@ function toConfig(env: Env): AppConfig {
           projectId: env.GOOGLE_CLOUD_PROJECT,
           location: env.GOOGLE_CLOUD_LOCATION,
           credentialsFile: env.GOOGLE_APPLICATION_CREDENTIALS,
-          cabinetBucket: env.CABINET_BUCKET ?? `${env.GOOGLE_CLOUD_PROJECT}-cabinet`,
         }
       : undefined,
   };

@@ -1,10 +1,8 @@
+import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@google-cloud/firestore', () => ({
   Firestore: vi.fn().mockImplementation((options) => ({ options, collection: vi.fn() })),
-}));
-vi.mock('@google-cloud/storage', () => ({
-  Storage: vi.fn().mockImplementation((options) => ({ options, bucket: vi.fn((name) => ({ name })) })),
 }));
 vi.mock('@google/genai', () => ({
   GoogleGenAI: vi.fn().mockImplementation((options) => ({ options })),
@@ -14,7 +12,7 @@ import { createServices, createLazyServices } from '../src/container.ts';
 import { loadConfig } from '../src/config.ts';
 import { GeminiClient } from '../src/ai/geminiClient.js';
 import { ClientStore } from '../src/store/clientStore.js';
-import { CabinetStore } from '../src/store/cabinetStore.js';
+import { BlobCabinet, LocalBlobStore, S3BlobStore } from '../src/blob/index.ts';
 
 const config = loadConfig({
   GOOGLE_CLIENT_ID: 'id',
@@ -22,7 +20,7 @@ const config = loadConfig({
   GOOGLE_CLOUD_PROJECT: 'cfg-project',
   GOOGLE_CLOUD_LOCATION: 'europe-west1',
   GOOGLE_APPLICATION_CREDENTIALS: '/keys/sa.json',
-  CABINET_BUCKET: 'cfg-bucket',
+  BLOB_LOCAL_DIR: './tmp-blobs',
 });
 
 describe('createServices', () => {
@@ -36,10 +34,32 @@ describe('createServices', () => {
       keyFilename: '/keys/sa.json',
       preferRest: true,
     });
-    expect(services.cabinet).toBeInstanceOf(CabinetStore);
-    expect((services.cabinet as any).bucketName).toBe('cfg-bucket');
+    expect(services.cabinet).toBeInstanceOf(BlobCabinet);
+    const blobs = (services.cabinet as BlobCabinet).blobs;
+    expect(blobs).toBeInstanceOf(LocalBlobStore);
+    expect((blobs as LocalBlobStore).root).toBe(path.resolve('./tmp-blobs'));
     expect(services.ai).toBeInstanceOf(GeminiClient);
     expect((services.ai as any).ai.options).toEqual({ vertexai: true, project: 'cfg-project', location: 'europe-west1' });
+  });
+
+  it('puts the Cabinet on S3 when BLOB_DRIVER=s3', async () => {
+    const services = createServices(
+      loadConfig({
+        GOOGLE_CLIENT_ID: 'id',
+        GOOGLE_CLIENT_SECRET: 'secret',
+        GOOGLE_CLOUD_PROJECT: 'cfg-project',
+        BLOB_DRIVER: 's3',
+        S3_ENDPOINT: 'http://minio:9000',
+        S3_BUCKET: 'cabinet',
+        S3_ACCESS_KEY_ID: 'key',
+        S3_SECRET_ACCESS_KEY: 'secret',
+      }),
+    );
+
+    const blobs = (services.cabinet as BlobCabinet).blobs;
+    expect(blobs).toBeInstanceOf(S3BlobStore);
+    expect((blobs as S3BlobStore).bucket).toBe('cabinet');
+    expect(await (blobs as S3BlobStore).client.config.forcePathStyle).toBe(true);
   });
 
   it('builds the AI client once, on first access', () => {

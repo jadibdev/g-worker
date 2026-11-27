@@ -45,7 +45,6 @@ describe('loadConfig', () => {
         projectId: 'my-project',
         location: 'global',
         credentialsFile: undefined,
-        cabinetBucket: 'my-project-cabinet',
       });
       expect(config.sync.pubsubTopic).toBe('projects/my-project/topics/gmail');
       expect(config.worker.apiKey).toBe('worker-key');
@@ -75,10 +74,9 @@ describe('loadConfig', () => {
       });
     });
 
-    it('uses CABINET_BUCKET and GOOGLE_CLOUD_LOCATION when set', () => {
-      const config = loadConfig({ ...legacyEnv, CABINET_BUCKET: 'my-bucket', GOOGLE_CLOUD_LOCATION: 'us-central1' });
+    it('uses GOOGLE_CLOUD_LOCATION when set', () => {
+      const config = loadConfig({ ...legacyEnv, GOOGLE_CLOUD_LOCATION: 'us-central1' });
 
-      expect(config.legacyGcp?.cabinetBucket).toBe('my-bucket');
       expect(config.legacyGcp?.location).toBe('us-central1');
     });
 
