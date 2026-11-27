@@ -5,10 +5,11 @@ import { z } from 'zod';
  * `loadConfig()` once at startup and pass the result to `createServices`.
  *
  * TRANSITION (P1): the schema accepts today's GCP variables alongside the
- * spec §4 ones so the Firestore/Vertex code keeps running. Rules that the
+ * spec §4 ones so the Vertex code keeps running. Rules that the
  * spec makes strict but today's deployments can't meet yet are relaxed and
- * marked `TODO(P2..P6)`. Each later PR tightens its own part:
- *   - P2: DATABASE_URL and TOKEN_ENCRYPTION_KEY required; drop GOOGLE_CLOUD_PROJECT (Firestore).
+ * marked `TODO(P4..P6)`. Each later PR tightens its own part:
+ *   - P2 (done): DATABASE_URL and TOKEN_ENCRYPTION_KEY required; Firestore gone.
+ *   - P3 (done): Cabinet on BLOB_DRIVER; GCS gone.
  *   - P4: AI_API_KEY + AI_MODEL_FAST/SMART required; drop GOOGLE_CLOUD_LOCATION (Vertex).
  *   - P5: PUBSUB_PUSH_SA_EMAIL + WEBHOOK_AUDIENCE required when GMAIL_PUBSUB_TOPIC is set.
  *   - P6: ALLOWED_EMAILS and SESSION_SECRET (32+ bytes) required; APP_URL replaces GOOGLE_REDIRECT_URI.
@@ -43,14 +44,12 @@ const envSchema = z.object({
   // --- Required (spec §4) ---
   APP_URL: z.url({ error: 'must be a URL, e.g. http://localhost:3000' }).optional(),
   DATABASE_URL: z
-    .string()
-    .regex(/^postgres(ql)?:\/\//, { error: 'must be a postgres:// URL' })
-    .optional(), // TODO(P2): required
+    .string({ error: 'is required' })
+    .regex(/^postgres(ql)?:\/\//, { error: 'must be a postgres:// URL' }),
   SESSION_SECRET: optionalString, // TODO(P6): required, 32+ bytes
   TOKEN_ENCRYPTION_KEY: z
-    .string()
-    .regex(/^[0-9a-fA-F]{64}$/, { error: 'must be 32 bytes as 64 hex characters' })
-    .optional(), // TODO(P2): required
+    .string({ error: 'is required' })
+    .regex(/^[0-9a-fA-F]{64}$/, { error: 'must be 32 bytes as 64 hex characters' }),
   GOOGLE_CLIENT_ID: requiredString,
   GOOGLE_CLIENT_SECRET: requiredString,
   ALLOWED_EMAILS: emailList, // TODO(P6): required, non-empty
@@ -91,11 +90,11 @@ const envSchema = z.object({
   WORKER_URL: z.url({ error: 'must be a URL' }).optional(),
 
   // --- Deprecated GCP variables (accepted during the transition only) ---
-  /** @deprecated Firestore + Vertex project. Removed by P2/P4. */
+  /** @deprecated Vertex project (and the default GCS bucket name). Removed by P3/P4. */
   GOOGLE_CLOUD_PROJECT: optionalString,
   /** @deprecated Vertex region. Removed by P4. */
   GOOGLE_CLOUD_LOCATION: z.string().default('global'),
-  /** @deprecated Service-account key file for Firestore. Removed by P2. */
+  /** @deprecated Service-account key file (Vertex credentials). Removed by P4. */
   GOOGLE_APPLICATION_CREDENTIALS: optionalString,
   /** @deprecated OAuth redirect; P6 derives it from APP_URL. */
   GOOGLE_REDIRECT_URI: optionalString,
@@ -109,9 +108,10 @@ export interface AppConfig {
   nodeEnv: Env['NODE_ENV'];
   port?: number;
   appUrl?: string;
-  databaseUrl?: string;
+  databaseUrl: string;
   sessionSecret?: string;
-  tokenEncryptionKey?: string;
+  /** 32 bytes as 64 hex characters; encrypts OAuth refresh tokens at rest. */
+  tokenEncryptionKey: string;
   allowedEmails: string[];
   google: { clientId: string; clientSecret: string; redirectUri?: string };
   ai: {
@@ -134,8 +134,8 @@ export interface AppConfig {
   };
   worker: { apiKey?: string; url?: string };
   /**
-   * @deprecated Today's Firestore/Vertex backends read these. Present only
-   * when GOOGLE_CLOUD_PROJECT is set; P2–P4 remove the whole block.
+   * @deprecated Today's Vertex backend reads these. Present only
+   * when GOOGLE_CLOUD_PROJECT is set; P4 removes the whole block.
    */
   legacyGcp?: {
     projectId: string;
@@ -158,10 +158,6 @@ function normalize(env: Record<string, string | undefined>): Record<string, stri
 function crossFieldIssues(env: Record<string, string | undefined>): string[] {
   const issues: string[] = [];
   const legacyGcp = Boolean(env.GOOGLE_CLOUD_PROJECT);
-
-  if (!env.DATABASE_URL && !legacyGcp) {
-    issues.push('DATABASE_URL: is required (or the deprecated GOOGLE_CLOUD_PROJECT while Firestore is still in use)');
-  }
 
   // While Vertex is the AI backend, GOOGLE_CLOUD_PROJECT stands in for AI_API_KEY.
   if (!legacyGcp || env.AI_API_KEY) {

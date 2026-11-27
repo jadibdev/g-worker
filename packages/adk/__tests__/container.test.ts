@@ -1,9 +1,6 @@
 import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('@google-cloud/firestore', () => ({
-  Firestore: vi.fn().mockImplementation((options) => ({ options, collection: vi.fn() })),
-}));
 vi.mock('@google/genai', () => ({
   GoogleGenAI: vi.fn().mockImplementation((options) => ({ options })),
 }));
@@ -11,10 +8,13 @@ vi.mock('@google/genai', () => ({
 import { createServices, createLazyServices } from '../src/container.ts';
 import { loadConfig } from '../src/config.ts';
 import { GeminiClient } from '../src/ai/geminiClient.js';
-import { ClientStore } from '../src/store/clientStore.js';
+import { PgStore } from '../src/store/pgStore.ts';
 import { BlobCabinet, LocalBlobStore, S3BlobStore } from '../src/blob/index.ts';
 
 const config = loadConfig({
+  // Nothing listens here: postgres.js only connects on the first query.
+  DATABASE_URL: 'postgres://gworker:gworker@127.0.0.1:1/gworker',
+  TOKEN_ENCRYPTION_KEY: 'ab'.repeat(32),
   GOOGLE_CLIENT_ID: 'id',
   GOOGLE_CLIENT_SECRET: 'secret',
   GOOGLE_CLOUD_PROJECT: 'cfg-project',
@@ -24,16 +24,11 @@ const config = loadConfig({
 });
 
 describe('createServices', () => {
-  it('returns the existing implementations, configured from config rather than process.env', () => {
+  it('returns the implementations, configured from config rather than process.env', () => {
     const services = createServices(config);
 
     expect(services.config).toBe(config);
-    expect(services.store).toBeInstanceOf(ClientStore);
-    expect((services.store as any).db.options).toEqual({
-      projectId: 'cfg-project',
-      keyFilename: '/keys/sa.json',
-      preferRest: true,
-    });
+    expect(services.store).toBeInstanceOf(PgStore);
     expect(services.cabinet).toBeInstanceOf(BlobCabinet);
     const blobs = (services.cabinet as BlobCabinet).blobs;
     expect(blobs).toBeInstanceOf(LocalBlobStore);
@@ -45,6 +40,8 @@ describe('createServices', () => {
   it('puts the Cabinet on S3 when BLOB_DRIVER=s3', async () => {
     const services = createServices(
       loadConfig({
+        DATABASE_URL: 'postgres://gworker:gworker@127.0.0.1:1/gworker',
+        TOKEN_ENCRYPTION_KEY: 'ab'.repeat(32),
         GOOGLE_CLIENT_ID: 'id',
         GOOGLE_CLIENT_SECRET: 'secret',
         GOOGLE_CLOUD_PROJECT: 'cfg-project',

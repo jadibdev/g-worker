@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { loadConfig, ConfigError } from '../src/config.ts';
 
-/** Today's deployments: Firestore + GCS + Vertex, configured by GCP variables. */
+/** Today's deployments: Postgres + GCS + Vertex; GCS and Vertex still configured by GCP variables. */
 const legacyEnv = {
+  DATABASE_URL: 'postgres://gworker:gworker@localhost:5432/gworker',
+  TOKEN_ENCRYPTION_KEY: 'cd'.repeat(32),
   GOOGLE_CLIENT_ID: 'client-id',
   GOOGLE_CLIENT_SECRET: 'client-secret',
   GOOGLE_CLOUD_PROJECT: 'my-project',
@@ -96,10 +98,10 @@ describe('loadConfig', () => {
     });
 
     it('treats empty values (FOO= in a .env file) as unset', () => {
-      const config = loadConfig({ ...legacyEnv, SYNC_INTERVAL_SECONDS: '', DATABASE_URL: '  ' });
+      const config = loadConfig({ ...legacyEnv, SYNC_INTERVAL_SECONDS: '', WORKER_API_KEY: '  ' });
 
       expect(config.sync.intervalSeconds).toBe(60);
-      expect(config.databaseUrl).toBeUndefined();
+      expect(config.worker.apiKey).toBeUndefined();
     });
   });
 
@@ -111,13 +113,25 @@ describe('loadConfig', () => {
       expect(error.issues).toEqual(['GOOGLE_CLIENT_SECRET: is required']);
     });
 
-    it('requires DATABASE_URL and AI_API_KEY once GOOGLE_CLOUD_PROJECT is gone', () => {
+    it('requires DATABASE_URL and TOKEN_ENCRYPTION_KEY, even with GOOGLE_CLOUD_PROJECT', () => {
+      const { DATABASE_URL: _db, TOKEN_ENCRYPTION_KEY: _key, ...env } = legacyEnv;
+      const error = captureError(env);
+
+      expect(error.issues).toEqual(['DATABASE_URL: is required', 'TOKEN_ENCRYPTION_KEY: is required']);
+    });
+
+    it('rejects a DATABASE_URL that is not a postgres URL', () => {
+      const error = captureError({ ...legacyEnv, DATABASE_URL: 'mysql://localhost/db' });
+
+      expect(error.issues).toEqual(['DATABASE_URL: must be a postgres:// URL']);
+    });
+
+    it('requires AI_API_KEY once GOOGLE_CLOUD_PROJECT is gone', () => {
       const { GOOGLE_CLOUD_PROJECT: _omit, ...env } = legacyEnv;
       const error = captureError(env);
 
       expect(error.issues).toEqual(
         expect.arrayContaining([
-          expect.stringMatching(/^DATABASE_URL: is required/),
           expect.stringMatching(/^AI_API_KEY: is required/),
           'AI_MODEL_FAST: is required when AI_API_KEY is used',
           'AI_MODEL_SMART: is required when AI_API_KEY is used',
@@ -159,12 +173,12 @@ describe('loadConfig', () => {
       expect(error.message.split('\n')).toEqual([
         'Invalid configuration (7 problems):',
         '  - APP_URL: must be a URL, e.g. http://localhost:3000',
+        '  - DATABASE_URL: is required',
         '  - TOKEN_ENCRYPTION_KEY: must be 32 bytes as 64 hex characters',
         '  - GOOGLE_CLIENT_SECRET: is required',
         '  - ALLOWED_EMAILS.1: must be a comma-separated list of email addresses',
         '  - BLOB_DRIVER: must be local or s3',
         '  - SYNC_INTERVAL_SECONDS: must be greater than 0',
-        '  - DATABASE_URL: is required (or the deprecated GOOGLE_CLOUD_PROJECT while Firestore is still in use)',
       ]);
       expect(error.issues).toHaveLength(7);
     });

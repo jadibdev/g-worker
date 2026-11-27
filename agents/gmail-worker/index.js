@@ -163,8 +163,11 @@ export async function processEmail(emailData, client, deps = {}) {
 
   // Guard: Atomic check-and-set to prevent race conditions across parallel triggers
   if (s.acquireMessageLock) {
-    const isLocked = await s.acquireMessageLock(userId, emailData.id);
-    if (!isLocked) {
+    // Structured lease lock (old spec §5.4); a boolean from legacy test mocks is normalized.
+    // TODO(P2): defer UNREAD stripping and call finalizeMessageLock (old spec §7.3 step 3).
+    const rawLock = await s.acquireMessageLock(userId, emailData.id);
+    const lock = typeof rawLock === 'boolean' ? { acquired: rawLock, existingDraftId: null, retryCount: 0 } : rawLock;
+    if (!lock.acquired) {
       console.log(`â­ï¸ Ignored (Already processed or locked: ${emailData.id})`);
       return;
     }

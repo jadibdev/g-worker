@@ -18,3 +18,7 @@ export {
 } from './blob/index.ts';
 export type { S3BlobStoreOptions } from './blob/index.ts';
 export type * from './types/index.ts';
+export { PgStore } from './store/pgStore.ts';
+export { MemoryStore } from './store/memoryStore.ts';
+export { createDb } from './db/client.ts';
+export type { Db, DbHandle } from './db/client.ts';

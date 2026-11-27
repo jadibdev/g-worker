@@ -4,9 +4,8 @@ import type { CabinetFiles } from './types/blob.ts';
 import type { TransitionalStore } from './types/store.ts';
 import { BlobCabinet, createBlobStore } from './blob/index.ts';
 import { GeminiClient } from './ai/geminiClient.js';
-import { ClientStore } from './store/clientStore.js';
-
-type AsyncMethods<T> = { [K in keyof T]: (...args: never[]) => Promise<unknown> };
+import { createDb } from './db/client.ts';
+import { PgStore } from './store/pgStore.ts';
 
 /**
  * Everything the pipeline needs that talks to the outside world. Built once per
@@ -14,7 +13,7 @@ type AsyncMethods<T> = { [K in keyof T]: (...args: never[]) => Promise<unknown> 
  */
 export interface Services {
   readonly config: AppConfig;
-  /** P2 swaps `ClientStore` (Firestore) for `PgStore` and narrows this to `Store`. */
+  /** `PgStore`. Narrows to `Store` once P5/P6 migrate the last legacy callers. */
   readonly store: TransitionalStore;
   /** Cabinet files on the `BlobStore` driver picked by `BLOB_DRIVER` (local disk or S3). */
   readonly cabinet: CabinetFiles;
@@ -30,18 +29,13 @@ export interface Services {
  * The composition root (spec §5.1). This is the only place that picks
  * implementations: P2–P4 change this function, not the call sites.
  *
- * For now the store and AI client are still the Firestore / Vertex ones.
+ * Today: Postgres (`PgStore`), the blob-backed Cabinet, and still the Vertex AI client.
  */
 export function createServices(config: AppConfig): Services {
   const gcp = config.legacyGcp;
 
-  // ClientStore is plain JS, and its Firestore reads come back as untyped
-  // `DocumentData`. `satisfies` still checks that every method exists and is
-  // async; the payload shapes are asserted. PgStore (P2) is checked in full.
-  const store = new ClientStore({
-    projectId: gcp?.projectId,
-    keyFilename: gcp?.credentialsFile,
-  }) satisfies AsyncMethods<TransitionalStore> as unknown as TransitionalStore;
+  // postgres.js connects lazily, on the first query.
+  const store = new PgStore(createDb(config.databaseUrl), { tokenKey: config.tokenEncryptionKey });
 
   const cabinet: CabinetFiles = new BlobCabinet(createBlobStore(config.blob));
 
