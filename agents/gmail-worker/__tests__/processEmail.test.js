@@ -18,7 +18,8 @@ describe('gmail-worker - processEmail integration tests', () => {
     vi.clearAllMocks();
 
     mockStore = {
-      addProcessedMessage: vi.fn(),
+      acquireMessageLock: vi.fn().mockResolvedValue({ acquired: true, existingDraftId: null, retryCount: 0 }),
+      finalizeMessageLock: vi.fn().mockResolvedValue(undefined),
       addActivity: vi.fn(),
       addPendingDraft: vi.fn(),
       incrementAnalytics: vi.fn(),
@@ -41,6 +42,9 @@ describe('gmail-worker - processEmail integration tests', () => {
       users: {
         drafts: {
           create: vi.fn().mockResolvedValue({ data: { id: 'draft_999' } })
+        },
+        messages: {
+          modify: vi.fn().mockResolvedValue({})
         }
       }
     };
@@ -84,8 +88,8 @@ describe('gmail-worker - processEmail integration tests', () => {
 
     await processEmail(emailData, client, mockDeps);
 
-    // Should still mark as processed to avoid double-scans
-    expect(mockStore.addProcessedMessage).toHaveBeenCalledWith('client_xyz', 'msg123');
+    // Should still complete the lease to avoid double-scans
+    expect(mockStore.finalizeMessageLock).toHaveBeenCalledWith('client_xyz', 'msg123', 'completed', undefined);
     // But should NOT call Gemini or Gmail
     expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
     expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
@@ -117,7 +121,7 @@ describe('gmail-worker - processEmail integration tests', () => {
 
     await processEmail(emailData, client, mockDeps);
 
-    expect(mockStore.addProcessedMessage).toHaveBeenCalledWith('client_xyz', 'msg123');
+    expect(mockStore.finalizeMessageLock).toHaveBeenCalledWith('client_xyz', 'msg123', 'completed', undefined);
     expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
     expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
   });
@@ -148,7 +152,7 @@ describe('gmail-worker - processEmail integration tests', () => {
 
     await processEmail(emailData, client, mockDeps);
 
-    expect(mockStore.addProcessedMessage).toHaveBeenCalledWith('client_xyz', 'msg123');
+    expect(mockStore.finalizeMessageLock).toHaveBeenCalledWith('client_xyz', 'msg123', 'completed', undefined);
     expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
     expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
   });
@@ -180,7 +184,7 @@ describe('gmail-worker - processEmail integration tests', () => {
     await processEmail(emailData, client, mockDeps);
 
     // Should return early BEFORE marking as processed or calling API
-    expect(mockStore.addProcessedMessage).not.toHaveBeenCalled();
+    expect(mockStore.acquireMessageLock).not.toHaveBeenCalled();
     expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
     expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
   });
@@ -213,7 +217,7 @@ describe('gmail-worker - processEmail integration tests', () => {
 
       expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
       expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
-      expect(mockStore.addProcessedMessage).not.toHaveBeenCalled();
+      expect(mockStore.acquireMessageLock).not.toHaveBeenCalled();
       expect(mockStore.addActivity).not.toHaveBeenCalled();
     });
 
@@ -328,7 +332,7 @@ describe('gmail-worker - processEmail integration tests', () => {
 
       expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
       expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
-      expect(mockStore.addProcessedMessage).not.toHaveBeenCalled();
+      expect(mockStore.acquireMessageLock).not.toHaveBeenCalled();
       expect(mockStore.addActivity).not.toHaveBeenCalled();
     });
 
@@ -796,6 +800,113 @@ describe('gmail-worker - processEmail integration tests', () => {
         Buffer.from('inline text content'),
         'text/plain'
       );
+    });
+  });
+
+  describe('Lease lock and terminal commit (old spec §7.3 steps 1 and 3)', () => {
+    const emailData = {
+      id: 'msg_lock',
+      threadId: 'thread_lock',
+      snippet: 'Inquiry from lead',
+      payload: {
+        headers: [
+          { name: 'Subject', value: 'Lead Inquiry' },
+          { name: 'From', value: 'Lead <lead@example.com>' }
+        ]
+      }
+    };
+    const makeClient = () => ({
+      id: 'client_xyz',
+      email: 'client@example.com',
+      refreshToken: 'token123',
+      status: 'approved',
+      workerActive: true,
+      draftsCreated: 0,
+      processedMessageIds: []
+    });
+
+    it('does nothing when the lease is not acquired', async () => {
+      mockStore.acquireMessageLock.mockResolvedValue({ acquired: false, existingDraftId: null, retryCount: 0 });
+
+      await processEmail(emailData, makeClient(), mockDeps);
+
+      expect(mockGemini.triageEmail).not.toHaveBeenCalled();
+      expect(mockGmail.users.messages.modify).not.toHaveBeenCalled();
+      expect(mockStore.finalizeMessageLock).not.toHaveBeenCalled();
+    });
+
+    it('accepts a boolean lock result from older mocks', async () => {
+      mockStore.acquireMessageLock.mockResolvedValue(false);
+      await processEmail(emailData, makeClient(), mockDeps);
+      expect(mockGemini.triageEmail).not.toHaveBeenCalled();
+    });
+
+    it('strips UNREAD and completes the lease only after the draft is stored', async () => {
+      const order = [];
+      mockStore.addActivity.mockImplementation(async () => { order.push('addActivity'); });
+      mockGmail.users.messages.modify.mockImplementation(async () => { order.push('stripUnread'); return {}; });
+      mockStore.finalizeMessageLock.mockImplementation(async (...args) => { order.push(['finalize', ...args]); });
+
+      await processEmail(emailData, makeClient(), mockDeps);
+
+      expect(mockGmail.users.drafts.create).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(['addActivity', 'stripUnread', ['finalize', 'client_xyz', 'msg_lock', 'completed', undefined]]);
+      expect(mockGmail.users.messages.modify).toHaveBeenCalledWith({
+        userId: 'me',
+        id: 'msg_lock',
+        requestBody: { removeLabelIds: ['UNREAD'] }
+      });
+    });
+
+    it('completes the lease for a non-actionable email too', async () => {
+      mockGemini.triageEmail.mockResolvedValue({ isActionable: false, category: 'NEWSLETTER' });
+
+      await processEmail(emailData, makeClient(), mockDeps);
+
+      expect(mockGmail.users.messages.modify).toHaveBeenCalledTimes(1);
+      expect(mockStore.finalizeMessageLock).toHaveBeenCalledWith('client_xyz', 'msg_lock', 'completed', undefined);
+    });
+
+    it('on an error marks the lease failed, keeps UNREAD and rethrows', async () => {
+      mockStore.addPendingDraft.mockRejectedValue(new Error('connection reset'));
+
+      await expect(processEmail(emailData, makeClient(), mockDeps)).rejects.toThrow('connection reset');
+
+      expect(mockGmail.users.drafts.create).toHaveBeenCalledTimes(1);
+      expect(mockStore.finalizeMessageLock).toHaveBeenCalledTimes(1);
+      expect(mockStore.finalizeMessageLock).toHaveBeenCalledWith('client_xyz', 'msg_lock', 'failed', 'connection reset');
+      expect(mockGmail.users.messages.modify).not.toHaveBeenCalled();
+    });
+
+    it('rethrows the pipeline error even when marking the lease failed also fails', async () => {
+      mockGemini.triageEmail.mockRejectedValue(new Error('model down'));
+      mockStore.finalizeMessageLock.mockRejectedValue(new Error('db down'));
+
+      await expect(processEmail(emailData, makeClient(), mockDeps)).rejects.toThrow('model down');
+      expect(mockGmail.users.messages.modify).not.toHaveBeenCalled();
+    });
+
+    it('against MemoryStore: a completed message is listed as processed and not reacquired', async () => {
+      const { MemoryStore } = await import('@plaintextops/adk/services');
+      const store = new MemoryStore();
+      await store.saveClient('client_xyz', { email: 'client@example.com', status: 'approved' });
+
+      await processEmail(emailData, makeClient(), { ...mockDeps, store });
+
+      expect((await store.getClientFull('client_xyz')).processedMessageIds).toEqual(['msg_lock']);
+      expect((await store.acquireMessageLock('client_xyz', 'msg_lock')).acquired).toBe(false);
+    });
+
+    it('against MemoryStore: a failed run leaves the message reclaimable', async () => {
+      const { MemoryStore } = await import('@plaintextops/adk/services');
+      const store = new MemoryStore();
+      await store.saveClient('client_xyz', { email: 'client@example.com', status: 'approved' });
+      mockGemini.triageEmail.mockRejectedValue(new Error('model down'));
+
+      await expect(processEmail(emailData, makeClient(), { ...mockDeps, store })).rejects.toThrow('model down');
+
+      expect((await store.getClientFull('client_xyz')).processedMessageIds).toEqual([]);
+      expect(await store.acquireMessageLock('client_xyz', 'msg_lock')).toEqual({ acquired: true, existingDraftId: null, retryCount: 1 });
     });
   });
 

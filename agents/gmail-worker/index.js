@@ -161,24 +161,14 @@ export async function processEmail(emailData, client, deps = {}) {
     return;
   }
 
-  // Guard: Atomic check-and-set to prevent race conditions across parallel triggers
-  if (s.acquireMessageLock) {
-    // Structured lease lock (old spec §5.4); a boolean from legacy test mocks is normalized.
-    // TODO(P2): defer UNREAD stripping and call finalizeMessageLock (old spec §7.3 step 3).
-    const rawLock = await s.acquireMessageLock(userId, emailData.id);
-    const lock = typeof rawLock === 'boolean' ? { acquired: rawLock, existingDraftId: null, retryCount: 0 } : rawLock;
-    if (!lock.acquired) {
-      console.log(`â­ï¸ Ignored (Already processed or locked: ${emailData.id})`);
-      return;
-    }
-  } else {
-    // Fallback for tests or older mocks that don't have acquireMessageLock yet
-    const processedList = client.processedMessageIds || [];
-    if (processedList.includes(emailData.id)) {
-      console.log(`â­ï¸ Ignored (Already processed: ${emailData.id})`);
-      return;
-    }
-    await s.addProcessedMessage(userId, emailData.id);
+  // Lease lock (old spec §5.4). A boolean from older test mocks is normalized.
+  const rawLock = s.acquireMessageLock
+    ? await s.acquireMessageLock(userId, emailData.id)
+    : { acquired: true, existingDraftId: null, retryCount: 0 };
+  const lock = typeof rawLock === 'boolean' ? { acquired: rawLock, existingDraftId: null, retryCount: 0 } : rawLock;
+  if (!lock.acquired) {
+    console.log(`⏭️ Ignored (Already processed or leased: ${emailData.id})`);
+    return;
   }
 
   // Add to memory array to prevent processing again in the same loop
@@ -192,7 +182,18 @@ export async function processEmail(emailData, client, deps = {}) {
     g = google.gmail({ version: 'v1', auth: authClient.getClient() });
   }
 
-  // Strip UNREAD label so it doesn't get fetched again by scanInbox
+  // Old spec §7.3 step 3: UNREAD is stripped and the lease completed only after
+  // the draft / amber / ignore branch has finished. On an error the lease is
+  // marked failed and UNREAD stays, so a later scan reclaims the message.
+  try {
+    await handleLockedEmail(emailData, client, deps, s, g);
+  } catch (err) {
+    await finalizeLock(s, userId, emailData.id, 'failed', err?.message || String(err)).catch((finalizeErr) =>
+      console.error(`[Lock] Failed to mark ${emailData.id} as failed:`, finalizeErr.message),
+    );
+    throw err;
+  }
+
   try {
     await g.users.messages.modify({
       userId: 'me',
@@ -203,7 +204,19 @@ export async function processEmail(emailData, client, deps = {}) {
   } catch (err) {
     console.error(`[DEBUG] Failed to strip UNREAD label from ${emailData.id}:`, err.message);
   }
+  await finalizeLock(s, userId, emailData.id, 'completed');
+}
 
+async function finalizeLock(s, userId, messageId, outcome, error) {
+  if (s.finalizeMessageLock) await s.finalizeMessageLock(userId, messageId, outcome, error);
+}
+
+/**
+ * The pipeline for one message once its lease is held: triage, draft or Amber
+ * card, or ignore. Returns normally for every terminal outcome; throws on errors.
+ */
+async function handleLockedEmail(emailData, client, deps, s, g) {
+  const userId = client.id;
   const c = deps.cabinet || cabinet;
   const gem = deps.gemini || gemini;
 
