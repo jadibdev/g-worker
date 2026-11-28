@@ -4,6 +4,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   mockDraftsCreate: vi.fn().mockResolvedValue({ data: { id: 'draft_456' } }),
   mockGetClientWithActivities: vi.fn(),
+  mockGetClientMeta: vi.fn(),
   mockSaveClient: vi.fn(),
   mockAddActivity: vi.fn(),
   mockDeleteActivity: vi.fn(),
@@ -63,6 +64,7 @@ vi.mock('@/lib/services', () => ({
   services: {
     store: {
       getClientWithActivities: mocks.mockGetClientWithActivities,
+      getClientMeta: mocks.mockGetClientMeta,
       saveClient: mocks.mockSaveClient,
       addActivity: mocks.mockAddActivity,
       deleteActivity: mocks.mockDeleteActivity,
@@ -116,11 +118,48 @@ vi.mock('@plaintextops/adk', () => {
 import { 
   submitContextRule, 
   submitCorrectionRule, 
-  approveClient 
+  approveClient,
+  getClientData,
+  getMetadata
 } from '../src/app/actions';
 import { uploadToCabinet } from '../src/app/cabinetActions';
 
 describe('Dashboard Server Actions', () => {
+  describe('browser boundary: getClientData / getMetadata', () => {
+    const serverClient = {
+      id: 'user_123',
+      email: 'user@example.com',
+      refreshToken: '1//secret-refresh-token',
+      hasRefreshToken: true,
+      lastHeartbeat: new Date().toISOString(),
+      activities: [],
+    };
+
+    it('getClientData never returns the refresh token', async () => {
+      mocks.mockGetClientWithActivities.mockResolvedValueOnce({ ...serverClient });
+      const data = await getClientData();
+
+      expect(data).not.toHaveProperty('refreshToken');
+      expect(JSON.stringify(data)).not.toContain('secret-refresh-token');
+      expect(data).toMatchObject({ id: 'user_123', hasRefreshToken: true, isWorkerLive: true });
+    });
+
+    it('getMetadata never returns the refresh token', async () => {
+      const { activities: _a, ...meta } = serverClient;
+      mocks.mockGetClientMeta.mockResolvedValueOnce(meta);
+      const data = await getMetadata();
+
+      expect(data).not.toHaveProperty('refreshToken');
+      expect(JSON.stringify(data)).not.toContain('secret-refresh-token');
+      expect(data).toMatchObject({ id: 'user_123', hasRefreshToken: true });
+    });
+
+    it('reports hasRefreshToken: false when no token is stored', async () => {
+      mocks.mockGetClientMeta.mockResolvedValueOnce({ id: 'user_123', hasRefreshToken: false });
+      expect(await getMetadata()).toMatchObject({ hasRefreshToken: false });
+    });
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
   });

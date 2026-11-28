@@ -103,7 +103,7 @@ export default function Home() {
   };
   
   // Real Data
-  const isAuthenticated = !!clientData && !!clientData.refreshToken;
+  const isAuthenticated = !!clientData && !!clientData.hasRefreshToken;
   const isScanning = isAuthenticated && clientData.scanStatus === 'scanning';
   const needsReview = false; // Bypassed for testing
   const isFirstVisit = isAuthenticated && !clientData.scanStatus && !clientData.businessContext; 

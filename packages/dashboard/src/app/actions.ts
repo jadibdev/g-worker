@@ -9,6 +9,7 @@ import path from 'path';
 import fs from 'fs/promises';
 import { verifySession, signSession, getUserId } from '@/lib/session';
 import { services } from '@/lib/services';
+import { sanitizeClientForBrowser } from '../lib/sanitizeClient';
 import crypto from 'crypto';
 
 const { store, cabinet } = services;
@@ -113,7 +114,8 @@ export async function getClientData(): Promise<any> {
     }
   }
 
-  return client;
+  // Never send the refresh token to the browser.
+  return sanitizeClientForBrowser(client);
 }
 
 export async function getMetadata(): Promise<any> {
@@ -125,7 +127,7 @@ export async function getMetadata(): Promise<any> {
   if (client) {
     const lastHeartbeat = client.lastHeartbeat;
     const isWorkerLive = lastHeartbeat ? (Date.now() - new Date(lastHeartbeat).getTime() < 60000) : false;
-    return { ...client, isWorkerLive };
+    return sanitizeClientForBrowser({ ...client, isWorkerLive });
   }
   
   return null;

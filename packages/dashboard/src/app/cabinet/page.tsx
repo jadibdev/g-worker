@@ -20,7 +20,7 @@ export default function CabinetPage() {
     Promise.all([getMetadata(), getCabinetItems()]).then(([data, items]) => {
       setPopulatedCabinet(items || []);
       setClientData(data);
-      if (data && data.refreshToken) {
+      if (data && data.hasRefreshToken) {
         setIsAuthenticated(true);
         setWorkerActive(data.workerActive ?? true);
       }

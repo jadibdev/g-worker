@@ -33,7 +33,7 @@ export default function Settings() {
   useEffect(() => {
     const fetchData = () => {
       getMetadata().then(data => {
-        if (data && data.refreshToken) {
+        if (data && data.hasRefreshToken) {
           setIsAuthenticated(true);
           setWorkerActive(data.workerActive ?? true);
           setIsWorkerLive(data.isWorkerLive ?? false);
