@@ -3,7 +3,7 @@ import type { AIClient, LegacyAIMethods } from './types/ai.ts';
 import type { CabinetFiles } from './types/blob.ts';
 import type { TransitionalStore } from './types/store.ts';
 import { BlobCabinet, createBlobStore } from './blob/index.ts';
-import { GeminiClient } from './ai/geminiClient.js';
+import { createAIClient } from './ai/aiClient.ts';
 import { createDb } from './db/client.ts';
 import { PgStore } from './store/pgStore.ts';
 
@@ -18,9 +18,9 @@ export interface Services {
   /** Cabinet files on the `BlobStore` driver picked by `BLOB_DRIVER` (local disk or S3). */
   readonly cabinet: CabinetFiles;
   /**
-   * P4 swaps `GeminiClient` (Vertex) for the AI SDK client. Built on first
-   * access, as before this refactor, so a process that never calls the model
-   * doesn't need Vertex configured.
+   * The AI SDK client for the configured BYOK provider (spec §5.5). Built on
+   * first access, so a process that never calls the model doesn't build
+   * provider clients (or log the OCR capability check).
    */
   readonly ai: AIClient & LegacyAIMethods;
 }
@@ -29,11 +29,10 @@ export interface Services {
  * The composition root (spec §5.1). This is the only place that picks
  * implementations: P2–P4 change this function, not the call sites.
  *
- * Today: Postgres (`PgStore`), the blob-backed Cabinet, and still the Vertex AI client.
+ * Postgres (`PgStore`), the blob-backed Cabinet, and the BYOK AI SDK client
+ * built from `config.ai`.
  */
 export function createServices(config: AppConfig): Services {
-  const gcp = config.legacyGcp;
-
   // postgres.js connects lazily, on the first query.
   const store = new PgStore(createDb(config.databaseUrl), { tokenKey: config.tokenEncryptionKey });
 
@@ -46,7 +45,7 @@ export function createServices(config: AppConfig): Services {
     store,
     cabinet,
     get ai() {
-      ai ??= new GeminiClient({ projectId: gcp?.projectId, location: gcp?.location });
+      ai ??= createAIClient(config.ai);
       return ai;
     },
   };

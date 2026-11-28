@@ -1,9 +1,8 @@
 /**
- * LLM operations contract (spec §5.5). Today `GeminiClient` (Vertex) implements
- * it; P4 replaces it with an AI SDK client that keeps the same method names,
- * schemas, verbatim prompts and safe-failure results.
+ * LLM operations contract (spec §5.5), implemented by `AISdkClient`
+ * (`src/ai/aiClient.ts`) on the Vercel AI SDK for any BYOK provider.
  *
- * Result types mirror the JSON schemas in `src/ai/geminiClient.js`. On a
+ * Result types mirror the zod schemas in `src/ai/schemas.ts`. On a
  * provider or schema failure every method resolves a safe-failure value rather
  * than throwing.
  */

@@ -4,13 +4,13 @@ import { z } from 'zod';
  * Configuration loader (spec §4). Both the dashboard and the worker call
  * `loadConfig()` once at startup and pass the result to `createServices`.
  *
- * TRANSITION (P1): the schema accepts today's GCP variables alongside the
- * spec §4 ones so the Vertex code keeps running. Rules that the
+ * TRANSITION (P1): the schema accepted GCP variables alongside the
+ * spec §4 ones while the backends were swapped out. Rules that the
  * spec makes strict but today's deployments can't meet yet are relaxed and
- * marked `TODO(P4..P6)`. Each later PR tightens its own part:
+ * marked `TODO(P5..P6)`. Each later PR tightens its own part:
  *   - P2 (done): DATABASE_URL and TOKEN_ENCRYPTION_KEY required; Firestore gone.
  *   - P3 (done): Cabinet on BLOB_DRIVER; GCS gone.
- *   - P4: AI_API_KEY + AI_MODEL_FAST/SMART required; drop GOOGLE_CLOUD_LOCATION (Vertex).
+ *   - P4 (done): AI_API_KEY (except openai-compatible) + AI_MODEL_FAST/SMART required; Vertex gone.
  *   - P5: PUBSUB_PUSH_SA_EMAIL + WEBHOOK_AUDIENCE required when GMAIL_PUBSUB_TOPIC is set.
  *   - P6: ALLOWED_EMAILS and SESSION_SECRET (32+ bytes) required; APP_URL replaces GOOGLE_REDIRECT_URI.
  */
@@ -89,13 +89,7 @@ const envSchema = z.object({
   WORKER_API_KEY: optionalString,
   WORKER_URL: z.url({ error: 'must be a URL' }).optional(),
 
-  // --- Deprecated GCP variables (accepted during the transition only) ---
-  /** @deprecated Vertex project (and the default GCS bucket name). Removed by P3/P4. */
-  GOOGLE_CLOUD_PROJECT: optionalString,
-  /** @deprecated Vertex region. Removed by P4. */
-  GOOGLE_CLOUD_LOCATION: z.string().default('global'),
-  /** @deprecated Service-account key file (Vertex credentials). Removed by P4. */
-  GOOGLE_APPLICATION_CREDENTIALS: optionalString,
+  // --- Deprecated (accepted during the transition only) ---
   /** @deprecated OAuth redirect; P6 derives it from APP_URL. */
   GOOGLE_REDIRECT_URI: optionalString,
 });
@@ -118,7 +112,7 @@ export interface AppConfig {
     provider: AIProvider;
     apiKey?: string;
     baseUrl?: string;
-    models: { fast?: string; smart?: string; fallback?: string };
+    models: { fast: string; smart: string; fallback?: string };
   };
   blob:
     | { driver: 'local'; localDir: string }
@@ -133,15 +127,6 @@ export interface AppConfig {
     webhookAudience?: string;
   };
   worker: { apiKey?: string; url?: string };
-  /**
-   * @deprecated Today's Vertex backend reads these. Present only
-   * when GOOGLE_CLOUD_PROJECT is set; P4 removes the whole block.
-   */
-  legacyGcp?: {
-    projectId: string;
-    location: string;
-    credentialsFile?: string;
-  };
 }
 
 /** Treat `FOO=` (empty, as dotenv files often leave it) the same as unset. */
@@ -157,16 +142,12 @@ function normalize(env: Record<string, string | undefined>): Record<string, stri
 /** Rules that span several variables. Run on the raw env so they report alongside field errors. */
 function crossFieldIssues(env: Record<string, string | undefined>): string[] {
   const issues: string[] = [];
-  const legacyGcp = Boolean(env.GOOGLE_CLOUD_PROJECT);
-
-  // While Vertex is the AI backend, GOOGLE_CLOUD_PROJECT stands in for AI_API_KEY.
-  if (!legacyGcp || env.AI_API_KEY) {
-    if (!env.AI_API_KEY) {
-      issues.push('AI_API_KEY: is required (or the deprecated GOOGLE_CLOUD_PROJECT while Vertex is still in use)');
-    }
-    if (!env.AI_MODEL_FAST) issues.push('AI_MODEL_FAST: is required when AI_API_KEY is used');
-    if (!env.AI_MODEL_SMART) issues.push('AI_MODEL_SMART: is required when AI_API_KEY is used');
+  // Local OpenAI-compatible servers (Ollama etc.) usually run without a key.
+  if (!env.AI_API_KEY && env.AI_PROVIDER !== 'openai-compatible') {
+    issues.push('AI_API_KEY: is required (except when AI_PROVIDER=openai-compatible)');
   }
+  if (!env.AI_MODEL_FAST) issues.push('AI_MODEL_FAST: is required');
+  if (!env.AI_MODEL_SMART) issues.push('AI_MODEL_SMART: is required');
   if (env.AI_PROVIDER === 'openai-compatible' && !env.AI_BASE_URL) {
     issues.push('AI_BASE_URL: is required when AI_PROVIDER=openai-compatible');
   }
@@ -199,7 +180,8 @@ function toConfig(env: Env): AppConfig {
       provider: env.AI_PROVIDER,
       apiKey: env.AI_API_KEY,
       baseUrl: env.AI_BASE_URL,
-      models: { fast: env.AI_MODEL_FAST, smart: env.AI_MODEL_SMART, fallback: env.AI_MODEL_FALLBACK },
+      // Presence of fast/smart is guaranteed by crossFieldIssues.
+      models: { fast: env.AI_MODEL_FAST!, smart: env.AI_MODEL_SMART!, fallback: env.AI_MODEL_FALLBACK },
     },
     blob:
       env.BLOB_DRIVER === 's3'
@@ -222,13 +204,6 @@ function toConfig(env: Env): AppConfig {
       webhookAudience: env.WEBHOOK_AUDIENCE,
     },
     worker: { apiKey: env.WORKER_API_KEY, url: env.WORKER_URL },
-    legacyGcp: env.GOOGLE_CLOUD_PROJECT
-      ? {
-          projectId: env.GOOGLE_CLOUD_PROJECT,
-          location: env.GOOGLE_CLOUD_LOCATION,
-          credentialsFile: env.GOOGLE_APPLICATION_CREDENTIALS,
-        }
-      : undefined,
   };
 }
 

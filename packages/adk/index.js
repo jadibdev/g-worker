@@ -1,6 +1,5 @@
 export { GoogleOAuthClient } from './src/auth/oauthClient.js';
 export { GoogleDwdClient } from './src/auth/dwdClient.js';
-export { GeminiClient, draftSchema, triageSchema, evalSchema, contextSchema, ruleSchema, enrichSchema } from './src/ai/geminiClient.js';
 export { InboxScanner } from './src/context/inboxScanner.js';
 export { PromptAssembler } from './src/context/promptAssembler.js';
 export { CorrectionProcessor } from './src/context/correctionProcessor.js';

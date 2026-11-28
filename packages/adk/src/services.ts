@@ -22,3 +22,21 @@ export { PgStore } from './store/pgStore.ts';
 export { MemoryStore } from './store/memoryStore.ts';
 export { createDb } from './db/client.ts';
 export type { Db, DbHandle } from './db/client.ts';
+export { AISdkClient, createAIClient, isRetryableProviderError } from './ai/aiClient.ts';
+export type { AISdkClientOptions, AIClientConfig, CreateAIClientOptions, Tier } from './ai/aiClient.ts';
+export { createModelFactory, providerSupportsFileInput } from './ai/providers.ts';
+export type { ProviderName, ProviderSettings } from './ai/providers.ts';
+export {
+  triageSchema,
+  draftSchema,
+  contextSchema,
+  ruleSchema,
+  enrichSchema,
+  evalSchema,
+  triageZod,
+  draftZod,
+  contextZod,
+  ruleZod,
+  enrichZod,
+  evalZod,
+} from './ai/schemas.ts';

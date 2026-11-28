@@ -1,13 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { loadConfig, ConfigError } from '../src/config.ts';
 
-/** Today's deployments: Postgres + GCS + Vertex; GCS and Vertex still configured by GCP variables. */
-const legacyEnv = {
+/** A minimal valid env relying on the defaults (Gemini provider, local blobs). */
+const baseEnv = {
   DATABASE_URL: 'postgres://gworker:gworker@localhost:5432/gworker',
   TOKEN_ENCRYPTION_KEY: 'cd'.repeat(32),
   GOOGLE_CLIENT_ID: 'client-id',
   GOOGLE_CLIENT_SECRET: 'client-secret',
-  GOOGLE_CLOUD_PROJECT: 'my-project',
+  AI_API_KEY: 'gemini-key',
+  AI_MODEL_FAST: 'gemini-flash',
+  AI_MODEL_SMART: 'gemini-pro',
   GMAIL_PUBSUB_TOPIC: 'projects/my-project/topics/gmail',
   WORKER_API_KEY: 'worker-key',
 };
@@ -39,21 +41,16 @@ function captureError(env: Record<string, string | undefined>): ConfigError {
 
 describe('loadConfig', () => {
   describe('valid environments', () => {
-    it('accepts the current GCP variables and exposes them as legacyGcp', () => {
-      const config = loadConfig(legacyEnv);
+    it('accepts a minimal env', () => {
+      const config = loadConfig(baseEnv);
 
       expect(config.google).toEqual({ clientId: 'client-id', clientSecret: 'client-secret', redirectUri: undefined });
-      expect(config.legacyGcp).toEqual({
-        projectId: 'my-project',
-        location: 'global',
-        credentialsFile: undefined,
-      });
       expect(config.sync.pubsubTopic).toBe('projects/my-project/topics/gmail');
       expect(config.worker.apiKey).toBe('worker-key');
     });
 
     it('applies the spec defaults', () => {
-      const config = loadConfig(legacyEnv);
+      const config = loadConfig(baseEnv);
 
       expect(config.nodeEnv).toBe('development');
       expect(config.ai.provider).toBe('google');
@@ -65,7 +62,6 @@ describe('loadConfig', () => {
     it('accepts the spec §4 variables without any GCP ones', () => {
       const config = loadConfig(ossEnv);
 
-      expect(config.legacyGcp).toBeUndefined();
       expect(config.databaseUrl).toBe(ossEnv.DATABASE_URL);
       expect(config.allowedEmails).toEqual(['you@gmail.com', 'other@example.com']);
       expect(config.ai).toEqual({
@@ -76,10 +72,38 @@ describe('loadConfig', () => {
       });
     });
 
-    it('uses GOOGLE_CLOUD_LOCATION when set', () => {
-      const config = loadConfig({ ...legacyEnv, GOOGLE_CLOUD_LOCATION: 'us-central1' });
+    it('ignores the removed GCP variables', () => {
+      const config = loadConfig({
+        ...baseEnv,
+        GOOGLE_CLOUD_PROJECT: 'my-project',
+        GOOGLE_CLOUD_LOCATION: 'us-central1',
+        GOOGLE_APPLICATION_CREDENTIALS: '/keys/sa.json',
+      });
 
-      expect(config.legacyGcp?.location).toBe('us-central1');
+      expect(config).not.toHaveProperty('legacyGcp');
+      expect(config.ai).toEqual({
+        provider: 'google',
+        apiKey: 'gemini-key',
+        baseUrl: undefined,
+        models: { fast: 'gemini-flash', smart: 'gemini-pro', fallback: undefined },
+      });
+    });
+
+    it('accepts openai-compatible (e.g. Ollama) without an API key', () => {
+      const { AI_API_KEY: _omit, ...env } = ossEnv;
+      const config = loadConfig({
+        ...env,
+        AI_PROVIDER: 'openai-compatible',
+        AI_BASE_URL: 'http://localhost:11434/v1',
+        AI_MODEL_FALLBACK: 'llama3.2',
+      });
+
+      expect(config.ai).toEqual({
+        provider: 'openai-compatible',
+        apiKey: undefined,
+        baseUrl: 'http://localhost:11434/v1',
+        models: { fast: 'fast-model', smart: 'smart-model', fallback: 'llama3.2' },
+      });
     });
 
     it('builds the s3 blob config', () => {
@@ -98,7 +122,7 @@ describe('loadConfig', () => {
     });
 
     it('treats empty values (FOO= in a .env file) as unset', () => {
-      const config = loadConfig({ ...legacyEnv, SYNC_INTERVAL_SECONDS: '', WORKER_API_KEY: '  ' });
+      const config = loadConfig({ ...baseEnv, SYNC_INTERVAL_SECONDS: '', WORKER_API_KEY: '  ' });
 
       expect(config.sync.intervalSeconds).toBe(60);
       expect(config.worker.apiKey).toBeUndefined();
@@ -107,36 +131,34 @@ describe('loadConfig', () => {
 
   describe('missing required variables', () => {
     it('reports a missing GOOGLE_CLIENT_SECRET', () => {
-      const { GOOGLE_CLIENT_SECRET: _omit, ...env } = legacyEnv;
+      const { GOOGLE_CLIENT_SECRET: _omit, ...env } = baseEnv;
       const error = captureError(env);
 
       expect(error.issues).toEqual(['GOOGLE_CLIENT_SECRET: is required']);
     });
 
-    it('requires DATABASE_URL and TOKEN_ENCRYPTION_KEY, even with GOOGLE_CLOUD_PROJECT', () => {
-      const { DATABASE_URL: _db, TOKEN_ENCRYPTION_KEY: _key, ...env } = legacyEnv;
+    it('requires DATABASE_URL and TOKEN_ENCRYPTION_KEY', () => {
+      const { DATABASE_URL: _db, TOKEN_ENCRYPTION_KEY: _key, ...env } = baseEnv;
       const error = captureError(env);
 
       expect(error.issues).toEqual(['DATABASE_URL: is required', 'TOKEN_ENCRYPTION_KEY: is required']);
     });
 
     it('rejects a DATABASE_URL that is not a postgres URL', () => {
-      const error = captureError({ ...legacyEnv, DATABASE_URL: 'mysql://localhost/db' });
+      const error = captureError({ ...baseEnv, DATABASE_URL: 'mysql://localhost/db' });
 
       expect(error.issues).toEqual(['DATABASE_URL: must be a postgres:// URL']);
     });
 
-    it('requires AI_API_KEY once GOOGLE_CLOUD_PROJECT is gone', () => {
-      const { GOOGLE_CLOUD_PROJECT: _omit, ...env } = legacyEnv;
-      const error = captureError(env);
+    it('requires AI_API_KEY and both model tiers, even with GOOGLE_CLOUD_PROJECT set (no Vertex fallback)', () => {
+      const { AI_API_KEY: _k, AI_MODEL_FAST: _f, AI_MODEL_SMART: _s, ...env } = baseEnv;
+      const error = captureError({ ...env, GOOGLE_CLOUD_PROJECT: 'my-project' });
 
-      expect(error.issues).toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(/^AI_API_KEY: is required/),
-          'AI_MODEL_FAST: is required when AI_API_KEY is used',
-          'AI_MODEL_SMART: is required when AI_API_KEY is used',
-        ]),
-      );
+      expect(error.issues).toEqual([
+        'AI_API_KEY: is required (except when AI_PROVIDER=openai-compatible)',
+        'AI_MODEL_FAST: is required',
+        'AI_MODEL_SMART: is required',
+      ]);
     });
 
     it('requires the S3 credentials when BLOB_DRIVER=s3', () => {
@@ -184,7 +206,7 @@ describe('loadConfig', () => {
     });
 
     it('uses the singular for a single problem', () => {
-      const { GOOGLE_CLIENT_ID: _omit, ...env } = legacyEnv;
+      const { GOOGLE_CLIENT_ID: _omit, ...env } = baseEnv;
 
       expect(() => loadConfig(env)).toThrow('Invalid configuration (1 problem):\n  - GOOGLE_CLIENT_ID: is required');
     });

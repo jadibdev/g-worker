@@ -1,13 +1,9 @@
 import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('@google/genai', () => ({
-  GoogleGenAI: vi.fn().mockImplementation((options) => ({ options })),
-}));
-
 import { createServices, createLazyServices } from '../src/container.ts';
 import { loadConfig } from '../src/config.ts';
-import { GeminiClient } from '../src/ai/geminiClient.js';
+import { AISdkClient } from '../src/ai/aiClient.ts';
 import { PgStore } from '../src/store/pgStore.ts';
 import { BlobCabinet, LocalBlobStore, S3BlobStore } from '../src/blob/index.ts';
 
@@ -17,9 +13,11 @@ const config = loadConfig({
   TOKEN_ENCRYPTION_KEY: 'ab'.repeat(32),
   GOOGLE_CLIENT_ID: 'id',
   GOOGLE_CLIENT_SECRET: 'secret',
-  GOOGLE_CLOUD_PROJECT: 'cfg-project',
-  GOOGLE_CLOUD_LOCATION: 'europe-west1',
-  GOOGLE_APPLICATION_CREDENTIALS: '/keys/sa.json',
+  AI_PROVIDER: 'anthropic',
+  AI_API_KEY: 'cfg-key',
+  AI_MODEL_FAST: 'cfg-fast',
+  AI_MODEL_SMART: 'cfg-smart',
+  AI_MODEL_FALLBACK: 'cfg-fallback',
   BLOB_LOCAL_DIR: './tmp-blobs',
 });
 
@@ -33,8 +31,14 @@ describe('createServices', () => {
     const blobs = (services.cabinet as BlobCabinet).blobs;
     expect(blobs).toBeInstanceOf(LocalBlobStore);
     expect((blobs as LocalBlobStore).root).toBe(path.resolve('./tmp-blobs'));
-    expect(services.ai).toBeInstanceOf(GeminiClient);
-    expect((services.ai as any).ai.options).toEqual({ vertexai: true, project: 'cfg-project', location: 'europe-west1' });
+    expect(services.ai).toBeInstanceOf(AISdkClient);
+    const ai = services.ai as any;
+    expect(ai.backend).toBe('anthropic');
+    expect(ai.fileInput).toBe(true);
+    expect(ai.models.fast.modelId).toBe('cfg-fast');
+    expect(ai.models.smart.modelId).toBe('cfg-smart');
+    expect(ai.models.fallback.modelId).toBe('cfg-fallback');
+    expect(ai.models.fast.provider).toMatch(/anthropic/);
   });
 
   it('puts the Cabinet on S3 when BLOB_DRIVER=s3', async () => {
@@ -44,7 +48,9 @@ describe('createServices', () => {
         TOKEN_ENCRYPTION_KEY: 'ab'.repeat(32),
         GOOGLE_CLIENT_ID: 'id',
         GOOGLE_CLIENT_SECRET: 'secret',
-        GOOGLE_CLOUD_PROJECT: 'cfg-project',
+              AI_API_KEY: 'cfg-key',
+        AI_MODEL_FAST: 'cfg-fast',
+        AI_MODEL_SMART: 'cfg-smart',
         BLOB_DRIVER: 's3',
         S3_ENDPOINT: 'http://minio:9000',
         S3_BUCKET: 'cabinet',
