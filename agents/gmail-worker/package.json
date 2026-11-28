@@ -7,7 +7,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "evals:smoke": "node evals/run_evals.js --smoke",
-    "evals:record": "node evals/run_evals.js --record"
+    "evals:record": "node --experimental-strip-types evals/run_evals.js --record"
   },
   "dependencies": {
     "@plaintextops/adk": "*",

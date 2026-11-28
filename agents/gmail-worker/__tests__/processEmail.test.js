@@ -5,7 +5,8 @@ process.env.NODE_ENV = 'test';
 
 // Import processEmail and draftSchema
 import { processEmail } from '../index.js';
-import { draftSchema, GmailUtils, parseAttachment, PromptAssembler } from '@plaintextops/adk';
+import { GmailUtils, parseAttachment, PromptAssembler } from '@plaintextops/adk';
+import { draftSchema } from '@plaintextops/adk/services';
 
 describe('gmail-worker - processEmail integration tests', () => {
   let mockStore;

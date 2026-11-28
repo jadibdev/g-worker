@@ -1,4 +1,4 @@
-import { GeminiClient, PromptAssembler } from '@plaintextops/adk';
+import { PromptAssembler } from '@plaintextops/adk';
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
@@ -203,7 +203,14 @@ async function runEvals() {
 
   const taxonomy = JSON.parse(fs.readFileSync(TAXONOMY_FILE, 'utf8'));
   const cache = loadCache();
-  const gemini = new GeminiClient();
+  // Smoke mode replays cache.json and needs no config or keys. Record mode
+  // builds the configured BYOK client (AI_PROVIDER/AI_API_KEY/AI_MODEL_*),
+  // imported lazily because the services entry is TypeScript.
+  let ai;
+  if (isRecord) {
+    const { createServices, loadConfig } = await import('@plaintextops/adk/services');
+    ai = createServices(loadConfig()).ai;
+  }
   
   console.log(`\n======================================================================`);
   console.log(`🚀 RUNNING LLM EVALS (${isSmoke ? 'SMOKE MODE' : 'RECORD MODE'})`);
@@ -242,8 +249,8 @@ async function runEvals() {
         process.exit(1);
       }
     } else {
-      console.log(`📡 Hitting Gemini API for ${t.id}...`);
-      result = await gemini.draftEmailWithContext(prompt);
+      console.log(`📡 Calling the AI provider for ${t.id}...`);
+      result = await ai.draftEmailWithContext(prompt);
       cache[t.id] = result;
     }
 
