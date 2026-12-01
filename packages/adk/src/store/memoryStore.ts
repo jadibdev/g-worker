@@ -344,6 +344,11 @@ export class MemoryStore implements TransitionalStore {
     return true;
   }
 
+  async releaseTenantSync(userId: string): Promise<void> {
+    const tenant = this.#tenant(userId);
+    if (tenant) tenant.row.syncLeaseUntil = null;
+  }
+
   // --- legacy shims (deprecated; see LegacyStoreMethods) ---
 
   getClient(userId: string): Promise<ClientFull | null> {

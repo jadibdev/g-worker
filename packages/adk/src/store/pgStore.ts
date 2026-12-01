@@ -402,6 +402,10 @@ export class PgStore implements TransitionalStore {
     return claimed.length > 0;
   }
 
+  async releaseTenantSync(userId: string): Promise<void> {
+    await this.#sql`UPDATE clients SET sync_lease_until = NULL WHERE id = ${userId}`;
+  }
+
   // --- legacy shims (deprecated; see LegacyStoreMethods) ---
 
   getClient(userId: string): Promise<ClientFull | null> {

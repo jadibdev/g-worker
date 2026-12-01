@@ -530,6 +530,17 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
       expect(results.filter(Boolean)).toHaveLength(1);
     });
 
+    it('releaseTenantSync lets the next claim succeed before the lease would expire', async () => {
+      expect(await store.claimTenantSync('a@x.com', 90)).toBe(true);
+      await store.releaseTenantSync('a@x.com');
+      expect(await store.claimTenantSync('a@x.com', 90)).toBe(true);
+      expect(await store.claimTenantSync('a@x.com', 90)).toBe(false);
+    });
+
+    it('releaseTenantSync on an unknown client is a no-op', async () => {
+      await expect(store.releaseTenantSync('ghost@x.com')).resolves.toBeUndefined();
+    });
+
     it('leases are per tenant', async () => {
       await store.saveClient('b@x.com', { email: 'b@x.com' });
       expect(await store.claimTenantSync('a@x.com', 90)).toBe(true);

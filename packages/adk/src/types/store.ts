@@ -159,6 +159,13 @@ export interface Store {
    * process now owns the sync, `false` while another holder's lease is live.
    */
   claimTenantSync(userId: string, leaseSeconds: number): Promise<boolean>;
+  /**
+   * Ends the per-tenant lease early so the next sync tick can claim it.
+   * Call it only while your own lease from `claimTenantSync` is still live:
+   * a live lease can't have been claimed by anyone else, so the one released
+   * is yours. Once it may have expired, let it run out instead.
+   */
+  releaseTenantSync(userId: string): Promise<void>;
 }
 
 /**
