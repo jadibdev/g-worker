@@ -6,6 +6,8 @@ import dotenv from 'dotenv';
 import path from 'path';
 import http from 'http';
 import crypto from 'crypto';
+import { findExistingDraftForThread, shouldReconcileDraft } from './lib/draftReconcile.js';
+import { TraceRecorder } from './lib/pipelineTrace.js';
 
 import { fileURLToPath } from 'url';
 
@@ -185,8 +187,9 @@ export async function processEmail(emailData, client, deps = {}) {
   // Old spec §7.3 step 3: UNREAD is stripped and the lease completed only after
   // the draft / amber / ignore branch has finished. On an error the lease is
   // marked failed and UNREAD stays, so a later scan reclaims the message.
+  let result;
   try {
-    await handleLockedEmail(emailData, client, deps, s, g);
+    result = await handleLockedEmail(emailData, client, deps, s, g, lock);
   } catch (err) {
     await finalizeLock(s, userId, emailData.id, 'failed', err?.message || String(err)).catch((finalizeErr) =>
       console.error(`[Lock] Failed to mark ${emailData.id} as failed:`, finalizeErr.message),
@@ -205,6 +208,17 @@ export async function processEmail(emailData, client, deps = {}) {
     console.error(`[DEBUG] Failed to strip UNREAD label from ${emailData.id}:`, err.message);
   }
   await finalizeLock(s, userId, emailData.id, 'completed');
+  return { status: 'completed', ...result };
+}
+
+/** Model names for the trace. Tests pass `deps.models`; otherwise they come from config. */
+function traceModels(deps) {
+  if (deps.models) return deps.models;
+  try {
+    return services.config.ai.models;
+  } catch {
+    return {}; // no config (e.g. a test that injects only fakes): the trace says "unknown"
+  }
 }
 
 async function finalizeLock(s, userId, messageId, outcome, error) {
@@ -213,12 +227,14 @@ async function finalizeLock(s, userId, messageId, outcome, error) {
 
 /**
  * The pipeline for one message once its lease is held: triage, draft or Amber
- * card, or ignore. Returns normally for every terminal outcome; throws on errors.
+ * card, or ignore. Returns `{ action, trace }` for every terminal outcome
+ * (`trace` is null when the pipeline never ran); throws on errors.
  */
-async function handleLockedEmail(emailData, client, deps, s, g) {
+async function handleLockedEmail(emailData, client, deps, s, g, lock) {
   const userId = client.id;
   const c = deps.cabinet || cabinet;
   const gem = deps.gemini || gemini;
+  const recorder = new TraceRecorder(traceModels(deps));
 
   const payload = emailData.payload || {};
   const headers = payload.headers || [];
@@ -231,7 +247,7 @@ async function handleLockedEmail(emailData, client, deps, s, g) {
   
   if ((fromEmail.toLowerCase() === client.id.toLowerCase() || fromEmail.toLowerCase() === (client.email || '').toLowerCase() || fromEmail.toLowerCase() === 'me') && !subject.includes('[E2E TEST]')) {
     console.log(`â­ï¸ Ignored (Message from self: ${fromEmail})`);
-    return;
+    return { action: 'ignore', trace: null };
   }
   
   // also check if the system drafted it (sometimes Gmail labels are slow)
@@ -239,7 +255,7 @@ async function handleLockedEmail(emailData, client, deps, s, g) {
   console.log(`[DEBUG PENDING] pendingDrafts count=${pendingDrafts.length}. Checking msgId=${emailData.id}`);
   if (pendingDrafts.some(d => d.messageId === emailData.id || d.draftId === emailData.id || d.draftId === emailData.threadId)) {
     console.log(`â­ï¸ Ignored (Message is a pending draft)`);
-    return;
+    return { action: 'ignore', trace: null };
   }
   
   console.log(`--------------------------------------------------`);
@@ -253,12 +269,16 @@ async function handleLockedEmail(emailData, client, deps, s, g) {
     { sender: from, subject, body: bodyText, hasAttachments: inboundAttachments.length > 0 },
     client
   );
-  const triage = await gem.triageEmail(triagePrompt);
-  
+  const { result: triage, ms: triageMs } = await TraceRecorder.time(() => gem.triageEmail(triagePrompt));
+  recorder.triage(triageMs, triage);
+
   if (!triage.isActionable) {
      console.log(`[Triage] Ignored non-actionable email. Intent: ${triage.senderIntent}`);
-     return;
+     recorder.decision('ignore', 'Triage marked the email as not actionable.');
+     return { action: 'ignore', trace: recorder.toJSON() };
   }
+
+  const contextStart = performance.now();
 
   let totalExtractedLength = 0;
   for (const att of inboundAttachments) {
@@ -298,19 +318,28 @@ async function handleLockedEmail(emailData, client, deps, s, g) {
   
   // Stage 2: Draft
   const tone = client.tone || "Professional & Warm";
+  const cabinetFiles = (await s.getFilesFromRegistry(userId, client.cabinet || [])) || [];
+  const learnedRules = client.learnedRules || [];
   const fullPrompt = PromptAssembler.assemble({
     userName: client.name || "The User",
     businessContext: client.businessContext,
     contact: (client.contacts || {})[fromEmail],
-    learnedRules: client.learnedRules || [],
+    learnedRules,
     email: { sender: from, subject, body: bodyText, attachments: inboundAttachments },
     workerIdentity: client.workerIdentity,
     tone,
-    cabinet: (await s.getFilesFromRegistry(userId, client.cabinet || [])) || [],
+    cabinet: cabinetFiles,
     representationMode: client.representationMode || inferRepresentationMode(client.email || client.id)
   });
 
-  const analysis = await gem.draftEmailWithContext(fullPrompt);
+  recorder.context(Math.round(performance.now() - contextStart), {
+    cabinetFiles: cabinetFiles.map((f) => f.name),
+    rulesApplied: learnedRules.length,
+    promptChars: fullPrompt.length,
+  });
+
+  const { result: analysis, ms: draftMs } = await TraceRecorder.time(() => gem.draftEmailWithContext(fullPrompt));
+  recorder.draft(draftMs, analysis);
   
   // Merge triage data to satisfy decideAction
   analysis.category = triage.category;
@@ -321,6 +350,7 @@ async function handleLockedEmail(emailData, client, deps, s, g) {
   console.log(`dY - AI Analysis: Category=${analysis.category}, Confidence=${analysis.confidenceLevel}, CabinetFiles=${(client.cabinet || []).length}`);
 
   let action = decideAction(analysis);
+  let decisionReason = decisionReasonFor(action, analysis);
   let attachments = [];
 
   if (action === 'draft') {
@@ -351,6 +381,7 @@ async function handleLockedEmail(emailData, client, deps, s, g) {
     if (missingAttachments.length > 0) {
       console.log(`âš ï¸ Overriding to Amber Card: AI requested attachments not found in cabinet: ${missingAttachments.join(', ')}`);
       action = 'amber';
+      decisionReason = `The draft asked for ${missingAttachments.length} Cabinet file(s) that are not available.`;
       analysis.missingContext = `I intended to attach these files but couldn't find them in the cabinet: ${missingAttachments.join(', ')}. Please upload them or provide the information.`;
       analysis.requirements = missingAttachments;
     }
@@ -358,61 +389,104 @@ async function handleLockedEmail(emailData, client, deps, s, g) {
 
   if (action === 'draft') {
     console.log("Evaluating draft...");
-    const evalResult = await gem.evaluateDraft({
+    const { result: evalResult, ms: judgeMs } = await TraceRecorder.time(() => gem.evaluateDraft({
         originalEmail: bodyText,
         draftResponse: analysis.draftResponse,
         context: fullPrompt,
         attachments: attachments.map(a => a.filename)
-    });
+    }));
+    recorder.judge(judgeMs, evalResult);
 
     if (!evalResult.cleared) {
         console.log(`Eval failed: ${evalResult.failed_rubric} - ${evalResult.critique}`);
         if (evalResult.retryable) {
             console.log("Retrying draft based on critique...");
-            const revisedAnalysis = await gem.draftEmailWithContext(
+            const { result: revisedAnalysis, ms: redraftMs } = await TraceRecorder.time(() => gem.draftEmailWithContext(
                 fullPrompt + `\n\n[JUDGE CRITIQUE]: The previous draft failed quality checks. Reason: ${evalResult.critique}\n\nPlease revise the draft to address this feedback.`
-            );
-            
-            const retryEval = await gem.evaluateDraft({
+            ));
+            recorder.draft(redraftMs, revisedAnalysis);
+
+            const { result: retryEval, ms: rejudgeMs } = await TraceRecorder.time(() => gem.evaluateDraft({
                 originalEmail: bodyText,
                 draftResponse: revisedAnalysis.draftResponse,
                 context: fullPrompt,
                 attachments: attachments.map(a => a.filename)
-            });
+            }));
+            recorder.judge(rejudgeMs, retryEval);
 
             if (!retryEval.cleared) {
                 console.log(`Retry failed: ${retryEval.failed_rubric}. Downgrading to Amber.`);
                 action = 'amber';
+                decisionReason = `The judge rejected the revised draft too (${retryEval.failed_rubric || 'quality check'}).`;
                 analysis.missingContext = `I attempted to draft a response but it failed quality checks: ${retryEval.critique}`;
             } else {
                 console.log("Retry succeeded.");
+                decisionReason = 'The judge cleared the revised draft.';
                 analysis.draftResponse = revisedAnalysis.draftResponse;
             }
         } else {
             console.log("Terminal failure. Downgrading to Amber.");
             action = 'amber';
+            decisionReason = `The judge rejected the draft and it can't be retried (${evalResult.failed_rubric || 'quality check'}).`;
             analysis.missingContext = `I couldn't write a safe draft because it failed quality checks (${evalResult.failed_rubric}): ${evalResult.critique}`;
         }
+    } else {
+        decisionReason = 'The judge cleared the draft.';
     }
 
     if (action === 'draft') {
-      const rawMessage = GmailUtils.makeEmail(fromEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
-      const draftRes = await g.users.drafts.create({
-        userId: 'me',
-        requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
-      });
+      recorder.decision('draft', decisionReason);
+
+      // Old spec §7.2–7.3: on a retry, adopt the draft an earlier attempt may
+      // have created before it crashed, instead of making a second one.
+      let draftData = null;
+      if (shouldReconcileDraft(lock)) {
+        const pending = client.pendingDrafts || [];
+        const otherMessagesDrafts = pending
+          .filter(d => d.threadId === emailData.threadId && d.sourceMessageId && d.sourceMessageId !== emailData.id)
+          .map(d => d.draftId);
+        draftData = await findExistingDraftForThread(g, emailData.threadId, lock.existingDraftId, pending, {
+          excludeDraftIds: otherMessagesDrafts,
+        });
+      }
+
+      const adopted = Boolean(draftData);
+      if (!draftData) {
+        const rawMessage = GmailUtils.makeEmail(fromEmail, "me", subject, analysis.draftResponse, rfcMessageId, attachments);
+        const draftRes = await g.users.drafts.create({
+          userId: 'me',
+          requestBody: { message: { raw: rawMessage, threadId: emailData.threadId } }
+        });
+        draftData = draftRes.data;
+      } else {
+        console.log(`[Crash Recovery] Adopted existing Gmail draft ${draftData.id} for thread ${emailData.threadId}`);
+      }
+
+      // Recorded before any other write, so a crash after this point is
+      // recovered through drafts.get on the recorded id.
+      if (s.recordMessageDraftCreated) {
+        await s.recordMessageDraftCreated(userId, emailData.id, draftData.id);
+      }
 
       await s.addPendingDraft(userId, {
-        draftId: draftRes.data.id,
-        messageId: draftRes.data.message?.id,
+        draftId: draftData.id,
+        messageId: draftData.message?.id,
         threadId: emailData.threadId,
         subject,
-        rfcMessageId
+        rfcMessageId,
+        sourceMessageId: emailData.id
       });
-      
-      await s.incrementAnalytics(userId, 'draftsCreated');
+
+      // Count each Gmail draft once. An adopted draft that was already stored
+      // as pending was counted by the attempt that crashed; one that wasn't
+      // stored yet was not, since the count comes after addPendingDraft.
+      const alreadyCounted = adopted && (client.pendingDrafts || []).some(d => d.draftId === draftData.id);
+      if (!alreadyCounted) await s.incrementAnalytics(userId, 'draftsCreated');
       await s.addActivity(userId, {
-        id: `draft_${emailData.threadId}_${Date.now()}`,
+        // Stable per message, so a retry replaces the card instead of adding a second one.
+        id: `draft_${emailData.threadId}_${emailData.id}`,
+        draftId: draftData.id,
+        trace: recorder.toJSON(),
         category: analysis.category.toUpperCase(),
         description: `Draft created for "${subject}"`,
         threadId: emailData.threadId,
@@ -426,13 +500,15 @@ async function handleLockedEmail(emailData, client, deps, s, g) {
         attachments: attachments.map(a => a.filename)
       });
 
-      console.log(`âœ… Draft Created: ${draftRes.data.id}`);
+      console.log(`âœ… Draft Created: ${draftData.id}`);
+      return { action: 'draft', trace: recorder.toJSON() };
     }
   }
 
   if (action === 'amber') {
     // CREATE AMBER CARD
     const amberId = `amber_${emailData.threadId}`;
+    recorder.decision('amber', decisionReason);
     
     let missingContextMessage = analysis.missingContext;
     const categoryUpper = (analysis.category || '').toUpperCase();
@@ -456,6 +532,7 @@ async function handleLockedEmail(emailData, client, deps, s, g) {
       emailId: emailData.id,
       threadId: emailData.threadId,
       rfcMessageId: rfcMessageId,
+      trace: recorder.toJSON(),
       attachments: inboundAttachments.map(a => ({
         filename: a.filename || "Unnamed File",
         extractedText: a.extractedText || null,
@@ -463,10 +540,24 @@ async function handleLockedEmail(emailData, client, deps, s, g) {
       }))
     });
     console.log(`âš ï¸ Amber Card Created: ${amberId}`);
-  } else {
-    // IGNORE
-    console.log(`â­ï¸ Ignored (Non-Actionable/Notification)`);
+    return { action: 'amber', trace: recorder.toJSON() };
   }
+
+  // IGNORE
+  recorder.decision('ignore', decisionReason);
+  console.log(`â­ï¸ Ignored (Non-Actionable/Notification)`);
+  return { action: 'ignore', trace: recorder.toJSON() };
+}
+
+/** Plain-language reason for `decideAction`'s choice, for the trace's decision step. */
+function decisionReasonFor(action, analysis) {
+  if (action === 'draft') return 'Confident enough to draft.';
+  if (action === 'amber') {
+    return `Not confident enough to draft (confidence ${analysis.confidenceLevel || 'unknown'}, requirements not met).`;
+  }
+  const category = (analysis?.category || '').toUpperCase();
+  if (category === 'SPAM' || category === 'NEWSLETTER') return `${category} is never drafted.`;
+  return 'The drafting step marked the email as not actionable.';
 }
 
 /**
