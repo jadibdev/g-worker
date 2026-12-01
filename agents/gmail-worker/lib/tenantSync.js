@@ -1,0 +1,228 @@
+/**
+ * One sync pass for one tenant (spec §6.2): claim the tenant lease, list new
+ * messages since the stored `historyId` (or scan the unread inbox when there is
+ * none or it expired), run `processEmail` on each, then reconcile drafts.
+ *
+ * Both the poll loop and the optional Pub/Sub webhook call this.
+ *
+ * ## Failure isolation and when `historyId` advances
+ *
+ * Each message runs in its own try/catch, so one failure never stops the rest.
+ * The stored `historyId` moves forward only when every candidate message in the
+ * pass is *settled*: processed, skipped by a gate or a label filter, already
+ * handled (lock not acquired), or gone from Gmail. If any message failed, or the
+ * pass stopped early (time budget or shutdown), `historyId` stays where it was
+ * and the next pass lists the same range again:
+ *
+ * - Settled messages cost nothing on the rerun: completed ones are skipped from
+ *   `processedMessageIds` before any Gmail call, and the rest fail to take the
+ *   message lock.
+ * - A failed message is retried, because `processEmail` left its lease `failed`
+ *   (reclaimable). That can't loop forever: the lock allows 3 retries
+ *   (old spec §5.4), after which `acquireMessageLock` reports "not acquired",
+ *   the message counts as settled, and `historyId` advances past it.
+ * - An error before the lock is taken (database down, Gmail 5xx on
+ *   `messages.get`) keeps `historyId` too. That's deliberate: nothing about the
+ *   message has been decided yet, and the pass is retried every interval.
+ */
+
+/** The spec's tenant lease. A pass stops starting new messages well before it runs out. */
+export const TENANT_LEASE_SECONDS = 90;
+/** Stop starting new messages after this long, leaving the in-flight one time to finish inside the lease. */
+export const MESSAGE_BUDGET_MS = 60_000;
+/** Release the lease early only while it's surely still ours. */
+const RELEASE_MARGIN_MS = 10_000;
+/** Unread messages to consider in an inbox scan (no usable historyId). */
+export const INBOX_SCAN_LIMIT = 25;
+
+export function isNotFound(err) {
+  return err?.code === 404 || err?.status === 404 || err?.response?.status === 404;
+}
+
+/** All message ids added since `startHistoryId`, oldest first, following every page. */
+async function listHistory(gmail, startHistoryId) {
+  const ids = [];
+  const seen = new Set();
+  let pageToken;
+  let historyId;
+  do {
+    const res = await gmail.users.history.list({
+      userId: 'me',
+      startHistoryId,
+      historyTypes: ['messageAdded'],
+      labelId: 'INBOX',
+      pageToken,
+    });
+    for (const h of res.data.history || []) {
+      for (const added of h.messagesAdded || []) {
+        const id = added.message?.id;
+        if (id && !seen.has(id)) {
+          seen.add(id);
+          ids.push(id);
+        }
+      }
+    }
+    historyId = res.data.historyId;
+    pageToken = res.data.nextPageToken;
+  } while (pageToken);
+  return { ids, historyId };
+}
+
+/**
+ * Inbox scan for a tenant with no usable historyId. The profile's historyId is
+ * read *before* listing, so anything that arrives during the scan is still
+ * after the stored point and comes back through history next time.
+ */
+async function scanUnreadInbox(gmail, limit) {
+  const profile = await gmail.users.getProfile({ userId: 'me' });
+  const res = await gmail.users.messages.list({
+    userId: 'me',
+    q: 'is:unread label:INBOX -label:SENT -label:DRAFT',
+    maxResults: limit,
+  });
+  // messages.list is newest first; return oldest first like history.
+  const ids = (res.data.messages || []).map((m) => m.id).reverse();
+  return { ids, historyId: profile.data.historyId };
+}
+
+/**
+ * @param {string} userId
+ * @param {object} deps
+ * @param {import('@plaintextops/adk/services').Store} deps.store
+ * @param {(client: object) => object} deps.gmailFor           Gmail API client for a tenant
+ * @param {(email: object, client: object, deps: object) => Promise<unknown>} deps.processEmail
+ * @param {(gmail, store, userId, client) => Promise<void>} deps.reconcileDrafts
+ * @param {(client: object) => { ok: boolean, reason?: string }} deps.checkClient  status / trial / toggle gate
+ * @param {(gmail: object) => object} [deps.messageDeps]     extra deps passed to processEmail
+ * @param {() => boolean} [deps.shouldStop]                   true once shutdown has begun
+ * @param {(client: object, gmail: object) => void} [deps.onClientLoaded]  e.g. stuck-scan recovery
+ * @param {() => number} [deps.now]
+ * @param {Pick<Console, 'log' | 'warn' | 'error'>} [deps.log]
+ */
+export async function syncTenant(userId, deps) {
+  const { store, now = Date.now, log = console } = deps;
+  const leaseSeconds = deps.leaseSeconds ?? TENANT_LEASE_SECONDS;
+  const started = now();
+
+  if (!(await store.claimTenantSync(userId, leaseSeconds))) {
+    return { userId, status: 'busy' };
+  }
+
+  try {
+    return await syncClaimedTenant(userId, deps, started);
+  } finally {
+    if (now() - started < leaseSeconds * 1000 - RELEASE_MARGIN_MS) {
+      await store.releaseTenantSync(userId).catch((err) => log.warn(`[Sync] Could not release the lease for ${userId}: ${err.message}`));
+    }
+    // Otherwise the lease may have expired and been claimed by another worker:
+    // leave it to run out.
+  }
+}
+
+async function syncClaimedTenant(userId, deps, started) {
+  const {
+    store,
+    gmailFor,
+    processEmail,
+    reconcileDrafts,
+    checkClient,
+    messageDeps = () => ({}),
+    shouldStop = () => false,
+    onClientLoaded,
+    now = Date.now,
+    log = console,
+  } = deps;
+  const budgetMs = deps.budgetMs ?? MESSAGE_BUDGET_MS;
+  const inboxScanLimit = deps.inboxScanLimit ?? INBOX_SCAN_LIMIT;
+
+  const client = await store.getClientFull(userId);
+  if (!client) return { userId, status: 'skipped', reason: 'client not found' };
+  const gate = checkClient(client);
+  if (!gate.ok) return { userId, status: 'skipped', reason: gate.reason };
+  if (!client.refreshToken) return { userId, status: 'skipped', reason: 'no refresh token' };
+
+  await store.updateHeartbeat(userId);
+  const gmail = gmailFor(client);
+  onClientLoaded?.(client, gmail);
+
+  let listing = null;
+  let mode = 'history';
+  if (client.historyId) {
+    try {
+      listing = await listHistory(gmail, client.historyId);
+    } catch (err) {
+      if (!isNotFound(err)) throw err;
+      log.log(`[Sync] historyId ${client.historyId} expired for ${userId}; scanning the inbox instead.`);
+    }
+  }
+  if (!listing) {
+    mode = 'inbox';
+    listing = await scanUnreadInbox(gmail, inboxScanLimit);
+  }
+
+  // Newest first: when a thread has several new messages, the latest one gets
+  // the draft and the older ones in that thread are skipped this pass.
+  const ids = [...listing.ids].reverse();
+  const alreadyProcessed = new Set(client.processedMessageIds || []);
+  const threadsHandled = new Set();
+  const counts = { processed: 0, skipped: 0, failed: 0, deferred: 0 };
+  let settled = true;
+
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    if (shouldStop() || now() - started > budgetMs) {
+      counts.deferred = ids.length - i;
+      settled = false;
+      break;
+    }
+    if (alreadyProcessed.has(id)) {
+      counts.skipped++;
+      continue;
+    }
+
+    let emailData;
+    try {
+      emailData = (await gmail.users.messages.get({ userId: 'me', id, format: 'full' })).data;
+    } catch (err) {
+      if (isNotFound(err)) {
+        counts.skipped++; // deleted since it arrived
+      } else {
+        counts.failed++;
+        settled = false;
+        log.error(`[Sync] Could not fetch message ${id} for ${userId}: ${err.message}`);
+      }
+      continue;
+    }
+
+    const labels = emailData.labelIds || [];
+    if (labels.includes('DRAFT') || labels.includes('SENT') || !labels.includes('INBOX') || threadsHandled.has(emailData.threadId)) {
+      counts.skipped++;
+      continue;
+    }
+
+    try {
+      await processEmail(emailData, client, { ...messageDeps(gmail), gmail, store });
+      counts.processed++;
+      threadsHandled.add(emailData.threadId);
+    } catch (err) {
+      // Isolated: the lease is marked failed (reclaimable) and the pass moves on.
+      counts.failed++;
+      settled = false;
+      log.error(`[Sync] Message ${id} failed for ${userId}; it will be retried: ${err?.message || err}`);
+    }
+  }
+
+  let historyAdvanced = false;
+  if (settled && listing.historyId && String(listing.historyId) !== String(client.historyId ?? '')) {
+    await store.updateWatchStatus(userId, listing.historyId, undefined);
+    historyAdvanced = true;
+  }
+
+  try {
+    await reconcileDrafts(gmail, store, userId, client);
+  } catch (err) {
+    log.error(`[Sync] Draft reconciliation failed for ${userId}: ${err.message}`);
+  }
+
+  return { userId, status: 'synced', mode, candidates: ids.length, ...counts, historyAdvanced };
+}

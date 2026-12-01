@@ -1,260 +1,303 @@
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { EventEmitter } from 'events';
 
 // Pre-set NODE_ENV to prevent server auto-listening during import
 process.env.NODE_ENV = 'test';
 
-import { handlePubSubNotification, scanInbox, server, services } from '../index.js';
+import { server, services, workerHooks, setScheduler, getScheduler, runTenantSync } from '../index.js';
+import { verifyPushToken, renewWatches, WebhookAuthError } from '../lib/pubsub.js';
+import { MemoryStore } from '@plaintextops/adk/services';
+import { createFakeGmail, createFakeAI, approvedClient } from './helpers/fakeGmail.js';
 
-describe('Gmail Worker - Launch Gates & Webhook Authorization Integration Tests', () => {
-  let mockStore;
-  let mockGmail;
-  let mockGemini;
-  let mockCabinet;
-  let mockDeps;
+const AUDIENCE = 'https://worker.example.com/webhook';
+const PUSH_SA = 'gmail-push@my-project.iam.gserviceaccount.com';
+const PUSH_SYNC = { intervalSeconds: 60, pubsubTopic: 'projects/p/topics/gmail', pubsubPushServiceAccount: PUSH_SA, webhookAudience: AUDIENCE };
+const POLL_SYNC = { intervalSeconds: 60 };
+const USER = 'owner@example.com';
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+/** A verifier standing in for google-auth-library: each token string maps to its claims. */
+const fakeVerifier = (tokens) => ({
+  verifyIdToken: vi.fn(async ({ idToken }) => {
+    if (!(idToken in tokens)) throw new Error('Invalid token signature');
+    return { getPayload: () => tokens[idToken] };
+  }),
+});
+const validClaims = { aud: AUDIENCE, email: PUSH_SA, email_verified: true };
 
-    mockStore = {
-      updateHeartbeat: vi.fn().mockResolvedValue(undefined),
-      getClient: vi.fn(),
-      getActiveClients: vi.fn(),
-      addProcessedMessage: vi.fn(),
-      addActivity: vi.fn(),
-      addPendingDraft: vi.fn(),
-      incrementAnalytics: vi.fn(),
-      updateWatchStatus: vi.fn(),
-      deletePendingDraft: vi.fn(),
-      getFilesFromRegistry: vi.fn().mockResolvedValue([])
-    };
-
-    mockGmail = {
-      users: {
-        drafts: {
-          create: vi.fn().mockResolvedValue({ data: { id: 'draft_123' } }),
-          get: vi.fn().mockResolvedValue({ data: { id: 'draft_123' } })
-        },
-        threads: {
-          get: vi.fn().mockResolvedValue({ data: { messages: [] } })
-        },
-        history: {
-          list: vi.fn().mockResolvedValue({
-            data: {
-              historyId: '99999',
-              history: [
-                {
-                  messagesAdded: [{ message: { id: 'msg_webhook_1' } }]
-                }
-              ]
-            }
-          })
-        },
-        messages: {
-          get: vi.fn().mockResolvedValue({
-            data: {
-              id: 'msg_webhook_1',
-              threadId: 'thread_1',
-              labelIds: ['INBOX'],
-              payload: {
-                headers: [
-                  { name: 'Subject', value: 'Incoming Work Request' },
-                  { name: 'From', value: 'sender@external.com' }
-                ]
-              }
-            }
-          }),
-          list: vi.fn().mockResolvedValue({
-            data: {
-              messages: [{ id: 'msg_webhook_1', threadId: 'thread_1' }]
-            }
-          }),
-          watch: vi.fn().mockResolvedValue({
-            data: { historyId: '12345', expiration: Date.now() + 86400000 }
-          })
-        }
-      }
-    };
-
-    mockGemini = {
-      triageEmail: vi.fn().mockResolvedValue({
-        category: 'LEAD',
-        isActionable: true,
-        priority: 'HIGH',
-        senderIntent: 'Interested'
+/** Sends a request through the server's handler and resolves with { status, body }. */
+function request({ method = 'POST', url, headers = {}, body }) {
+  const req = new EventEmitter();
+  Object.assign(req, { method, url, headers });
+  return new Promise((resolve) => {
+    let status;
+    const res = {
+      headersSent: false,
+      writeHead: vi.fn((s) => {
+        status = s;
+        res.headersSent = true;
       }),
-      draftEmailWithContext: vi.fn().mockResolvedValue({
-        category: 'LEAD',
-        isActionable: true,
-        confidenceLevel: 'HIGH',
-        draftResponse: 'Thank you for reaching out!',
-        attachment_uuids: []
-      }),
-      evaluateDraft: vi.fn().mockResolvedValue({
-        cleared: true
-      })
+      end: vi.fn((b) => resolve({ status, body: b })),
     };
+    server.emit('request', req, res);
+    if (body !== undefined) req.emit('data', Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)));
+    req.emit('end');
+  });
+}
 
-    mockCabinet = {
-      downloadFile: vi.fn().mockResolvedValue(Buffer.from('test file content'))
-    };
+const pushBody = (emailAddress) => ({
+  message: { data: Buffer.from(JSON.stringify({ emailAddress, historyId: '1005' })).toString('base64') },
+});
 
-    mockDeps = {
-      store: mockStore,
-      gmail: mockGmail,
-      gemini: mockGemini,
-      cabinet: mockCabinet
-    };
+describe('worker HTTP routes', () => {
+  let store;
+  let fake;
+  let ai;
+  let scheduler;
 
-    // The HTTP handlers take no deps; point the worker's module-level services
-    // at the same fakes so no test needs config, credentials or a real store.
-    services.setServices({ config: {}, store: mockStore, cabinet: mockCabinet, ai: mockGemini });
+  beforeEach(async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    store = new MemoryStore();
+    await store.saveClient(USER, approvedClient());
+    fake = createFakeGmail();
+    ai = createFakeAI();
+    scheduler = { trigger: vi.fn(async () => ({})), tick: vi.fn(async () => []), stop: vi.fn(async () => {}) };
+    setScheduler(scheduler);
+    workerHooks.gmailFor = () => fake.gmail;
+    workerHooks.runInboxScan = vi.fn(async () => {});
+    workerHooks.pushVerifier = fakeVerifier({ good: validClaims });
+    process.env.WORKER_API_KEY = 'worker-key';
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setScheduler(undefined);
   });
 
-  describe('Three Allowlists Sync: Webhook & Notification Refusal for Pending Users', () => {
-    it('refuses to process pubsub notification if user status is pending_approval', async () => {
-      const pendingClient = {
-        id: 'pending_user@example.com',
-        email: 'pending_user@example.com',
-        refreshToken: 'valid_refresh_token',
-        status: 'pending_approval',
-        workerActive: true,
-        historyId: '1000'
-      };
+  const useConfig = (sync) => services.setServices({ config: { sync }, store, cabinet: {}, ai });
 
-      const notificationData = {
-        emailAddress: 'pending_user@example.com',
-        historyId: '1005'
-      };
+  it('GET /health answers without auth', async () => {
+    useConfig(POLL_SYNC);
+    expect(await request({ method: 'GET', url: '/health' })).toEqual({ status: 200, body: 'ok' });
+  });
 
-      await handlePubSubNotification(notificationData, pendingClient, mockDeps);
+  describe('POST /webhook', () => {
+    it('does not exist in poll-only mode (no GMAIL_PUBSUB_TOPIC)', async () => {
+      useConfig(POLL_SYNC);
+      const res = await request({ url: '/webhook', headers: { authorization: 'Bearer good' }, body: pushBody(USER) });
 
-      // Should refuse immediately: No heartbeat update, no Gmail history calls, no drafts created
-      expect(mockStore.updateHeartbeat).not.toHaveBeenCalled();
-      expect(mockGmail.users.history.list).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
+      expect(res.status).toBe(404);
+      expect(workerHooks.pushVerifier.verifyIdToken).not.toHaveBeenCalled();
+      expect(scheduler.trigger).not.toHaveBeenCalled();
     });
 
-    it('refuses to process scanInbox if user status is pending_approval', async () => {
-      mockStore.getClient.mockResolvedValue({
-        id: 'pending_user@example.com',
-        email: 'pending_user@example.com',
-        refreshToken: 'valid_token',
-        status: 'pending_approval',
-        workerActive: true,
-        draftsCreated: 0
-      });
+    it.each([
+      ['no Authorization header', {}],
+      ['a token Google did not sign', { authorization: 'Bearer forged' }],
+      ['a non-bearer scheme', { authorization: 'Basic good' }],
+    ])('rejects a push with %s (401), even outside production', async (_label, headers) => {
+      useConfig(PUSH_SYNC);
+      const res = await request({ url: '/webhook', headers, body: pushBody(USER) });
 
-      await scanInbox('pending_user@example.com', mockDeps);
-
-      // Heartbeat circuit breaker runs first, but scan messages must NOT be fetched
-      expect(mockGmail.users.messages.list).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
+      expect(res.status).toBe(401);
+      expect(scheduler.trigger).not.toHaveBeenCalled();
     });
 
-    it('processes pubsub notification successfully if user status is approved', async () => {
-      const approvedClient = {
-        id: 'approved_user@example.com',
-        email: 'approved_user@example.com',
-        refreshToken: 'valid_refresh_token',
-        status: 'approved',
-        workerActive: true,
-        historyId: '1000',
-        draftsCreated: 0,
-        processedMessageIds: []
-      };
+    it('verifies against the configured audience, never one built from the Host header', async () => {
+      useConfig(PUSH_SYNC);
+      await request({ url: '/webhook', headers: { authorization: 'Bearer good', host: 'evil.example.com' }, body: pushBody(USER) });
 
-      const notificationData = {
-        emailAddress: 'approved_user@example.com',
-        historyId: '1005'
-      };
-
-      await handlePubSubNotification(notificationData, approvedClient, mockDeps);
-
-      expect(mockStore.updateHeartbeat).toHaveBeenCalledWith('approved_user@example.com');
-      expect(mockGmail.users.history.list).toHaveBeenCalled();
+      expect(workerHooks.pushVerifier.verifyIdToken).toHaveBeenCalledWith({ idToken: 'good', audience: AUDIENCE });
     });
 
-    it('HTTP /webhook endpoint safely skips processing when incoming user is not approved in activeClients', async () => {
-      // Simulate HTTP request to /webhook
-      const req = new EventEmitter();
-      req.method = 'POST';
-      req.url = '/webhook';
-      req.headers = { host: 'localhost:8080' };
+    it('rejects a valid Google token from another service account (F3)', async () => {
+      useConfig(PUSH_SYNC);
+      workerHooks.pushVerifier = fakeVerifier({ other: { ...validClaims, email: 'someone@gmail.com' } });
 
-      const res = {
-        writeHead: vi.fn(),
-        end: vi.fn()
-      };
+      const res = await request({ url: '/webhook', headers: { authorization: 'Bearer other' }, body: pushBody(USER) });
 
-      // Server will call store.getActiveClients() which returns only approved clients
-      // Here, activeClients does NOT include pending_user@example.com
-      mockStore.getActiveClients.mockResolvedValue([
-        { id: 'approved_user@example.com', email: 'approved_user@example.com', status: 'approved' }
-      ]);
+      expect(res.status).toBe(401);
+      expect(scheduler.trigger).not.toHaveBeenCalled();
+    });
 
-      const pubsubMessage = {
-        message: {
-          data: Buffer.from(JSON.stringify({ emailAddress: 'pending_user@example.com', historyId: '1005' })).toString('base64')
-        }
-      };
+    it('accepts a valid push and triggers that tenant\'s sync', async () => {
+      useConfig(PUSH_SYNC);
+      const res = await request({ url: '/webhook', headers: { authorization: 'Bearer good' }, body: pushBody('Owner@Example.com') });
 
-      const serverPromise = new Promise((resolve) => {
-        res.end.mockImplementation((body) => resolve(body));
-      });
+      expect(res).toEqual({ status: 200, body: 'OK' });
+      expect(scheduler.trigger).toHaveBeenCalledWith(USER);
+    });
 
-      // Dispatch request to server handler
-      server.emit('request', req, res);
-      req.emit('data', Buffer.from(JSON.stringify(pubsubMessage)));
-      req.emit('end');
+    it('acks but ignores a push for an address that is not an active client', async () => {
+      useConfig(PUSH_SYNC);
+      await store.saveClient('pending@example.com', { email: 'pending@example.com', status: 'pending_approval', refreshToken: 't', workerActive: true });
 
-      await serverPromise;
+      const res = await request({ url: '/webhook', headers: { authorization: 'Bearer good' }, body: pushBody('pending@example.com') });
 
-      expect(res.writeHead).toHaveBeenCalledWith(200, { 'Content-Type': 'text/plain' });
-      expect(res.end).toHaveBeenCalledWith('OK');
-      // Must not have called history or drafts
-      expect(mockGmail.users.history.list).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
+      expect(res.status).toBe(200);
+      expect(scheduler.trigger).not.toHaveBeenCalled();
+    });
+
+    it('answers 400 to an authenticated push without an emailAddress', async () => {
+      useConfig(PUSH_SYNC);
+      const res = await request({ url: '/webhook', headers: { authorization: 'Bearer good' }, body: { message: { data: '' } } });
+      expect(res.status).toBe(400);
     });
   });
 
-  describe('Trial Expiration State in Webhook & Scanner', () => {
-    it('handlePubSubNotification halts safely without throwing when user trial has expired (draftsCreated: 50)', async () => {
-      const expiredClient = {
-        id: 'expired_user@example.com',
-        email: 'expired_user@example.com',
-        refreshToken: 'valid_refresh_token',
-        status: 'approved',
-        workerActive: true,
-        historyId: '1000',
-        draftsCreated: 50
-      };
+  describe('POST /scan-onboarding (F4)', () => {
+    beforeEach(() => useConfig(POLL_SYNC));
 
-      const notificationData = {
-        emailAddress: 'expired_user@example.com',
-        historyId: '1005'
-      };
-
-      await expect(handlePubSubNotification(notificationData, expiredClient, mockDeps)).resolves.not.toThrow();
-
-      expect(mockGmail.users.history.list).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
+    it('requires the worker API key', async () => {
+      const res = await request({ url: '/scan-onboarding', headers: { 'x-api-key': 'wrong-key!' }, body: { userId: USER } });
+      expect(res.status).toBe(401);
+      expect(workerHooks.runInboxScan).not.toHaveBeenCalled();
     });
 
-    it('scanInbox halts safely without throwing when user trial has expired (draftsCreated: 50)', async () => {
-      mockStore.getClient.mockResolvedValue({
-        id: 'expired_user@example.com',
-        email: 'expired_user@example.com',
-        refreshToken: 'valid_token',
-        status: 'approved',
-        workerActive: true,
-        draftsCreated: 50
-      });
+    it('answers 202 at once and runs the scan in the background', async () => {
+      let finish;
+      workerHooks.runInboxScan.mockImplementation(() => new Promise((r) => (finish = r)));
 
-      await expect(scanInbox('expired_user@example.com', mockDeps)).resolves.not.toThrow();
+      const res = await request({ url: '/scan-onboarding', headers: { 'x-api-key': 'worker-key' }, body: { userId: USER } });
 
-      expect(mockGmail.users.messages.list).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
+      expect(res).toEqual({ status: 202, body: JSON.stringify({ status: 'started' }) });
+      expect(workerHooks.runInboxScan).toHaveBeenCalledWith(expect.objectContaining({ id: USER, refreshToken: 'refresh-token' }));
+
+      // A second request while it runs doesn't start another scan.
+      const again = await request({ url: '/scan-onboarding', headers: { 'x-api-key': 'worker-key' }, body: { userId: USER } });
+      expect(again).toEqual({ status: 202, body: JSON.stringify({ status: 'already running' }) });
+      expect(workerHooks.runInboxScan).toHaveBeenCalledTimes(1);
+      finish();
     });
+
+    it('answers 400 without a userId, 404 for an unknown client and 409 without a Gmail connection', async () => {
+      await store.saveClient('nogmail@example.com', { email: 'nogmail@example.com', status: 'approved' });
+      const key = { 'x-api-key': 'worker-key' };
+
+      expect((await request({ url: '/scan-onboarding', headers: key, body: {} })).status).toBe(400);
+      expect((await request({ url: '/scan-onboarding', headers: key, body: 'not json' })).status).toBe(400);
+      expect((await request({ url: '/scan-onboarding', headers: key, body: { userId: 'ghost@example.com' } })).status).toBe(404);
+      expect((await request({ url: '/scan-onboarding', headers: key, body: { userId: 'nogmail@example.com' } })).status).toBe(409);
+      expect(workerHooks.runInboxScan).not.toHaveBeenCalled();
+    });
+  });
+
+  it('POST /scan with the API key starts a sync pass (202)', async () => {
+    useConfig(POLL_SYNC);
+    expect((await request({ url: '/scan', headers: { 'x-api-key': 'worker-key' } })).status).toBe(202);
+    expect(scheduler.tick).toHaveBeenCalled();
+    expect((await request({ url: '/scan', headers: {} })).status).toBe(401);
+  });
+
+  it('the removed Cloud Scheduler routes are gone', async () => {
+    useConfig(POLL_SYNC);
+    expect((await request({ method: 'GET', url: '/renew-watches', headers: { 'x-api-key': 'worker-key' } })).status).toBe(404);
+    expect((await request({ method: 'GET', url: '/', headers: { 'x-api-key': 'worker-key' } })).status).toBe(404);
+  });
+});
+
+describe('poll-only vs push mode: Gmail watches', () => {
+  let store;
+  let fake;
+
+  beforeEach(async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    store = new MemoryStore();
+    await store.saveClient(USER, approvedClient());
+    fake = createFakeGmail();
+    workerHooks.gmailFor = () => fake.gmail;
+    setScheduler(undefined);
+  });
+  afterEach(async () => {
+    await getScheduler().stop();
+    setScheduler(undefined);
+    vi.restoreAllMocks();
+  });
+
+  const startWorker = async (sync) => {
+    services.setServices({ config: { sync }, store, cabinet: {}, ai: createFakeAI() });
+    getScheduler().start();
+    await vi.waitFor(() => expect(fake.gmail.users.getProfile).toHaveBeenCalled()); // first sync pass ran
+  };
+
+  it('poll-only mode never calls users.watch', async () => {
+    await startWorker(POLL_SYNC);
+    await getScheduler().tick();
+
+    expect(fake.gmail.users.watch).not.toHaveBeenCalled();
+    expect((await store.getClientMeta(USER)).historyId).toBe(String(fake.state.historyId));
+  });
+
+  it('push mode renews the watch on start without touching the stored historyId', async () => {
+    await store.updateWatchStatus(USER, '42', undefined);
+    fake.state.minHistoryId = 50; // so the sync pass falls back to the inbox; historyId comes from the profile
+
+    services.setServices({ config: { sync: PUSH_SYNC }, store, cabinet: {}, ai: createFakeAI() });
+    getScheduler().start();
+    await vi.waitFor(() => expect(fake.gmail.users.watch).toHaveBeenCalledTimes(1));
+
+    expect(fake.gmail.users.watch).toHaveBeenCalledWith({ userId: 'me', requestBody: { labelIds: ['INBOX'], topicName: PUSH_SYNC.pubsubTopic } });
+    expect((await store.getClientMeta(USER)).watchExpiration).toBeTruthy();
+  });
+});
+
+describe('verifyPushToken (F3)', () => {
+  const opts = (verifier) => ({ audience: AUDIENCE, serviceAccountEmail: PUSH_SA, verifier });
+
+  it('returns the claims of a valid token', async () => {
+    await expect(verifyPushToken('Bearer good', opts(fakeVerifier({ good: validClaims })))).resolves.toEqual(validClaims);
+  });
+
+  it.each([
+    ['an unverified email', { ...validClaims, email_verified: false }],
+    ['another audience', { ...validClaims, aud: 'https://elsewhere/webhook' }],
+    ['another account', { ...validClaims, email: 'attacker@gmail.com' }],
+  ])('rejects %s', async (_label, claims) => {
+    await expect(verifyPushToken('Bearer t', opts(fakeVerifier({ t: claims })))).rejects.toBeInstanceOf(WebhookAuthError);
+  });
+
+  it('fails closed when push mode is not configured', async () => {
+    await expect(verifyPushToken('Bearer good', { verifier: fakeVerifier({ good: validClaims }) })).rejects.toThrow('not configured');
+  });
+});
+
+describe('renewWatches', () => {
+  it('isolates failures per tenant and writes only the expiration', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const store = new MemoryStore();
+    await store.saveClient('a@x.com', approvedClient({ email: 'a@x.com', historyId: '7' }));
+    await store.saveClient('b@x.com', approvedClient({ email: 'b@x.com' }));
+    const good = createFakeGmail().gmail;
+    const bad = { users: { watch: vi.fn().mockRejectedValue(new Error('quota')) } };
+
+    const result = await renewWatches({ store, gmailFor: (c) => (c.id === 'a@x.com' ? good : bad), topic: 'projects/p/topics/t' });
+
+    expect(result).toEqual({ renewed: 1, due: 2 });
+    const a = await store.getClientMeta('a@x.com');
+    expect(a.historyId).toBe('7');
+    expect(a.watchExpiration).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+});
+
+describe('runTenantSync wiring', () => {
+  it('passes the worker services through to processEmail', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const store = new MemoryStore();
+    await store.saveClient(USER, approvedClient());
+    const fake = createFakeGmail();
+    const ai = createFakeAI();
+    fake.deliver({ id: 'm1' });
+    workerHooks.gmailFor = () => fake.gmail;
+    services.setServices({ config: { sync: POLL_SYNC, ai: { models: { fast: 'f', smart: 's' } } }, store, cabinet: {}, ai });
+
+    const result = await runTenantSync(USER);
+
+    expect(result).toMatchObject({ status: 'synced', processed: 1 });
+    expect(ai.triageEmail).toHaveBeenCalledTimes(1);
+    const [activity] = (await store.getClientFull(USER)).activities;
+    expect(activity.trace.model).toEqual({ fast: 'f', smart: 's' });
+    vi.restoreAllMocks();
   });
 });
