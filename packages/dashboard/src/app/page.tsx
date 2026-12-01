@@ -26,30 +26,7 @@ export default function Home() {
   const [populatedCabinet, setPopulatedCabinet] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showBadgeModal, setShowBadgeModal] = useState(false);
-  const [waitlistStatus, setWaitlistStatus] = useState<'idle' | 'submitting' | 'success'>('idle');
   const [activeTab, setActiveTab] = useState<'needs_attention' | 'drafts_ready' | 'completed'>('needs_attention');
-
-  const handleWaitlistSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setWaitlistStatus('submitting');
-    
-    const form = e.target as HTMLFormElement;
-    const formData = new FormData(form);
-
-    try {
-      await fetch('https://formspree.io/f/moqrpdyp', {
-        method: 'POST',
-        headers: {
-          'Accept': 'application/json'
-        },
-        body: formData
-      });
-      setWaitlistStatus('success');
-    } catch (err) {
-      console.error('Form submission error:', err);
-      setWaitlistStatus('idle');
-    }
-  };
 
   const fetchData = () => {
     Promise.all([getClientData(), getCabinetItems()]).then(([data, items]) => {
@@ -114,14 +91,6 @@ export default function Home() {
   const draftsSent = isAuthenticated ? (clientData.draftsSent || 0) : 0;
   const cabinetItems = isAuthenticated ? populatedCabinet : [];
 
-  const trialStartedAt = isAuthenticated ? (clientData.trialStartedAt ? new Date(clientData.trialStartedAt).getTime() : 0) : 0;
-  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
-  const accessStatus = clientData?.status;
-  const isExpiredByDrafts = draftsCreated >= 50;
-  const isExpiredByDays = daysPassed > 14;
-  const isHired = accessStatus === 'hired';
-  const isTrialExpired = isAuthenticated && !isHired && (isExpiredByDrafts || isExpiredByDays);
-
   if (isLoading) return (
       <div className={styles.layout}>
       {updateAvailable && (
@@ -141,11 +110,6 @@ export default function Home() {
     await saveBusinessContext(updatedContext);
   };
 
-  // Access Control
-  // Always allow sign-in attempts from the landing page. Approval is checked post-authentication if needed.
-  const isApproved = !isAuthenticated ? true : (accessStatus === 'approved');
-  const isPending = accessStatus === 'pending_approval';
-
   return (
     <div className={styles.layout}>
       {updateAvailable && (
@@ -155,9 +119,9 @@ export default function Home() {
         </div>
       )}
       <Sidebar 
-        agentActive={isAuthenticated && !isTrialExpired ? workerActive : false} 
+        agentActive={isAuthenticated ? workerActive : false} 
         onToggleAgent={handleToggleWorker} 
-        disabled={!isAuthenticated || isTrialExpired} 
+        disabled={!isAuthenticated} 
         isWorkerLive={clientData?.isWorkerLive}
       />
       
@@ -167,43 +131,10 @@ export default function Home() {
             <div className={styles.previewHeader}>
               <h2 className={styles.welcome}>Try G-worker.</h2>
               <p className={styles.subtext}>
-                If you are already a user, sign in to manage G-worker. If you are new, request access below.
+                Sign in with a Google account that is listed in this instance's ALLOWED_EMAILS.
               </p>
               <div className={styles.ctaWrapper}>
-                  <GoogleSignInButton 
-                     disabled={!isApproved} 
-                     onClick={() => {
-                       if (isApproved) setShowBadgeModal(true);
-                     }} 
-                  />
-                  <div className={styles.waitlistSection}>
-                    <div className={styles.waitlistDivider}>
-                      <span>New Here? Request Access</span>
-                    </div>
-                    {waitlistStatus === 'success' ? (
-                      <div className={styles.waitlistSuccess}>
-                        <span>✓ Request received. Once you get an approval email, return here and click Sign in with Google to connect to G-worker.</span>
-                      </div>
-                    ) : (
-                      <form className={styles.waitlistForm} onSubmit={handleWaitlistSubmit}>
-                        <input 
-                          type="email" 
-                          name="email"
-                          placeholder="Enter your email" 
-                          required 
-                          className={styles.waitlistInput}
-                          disabled={waitlistStatus === 'submitting'}
-                        />
-                        <button 
-                          type="submit" 
-                          className={styles.waitlistButton}
-                          disabled={waitlistStatus === 'submitting'}
-                        >
-                          {waitlistStatus === 'submitting' ? 'Requesting...' : 'Request Access'}
-                        </button>
-                      </form>
-                    )}
-                  </div>
+                  <GoogleSignInButton onClick={() => setShowBadgeModal(true)} />
               </div>
             </div>
           )}
@@ -226,17 +157,6 @@ export default function Home() {
             <div className={styles.welcomeCardWrapper}>
               <WelcomeCard isWorkerLive={clientData?.isWorkerLive} />
             </div>
-          ) : isAuthenticated ? (
-            <>
-              {isTrialExpired && (
-                <div className={styles.subtleAlert}>
-                  <span className={styles.subtleAlertText}>
-                    <strong>Ready for Full-Time.</strong> Your G-Worker has successfully completed probation. 
-                    <a href="/settings" className={styles.subtleAlertLink}>Review deployment settings →</a>
-                  </span>
-                </div>
-              )}
-            </>
           ) : null}
 
           {isAuthenticated && (
@@ -297,9 +217,7 @@ export default function Home() {
 
                 if (threadList.length === 0 && filteredIndependent.length === 0) {
                   let emptyMessage = '';
-                  if (!isAuthenticated) {
-                    emptyMessage = 'Request access above to hire this worker as an intern for 50 emails or 14 days, whichever comes first, at  and evaluate if they are a good fit for your business.';
-                  } else if (activeTab === 'completed') {
+                  if (activeTab === 'completed') {
                     emptyMessage = 'You have no completed activities yet. Successfully sent emails and approved drafts will appear here.';
                   } else if (activeTab === 'needs_attention') {
                     emptyMessage = 'You are all caught up! There are no items needing your attention right now.';

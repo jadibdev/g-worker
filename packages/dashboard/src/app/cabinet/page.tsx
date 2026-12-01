@@ -68,17 +68,12 @@ export default function CabinetPage() {
 
   const cabinetItems = isAuthenticated ? populatedCabinet : [];
 
-  const draftsCreated = clientData?.draftsCreated || 0;
-  const trialStartedAt = clientData?.trialStartedAt ? new Date(clientData.trialStartedAt).getTime() : 0;
-  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
-  const isTrialExpired = draftsCreated >= 50 || daysPassed > 14;
-
   return (
     <div className={styles.layout}>
       <Sidebar 
-        agentActive={isAuthenticated && !isTrialExpired ? workerActive : false} 
+        agentActive={isAuthenticated ? workerActive : false} 
         onToggleAgent={handleToggleWorker} 
-        disabled={!isAuthenticated || isTrialExpired} 
+        disabled={!isAuthenticated} 
         isWorkerLive={clientData?.isWorkerLive}
         activeTab="cabinet"
       />

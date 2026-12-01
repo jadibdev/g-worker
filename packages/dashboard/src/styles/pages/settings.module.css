@@ -12,35 +12,11 @@
 .disconnectBtn { font-family: var(--font-sans); font-size: 14px; color: var(--color-muted-copy); border: 1px solid var(--color-divider-global); border-radius: var(--radius-sm); padding: var(--space-xs) var(--space-md); transition: all var(--duration-fast) ease-out; background: white; cursor: pointer; }
 .disconnectBtn:hover { border-color: hsl(0, 60%, 55%); color: hsl(0, 60%, 55%); }
 .disconnectText { font-family: var(--font-sans); font-size: 12px; color: #596574; }
-.planHeader { display: flex; justify-content: space-between; align-items: flex-start; }
-.planTitleWrapper { display: flex; flex-direction: column; gap: var(--space-2xs); }
-.planTitle { font-family: var(--font-sans); font-size: 16px; font-weight: 700; color: #1C2024; display: flex; align-items: center; }
-.planBadge { display: inline-block; background: #FFF6E5; color: #8D5B16; border: 1px solid #F1D89F; font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; margin-left: 8px; }
-.planBadgeSuccess { display: inline-block; background: #E9F5EE; color: #366B4B; border: 1px solid #C4E2D1; font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; margin-left: 8px; }
-.planDesc { font-family: var(--font-sans); font-size: 14px; color: #596574; line-height: 1.5; margin-top: var(--space-xs); max-width: 600px; margin-bottom: 16px; }
 .statsCompactGrid { display: flex; gap: 32px; align-items: flex-start; }
 .statCompactBox { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .statLabelCompact { font-family: var(--font-sans); font-size: 11px; font-weight: 700; color: #596574; letter-spacing: 0.05em; text-transform: uppercase; }
 .statValueCompact { font-family: var(--font-mono); font-size: 14px; color: #1C2024; font-weight: 700; }
-.statLimitCompact { color: #596574; font-weight: 400; }
-.upgradeBtn { margin-top: var(--space-md); padding: var(--space-sm) var(--space-lg); background: rgba(16, 185, 129, 0.05); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: 14px; font-weight: 500; cursor: pointer; transition: all var(--duration-fast) ease-out; align-self: flex-start; }
-.upgradeBtn:hover { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.5); box-shadow: 0 0 12px rgba(16, 185, 129, 0.15); }
-.upgradeBtn:disabled { opacity: 0.6; cursor: not-allowed; }
-.upgradeSuccess { margin-top: var(--space-md); display: flex; align-items: center; gap: var(--space-sm); background: rgba(34, 197, 94, 0.05); border: 1px solid var(--color-success); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: 14px; color: var(--color-primary-ink); animation: fadeIn 200ms ease-out; }
-.upgradeSuccess strong { display: block; font-weight: 600; margin-bottom: 2px; }
-.upgradeSuccess p { color: var(--color-muted-copy); font-size: 12px; }
-.successIcon { color: var(--color-success); font-size: 24px; font-weight: 700; }
-.billingSection { padding-top: 16px; border-top: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; }
-.billingInfo { display: flex; gap: 48px; }
-.billingItem { display: flex; flex-direction: column; gap: 8px; }
-.billingLabel { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; font-weight: 600; }
-.billingValue { font-size: 15px; color: #111827; font-weight: 500; }
-.manageBillingBtn { background: white; border: 1px solid #d1d5db; color: #374151; padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; font-family: var(--font-mono); }
-.manageBillingBtn:hover:not(:disabled) { background: #f9fafb; border-color: #9ca3af; }
-.manageBillingBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 1024px) { .main { padding: var(--space-2xl) var(--space-xl); } }
-@media (max-width: 768px) { .statsCompactGrid { flex-direction: column; gap: 16px; } .layout { flex-direction: column; } .main { margin-left: 0; margin-top: 60px; padding: var(--space-lg) var(--space-md) 100px var(--space-md); } .pageTitle { display: none; } .billingSection { flex-direction: column; align-items: stretch; gap: var(--space-lg); } .billingInfo { flex-direction: column; gap: var(--space-md); width: 100%; } .manageBillingBtn { width: 100%; } }
-
-
+@media (max-width: 768px) { .statsCompactGrid { flex-direction: column; gap: 16px; } .layout { flex-direction: column; } .main { margin-left: 0; margin-top: 60px; padding: var(--space-lg) var(--space-md) 100px var(--space-md); } .pageTitle { display: none; } }
 

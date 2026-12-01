@@ -1,87 +1,17 @@
 'use server';
 
-import { GoogleOAuthClient, PromptAssembler, GmailUtils, LeadEnricher, ContextGuard, parseAttachment, CorrectionProcessor } from '@plaintextops/adk';
+import { GoogleOAuthClient, PromptAssembler, GmailUtils, ContextGuard, parseAttachment, CorrectionProcessor } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
-import Stripe from 'stripe';
 import path from 'path';
 import fs from 'fs/promises';
-import { verifySession, signSession, getUserId } from '@/lib/session';
+import { getUserId } from '@/lib/session';
 import { services } from '@/lib/services';
 import { sanitizeClientForBrowser } from '../lib/sanitizeClient';
-import crypto from 'crypto';
 
 const { store, cabinet } = services;
 
-
-async function verify__session() {
-  const cookieStore = await cookies();
-  const __session = cookieStore.get('__session')?.value;
-  if (!__session) return false;
-  
-  const verifiedId = verifySession(__session);
-  return verifiedId === "admin";
-}
-
-export async function isAdminAuthenticated() {
-  return await verify__session();
-}
-
-// Simple in-memory rate limiter for admin login to prevent brute-force attacks
-const adminLoginAttempts = {
-  count: 0,
-  lockoutUntil: 0,
-};
-
-export async function verifyAdminPassword(password: string) {
-  const now = Date.now();
-  if (now < adminLoginAttempts.lockoutUntil) {
-    const waitSecs = Math.ceil((adminLoginAttempts.lockoutUntil - now) / 1000);
-    throw new Error(`Too many failed login attempts. Access locked for ${waitSecs} seconds.`);
-  }
-
-  const secret = process.env.ADMIN_PASSWORD;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error("ADMIN_PASSWORD environment variable is not configured.");
-    }
-    console.warn("WARNING: ADMIN_PASSWORD environment variable is not set.");
-    return false;
-  }
-  
-  let isMatch = false;
-  try {
-    const pBuf = Buffer.from(password);
-    const sBuf = Buffer.from(secret);
-    if (pBuf.length === sBuf.length) {
-      isMatch = crypto.timingSafeEqual(pBuf, sBuf);
-    }
-  } catch {
-    isMatch = false;
-  }
-
-  if (isMatch) {
-    adminLoginAttempts.count = 0;
-    adminLoginAttempts.lockoutUntil = 0;
-    const cookieStore = await cookies();
-    const signedAdmin = signSession("admin");
-    cookieStore.set('__session', signedAdmin, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      path: '/',
-      maxAge: 60 * 60 * 2 // 2 hours
-    });
-    return true;
-  } else {
-    adminLoginAttempts.count += 1;
-    if (adminLoginAttempts.count >= 5) {
-      adminLoginAttempts.lockoutUntil = now + 15 * 60 * 1000; // 15 minute lockout after 5 consecutive failed attempts
-      throw new Error("Too many failed login attempts. Admin access locked for 15 minutes.");
-    }
-    return false;
-  }
-}
 
 export async function getClientData(): Promise<any> {
   const userId = await getUserId();
@@ -133,34 +63,6 @@ export async function getMetadata(): Promise<any> {
   return null;
 }
 
-
-export async function submitAccessRequest(email: string) {
-  const userId = await getUserId();
-  if (!userId) throw new Error("Unauthorized");
-  let enrichment = null;
-  
-  try {
-    // 1. Enrich the lead using AI
-    const enricher = new LeadEnricher(services.ai);
-    enrichment = await enricher.enrich(email);
-  } catch (err: any) {
-    console.error("⚠️ Lead enrichment failed (skipping):", err.message);
-  }
-
-  // 2. Save the request (with or without enrichment)
-  await store.saveClient(userId, { 
-    emailRequest: email,
-    status: 'pending_approval',
-    businessContext: enrichment ? {
-      businessName: enrichment.businessName,
-      businessDescription: enrichment.businessDescription,
-      industry: enrichment.industry,
-      source: 'ai-enriched'
-    } : null
-  });
-  
-  revalidatePath('/');
-}
 
 export async function updateWorkerStatus(active: boolean) {
   const userId = await getUserId();
@@ -469,88 +371,6 @@ export async function submitCorrectionRule(activityId: string | number, ruleText
   revalidatePath('/');
 }
 
-export async function approveClient(userId: string, initialRules: string[]) {
-  if (!(await verify__session())) {
-    throw new Error("Unauthorized");
-  }
-  const client = await store.getClient(userId) as any;
-  if (!client) return;
-
-  const learnedRules = client.learnedRules || [];
-  initialRules.forEach(rule => {
-    if (rule.trim()) {
-      learnedRules.push({
-        id: 'seed_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
-        createdAt: new Date().toISOString(),
-        rule: rule.trim(),
-        source: 'admin-seed'
-      });
-    }
-  });
-
-  await store.saveClient(userId, { 
-    status: 'approved',
-    learnedRules
-  });
-  
-  revalidatePath('/');
-  revalidatePath('/admin');
-}
-
-export async function getPendingRequests() {
-  if (!(await verify__session())) {
-    throw new Error("Unauthorized");
-  }
-  return store.getPendingClients();
-}
-
-export async function requestUpgradeDraft() {
-  const userId = await getUserId();
-  if (!userId) throw new Error("Unauthorized");
-  
-  const client = await store.getClient(userId) as any;
-  if (!client || !client.refreshToken) throw new Error("No client or refresh token");
-  if (client.upgradeRequested) throw new Error("Upgrade already requested");
-
-  const authClient = new GoogleOAuthClient();
-  authClient.setRefreshToken(client.refreshToken);
-  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
-
-  const userProfile = await gmail.users.getProfile({ userId: 'me' });
-  const userEmail = userProfile.data.emailAddress || 'me';
-
-  const body = `Hi PlaintextOps Team,\n\nMy Gmail Worker has reached the end of its probation period. It has been a great asset to my business, and I'd like to officially upgrade its employment to Full-Time status.\n\nPlease let me know what the next steps are.\n\nThanks!`;
-
-  const rawMessage = GmailUtils.makeEmail(
-    "support@plaintextops.com", 
-    userEmail, 
-    "Upgrade to Full-Time Worker", 
-    body, 
-    "", 
-    []
-  );
-
-  const draftRes = await gmail.users.drafts.create({
-    userId: 'me',
-    requestBody: {
-      message: {
-        raw: rawMessage,
-      }
-    }
-  });
-
-  // Mark as requested in database so they can't spam it
-  await store.saveClient(userId, { 
-    upgradeRequested: true,
-    upgradeRequestedAt: new Date().toISOString()
-  });
-
-  revalidatePath('/settings');
-
-  return draftRes.data.id;
-}
- 
-
 export async function forceProcessRecentEmail() {
   console.log("=== FORCING RECENT EMAIL PROCESS VIA DASHBOARD ===");
   const userId = await getUserId();
@@ -802,67 +622,4 @@ export async function approveAndSendDraft(activityId: string | number, updatedBo
      });
      revalidatePath('/');
   }
-}
-
-
-export async function getBillingDetails() {
-  const userId = await getUserId();
-  if (!userId) return null;
-
-  const client = await store.getClient(userId) as any;
-  if (!client) return null;
-    if (!client.stripeSubscriptionId) {
-      return {
-        planName: 'Legacy / Founding Member',
-        price: 0,
-        currentPeriodEnd: new Date('2099-12-31').toISOString(),
-        cancelAtPeriodEnd: false
-      };
-    }
-
-  try {
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
-      apiVersion: '2023-10-16' as any,
-    });
-    const subscription: any = await stripe.subscriptions.retrieve(client.stripeSubscriptionId);
-    
-    // Get plan details
-    const plan = subscription.items.data[0].plan;
-    const interval = plan.interval; // 'month' or 'year'
-    const amount = plan.amount ? plan.amount / 100 : 0;
-    
-    return {
-      planName: interval === 'year' ? 'Annual' : 'Monthly',
-      price: amount,
-      currentPeriodEnd: new Date(subscription.current_period_end * 1000).toISOString(),
-      status: subscription.status,
-      cancelAtPeriodEnd: subscription.cancel_at_period_end
-    };
-  } catch (err) { console.error('Failed to get billing details:', err); return { planName: 'Legacy / Founding Member', price: 0, currentPeriodEnd: new Date('2099-12-31').toISOString(), cancelAtPeriodEnd: false }; }
-}
-
-export async function createCustomerPortalSession() {
-  const userId = await getUserId();
-  if (!userId) throw new Error('Unauthorized');
-
-  const client = await store.getClient(userId) as any;
-  if (!client) throw new Error('Unauthorized');
-    if (!client.stripeCustomerId) throw new Error('LEGACY_ACCOUNT');
-
-  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string || 'dummy_key', {
-    apiVersion: '2023-10-16' as any,
-  });
-
-  try {
-  const session = await stripe.billingPortal.sessions.create({
-    customer: client.stripeCustomerId,
-    return_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/settings`
-  });
-  return session.url;
-} catch (err: any) {
-  if (err.code === 'resource_missing' || (err.message && err.message.includes('No such customer'))) {
-    throw new Error('LEGACY_ACCOUNT');
-  }
-  throw err;
-}
 }

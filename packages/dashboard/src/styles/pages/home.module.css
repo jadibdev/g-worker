@@ -40,8 +40,6 @@
   margin-bottom: var(--space-xs); /* small extra space before CTA buttons */
 }
 
-
-
 .welcome {
   font-family: var(--font-sans);
   font-size: 32px;
@@ -69,48 +67,6 @@
 .welcomeCardWrapper {
   margin-bottom: var(--space-xl);
   animation: slideDown 200ms ease-out;
-}
-
-.subtleAlert {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  background: rgba(234, 179, 8, 0.05); /* very subtle amber tint */
-  border: 1px solid var(--color-divider-global-subtle);
-  border-radius: var(--radius-md);
-  padding: var(--space-md) var(--space-lg);
-  margin-bottom: var(--space-lg);
-  animation: fadeIn 200ms ease-out;
-}
-
-.subtleAlertIcon {
-  font-size: 24px;
-}
-
-.subtleAlertText {
-  font-family: var(--font-sans);
-  font-size: 14px;
-  color: #596574;
-  line-height: 1.5;
-}
-
-.subtleAlertText strong {
-  color: var(--color-amber);
-  font-weight: 600;
-  margin-right: 4px;
-}
-
-.subtleAlertLink {
-  color: var(--color-primary-ink);
-  text-decoration: none;
-  font-weight: 500;
-  margin-left: 8px;
-  border-bottom: 1px solid transparent;
-  transition: border-color var(--duration-fast);
-}
-
-.subtleAlertLink:hover {
-  border-bottom-color: var(--color-primary-ink);
 }
 
 .statsRow {
@@ -178,144 +134,12 @@
   margin-top: 16px;
 }
 
-.approvedBadge {
-  color: var(--color-context-label);
-  font-size: 0.85rem;
-  font-weight: 600;
-  background: var(--color-context-surface);
-  padding: 4px 12px;
-  border-radius: 20px;
-  border: 1px solid var(--color-context-label);
-}
-
-.waitlistSection {
-  width: 100%;
-  max-width: 420px;
-  margin-top: var(--space-xs);
-}
-
-.waitlistDivider {
-  display: flex;
-  align-items: center;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: #596574;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  width: 100%;
-  margin-bottom: var(--space-md);
-}
-
-.waitlistDivider::after {
-  content: '';
-  flex: 1;
-  border-bottom: 1px solid var(--color-divider-global);
-  margin-left: var(--space-sm);
-}
-
-.waitlistForm {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-xs);
-  width: 100%;
-}
-
-.waitlistInput {
-  flex: 1;
-  min-width: 0;
-  background-color: var(--color-card-surface);
-  border: 1px solid var(--color-divider-global);
-  border-radius: var(--radius-md);
-  color: var(--color-primary-ink);
-  padding: 12px var(--space-sm);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  transition: border-color var(--duration-fast) ease-out, box-shadow var(--duration-fast) ease-out;
-}
-
-.waitlistInput:focus {
-  outline: none;
-  border-color: var(--color-primary-ink);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
-}
-
-.waitlistInput::placeholder {
-  color: var(--color-system-gray);
-}
-
-.waitlistButton {
-  background-color: #E9A83B;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  color: #1C2024;
-  padding: 12px var(--space-md);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color var(--duration-fast) ease-out, border-color var(--duration-fast) ease-out, color var(--duration-fast) ease-out, transform var(--duration-fast) ease-out;
-}
-
-.waitlistButton:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-}
-
-.waitlistButton:active {
-  transform: translateY(0);
-}
-
 @media (max-width: 768px) {
-  .waitlistForm {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-xs);
-  }
-  .waitlistButton {
-    text-align: center;
-  }
-}
-
-.waitlistSuccess {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  width: 100%;
-  padding: 16px;
-  background-color: var(--color-context-surface);
-  border: 1px solid var(--color-context-label);
-  border-radius: var(--radius-md);
-  color: var(--color-context-label);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 600;
-  animation: fadeIn var(--duration-fast) ease-out;
-  line-height: 1.5;
-}
-
-.waitlistInput:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.waitlistButton:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  transform: none;
 }
 
 @media (max-width: 768px) { .previewHeader { align-items: center; text-align: center; margin-top: 15vh; } .ctaWrapper { align-items: center; width: 100%; } }
 
-
-.waitlistDivider::before { content: ''; flex: 1; border-bottom: 1px solid var(--color-divider-global); margin-right: var(--space-sm); }
-
 @media (max-width: 768px) { .header { text-align: center; } }
 
 @media (max-width: 768px) { .mobileHiddenHeader { display: none; } }
-
-
 

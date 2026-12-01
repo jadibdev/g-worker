@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   mockDownloadFile: vi.fn().mockResolvedValue(Buffer.from('mock resume content')),
   mockUploadFile: vi.fn().mockResolvedValue({ success: true }),
   mockDeleteFile: vi.fn().mockResolvedValue(true),
-  mockGetClient: vi.fn().mockResolvedValue({ id: 'user_123', status: 'pending_approval', cabinet: [] }),
+  mockGetClient: vi.fn().mockResolvedValue({ id: 'user_123', status: 'approved', cabinet: [] }),
   mockAddFileToRegistry: vi.fn().mockResolvedValue(true),
   mockGetFilesFromRegistry: vi.fn().mockResolvedValue([])
 }));
@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/headers', () => ({
   cookies: vi.fn().mockResolvedValue({
     get: vi.fn().mockImplementation((name) => {
-      if (name === '__session') return { value: 'admin_cookie' };
+      if (name === '__session') return { value: 'user_cookie' };
       return null;
     }),
     set: vi.fn(),
@@ -37,12 +37,6 @@ vi.mock('next/cache', () => ({
 
 // 2. Mock Session library
 vi.mock('@/lib/session', () => ({
-  verifySession: vi.fn((val) => {
-    if (val === 'admin_cookie') return 'admin';
-    if (val === 'user_cookie') return 'user_123';
-    return null;
-  }),
-  signSession: vi.fn((val) => val + '_signed'),
   getUserId: vi.fn().mockResolvedValue('user_123')
 }));
 
@@ -118,7 +112,6 @@ vi.mock('@plaintextops/adk', () => {
 import { 
   submitContextRule, 
   submitCorrectionRule, 
-  approveClient,
   getClientData,
   getMetadata
 } from '../src/app/actions';
@@ -228,20 +221,6 @@ describe('Dashboard Server Actions', () => {
       expect(mocks.mockSaveClient).toHaveBeenCalledWith('user_123', expect.objectContaining({
         learnedRules: expect.arrayContaining([
           expect.objectContaining({ rule: 'Generalized rule text.', source: 'correction_loop' })
-        ])
-      }));
-    });
-  });
-
-  describe('approveClient', () => {
-    it('saves rules and updates client status to approved if admin session is valid', async () => {
-      await approveClient('user_123', ['Seed Rule 1', 'Seed Rule 2']);
-
-      expect(mocks.mockSaveClient).toHaveBeenCalledWith('user_123', expect.objectContaining({
-        status: 'approved',
-        learnedRules: expect.arrayContaining([
-          expect.objectContaining({ rule: 'Seed Rule 1', source: 'admin-seed' }),
-          expect.objectContaining({ rule: 'Seed Rule 2', source: 'admin-seed' })
         ])
       }));
     });
