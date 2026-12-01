@@ -3,6 +3,9 @@ import { loadConfig, ConfigError } from '../src/config.ts';
 
 /** A minimal valid env relying on the defaults (Gemini provider, local blobs). */
 const baseEnv = {
+  APP_URL: 'http://localhost:3000',
+  SESSION_SECRET: 's'.repeat(32),
+  ALLOWED_EMAILS: 'owner@example.com',
   DATABASE_URL: 'postgres://gworker:gworker@localhost:5432/gworker',
   TOKEN_ENCRYPTION_KEY: 'cd'.repeat(32),
   GOOGLE_CLIENT_ID: 'client-id',
@@ -46,7 +49,13 @@ describe('loadConfig', () => {
     it('accepts a minimal env', () => {
       const config = loadConfig(baseEnv);
 
-      expect(config.google).toEqual({ clientId: 'client-id', clientSecret: 'client-secret', redirectUri: undefined });
+      expect(config.google).toEqual({
+        clientId: 'client-id',
+        clientSecret: 'client-secret',
+        redirectUri: 'http://localhost:3000/api/auth/callback',
+      });
+      expect(config.appUrl).toBe('http://localhost:3000');
+      expect(config.sessionSecret).toBe('s'.repeat(32));
       expect(config.sync.pubsubTopic).toBe('projects/my-project/topics/gmail');
       expect(config.worker.apiKey).toBe('worker-key');
     });
@@ -58,7 +67,7 @@ describe('loadConfig', () => {
       expect(config.ai.provider).toBe('google');
       expect(config.blob).toEqual({ driver: 'local', localDir: './data/blobs' });
       expect(config.sync.intervalSeconds).toBe(60);
-      expect(config.allowedEmails).toEqual([]);
+      expect(config.allowedEmails).toEqual(['owner@example.com']);
     });
 
     it('accepts the spec §4 variables without any GCP ones', () => {
@@ -123,6 +132,19 @@ describe('loadConfig', () => {
       });
     });
 
+    it('derives the OAuth redirect from APP_URL, ignoring a trailing slash', () => {
+      const config = loadConfig({ ...baseEnv, APP_URL: 'https://gworker.example.com/' });
+
+      expect(config.appUrl).toBe('https://gworker.example.com');
+      expect(config.google.redirectUri).toBe('https://gworker.example.com/api/auth/callback');
+    });
+
+    it('ignores the removed GOOGLE_REDIRECT_URI', () => {
+      const config = loadConfig({ ...baseEnv, GOOGLE_REDIRECT_URI: 'https://elsewhere.example.com/cb' });
+
+      expect(config.google.redirectUri).toBe('http://localhost:3000/api/auth/callback');
+    });
+
     it('treats empty values (FOO= in a .env file) as unset', () => {
       const config = loadConfig({ ...baseEnv, SYNC_INTERVAL_SECONDS: '', WORKER_API_KEY: '  ' });
 
@@ -132,6 +154,32 @@ describe('loadConfig', () => {
   });
 
   describe('missing required variables', () => {
+    it('requires APP_URL, SESSION_SECRET and ALLOWED_EMAILS', () => {
+      const { APP_URL: _u, SESSION_SECRET: _s, ALLOWED_EMAILS: _a, ...env } = baseEnv;
+      const error = captureError(env);
+
+      expect(error.issues).toEqual([
+        'APP_URL: is required',
+        'SESSION_SECRET: is required (32+ random characters)',
+        'ALLOWED_EMAILS: is required: the comma-separated emails allowed to connect to this instance',
+      ]);
+    });
+
+    it('treats an empty ALLOWED_EMAILS (or one of only commas) as missing', () => {
+      expect(captureError({ ...baseEnv, ALLOWED_EMAILS: '' }).issues).toEqual([
+        'ALLOWED_EMAILS: is required: the comma-separated emails allowed to connect to this instance',
+      ]);
+      expect(captureError({ ...baseEnv, ALLOWED_EMAILS: ' , ,' }).issues).toEqual([
+        'ALLOWED_EMAILS: must list at least one email address',
+      ]);
+    });
+
+    it('rejects a SESSION_SECRET shorter than 32 characters', () => {
+      const error = captureError({ ...baseEnv, SESSION_SECRET: 'short' });
+
+      expect(error.issues).toEqual(['SESSION_SECRET: must be at least 32 characters']);
+    });
+
     it('reports a missing GOOGLE_CLIENT_SECRET', () => {
       const { GOOGLE_CLIENT_SECRET: _omit, ...env } = baseEnv;
       const error = captureError(env);
@@ -215,16 +263,17 @@ describe('loadConfig', () => {
       });
 
       expect(error.message.split('\n')).toEqual([
-        'Invalid configuration (7 problems):',
+        'Invalid configuration (8 problems):',
         '  - APP_URL: must be a URL, e.g. http://localhost:3000',
         '  - DATABASE_URL: is required',
+        '  - SESSION_SECRET: is required (32+ random characters)',
         '  - TOKEN_ENCRYPTION_KEY: must be 32 bytes as 64 hex characters',
         '  - GOOGLE_CLIENT_SECRET: is required',
         '  - ALLOWED_EMAILS.1: must be a comma-separated list of email addresses',
         '  - BLOB_DRIVER: must be local or s3',
         '  - SYNC_INTERVAL_SECONDS: must be greater than 0',
       ]);
-      expect(error.issues).toHaveLength(7);
+      expect(error.issues).toHaveLength(8);
     });
 
     it('uses the singular for a single problem', () => {

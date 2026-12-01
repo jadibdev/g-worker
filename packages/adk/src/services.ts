@@ -5,7 +5,7 @@
  * Kept apart from the main `index.js` entry so plain-JS consumers of the main
  * entry (evals, one-off scripts) still run on Node without TypeScript support.
  */
-export { loadConfig, ConfigError } from './config.ts';
+export { loadConfig, ConfigError, isEmailAllowed } from './config.ts';
 export type { AppConfig, AIProvider } from './config.ts';
 export { createServices, createLazyServices } from './container.ts';
 export type { Services, LazyServices } from './container.ts';

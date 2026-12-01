@@ -11,6 +11,9 @@ const config = loadConfig({
   // Nothing listens here: postgres.js only connects on the first query.
   DATABASE_URL: 'postgres://gworker:gworker@127.0.0.1:1/gworker',
   TOKEN_ENCRYPTION_KEY: 'ab'.repeat(32),
+  APP_URL: 'http://localhost:3000',
+  SESSION_SECRET: 's'.repeat(32),
+  ALLOWED_EMAILS: 'owner@example.com',
   GOOGLE_CLIENT_ID: 'id',
   GOOGLE_CLIENT_SECRET: 'secret',
   AI_PROVIDER: 'anthropic',
@@ -46,6 +49,9 @@ describe('createServices', () => {
       loadConfig({
         DATABASE_URL: 'postgres://gworker:gworker@127.0.0.1:1/gworker',
         TOKEN_ENCRYPTION_KEY: 'ab'.repeat(32),
+        APP_URL: 'http://localhost:3000',
+        SESSION_SECRET: 's'.repeat(32),
+        ALLOWED_EMAILS: 'owner@example.com',
         GOOGLE_CLIENT_ID: 'id',
         GOOGLE_CLIENT_SECRET: 'secret',
               AI_API_KEY: 'cfg-key',

@@ -12,7 +12,8 @@ import { z } from 'zod';
  *   - P3 (done): Cabinet on BLOB_DRIVER; GCS gone.
  *   - P4 (done): AI_API_KEY (except openai-compatible) + AI_MODEL_FAST/SMART required; Vertex gone.
  *   - P5 (done): PUBSUB_PUSH_SA_EMAIL + WEBHOOK_AUDIENCE required when GMAIL_PUBSUB_TOPIC is set.
- *   - P6: ALLOWED_EMAILS and SESSION_SECRET (32+ bytes) required; APP_URL replaces GOOGLE_REDIRECT_URI.
+ *   - P6 (done): APP_URL, SESSION_SECRET (32+ characters) and ALLOWED_EMAILS required;
+ *     the OAuth redirect URI is derived from APP_URL (GOOGLE_REDIRECT_URI removed).
  */
 
 export class ConfigError extends Error {
@@ -29,30 +30,39 @@ export class ConfigError extends Error {
 }
 
 const requiredString = z.string({ error: 'is required' }).min(1, { error: 'is required' });
+/** 'is required' when the variable is unset, `message` when it is set but invalid. */
+const requiredOr = (message: string) => (issue: { input?: unknown }) =>
+  issue.input === undefined ? 'is required' : message;
 const optionalString = z.string().optional();
 
+/** Comma-separated, trimmed, lowercased; at least one address. */
 const emailList = z
-  .string()
-  .optional()
-  .transform((v) => (v ? v.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean) : []))
-  .pipe(z.array(z.email({ error: 'must be a comma-separated list of email addresses' })));
+  .string({ error: 'is required: the comma-separated emails allowed to connect to this instance' })
+  .transform((v) => v.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean))
+  .pipe(
+    z
+      .array(z.email({ error: 'must be a comma-separated list of email addresses' }))
+      .min(1, { error: 'must list at least one email address' }),
+  );
 
 const envSchema = z.object({
   NODE_ENV: z.string().default('development'),
   PORT: z.coerce.number({ error: 'must be a number' }).int().positive().optional(),
 
   // --- Required (spec §4) ---
-  APP_URL: z.url({ error: 'must be a URL, e.g. http://localhost:3000' }).optional(),
+  APP_URL: z.url({ error: requiredOr('must be a URL, e.g. http://localhost:3000') }),
   DATABASE_URL: z
     .string({ error: 'is required' })
     .regex(/^postgres(ql)?:\/\//, { error: 'must be a postgres:// URL' }),
-  SESSION_SECRET: optionalString, // TODO(P6): required, 32+ bytes
+  SESSION_SECRET: z
+    .string({ error: 'is required (32+ random characters)' })
+    .min(32, { error: 'must be at least 32 characters' }),
   TOKEN_ENCRYPTION_KEY: z
     .string({ error: 'is required' })
     .regex(/^[0-9a-fA-F]{64}$/, { error: 'must be 32 bytes as 64 hex characters' }),
   GOOGLE_CLIENT_ID: requiredString,
   GOOGLE_CLIENT_SECRET: requiredString,
-  ALLOWED_EMAILS: emailList, // TODO(P6): required, non-empty
+  ALLOWED_EMAILS: emailList,
 
   // --- Model (BYOK) ---
   AI_PROVIDER: z
@@ -88,10 +98,6 @@ const envSchema = z.object({
   // --- Worker ---
   WORKER_API_KEY: optionalString,
   WORKER_URL: z.url({ error: 'must be a URL' }).optional(),
-
-  // --- Deprecated (accepted during the transition only) ---
-  /** @deprecated OAuth redirect; P6 derives it from APP_URL. */
-  GOOGLE_REDIRECT_URI: optionalString,
 });
 
 type Env = z.infer<typeof envSchema>;
@@ -101,13 +107,17 @@ export type AIProvider = Env['AI_PROVIDER'];
 export interface AppConfig {
   nodeEnv: Env['NODE_ENV'];
   port?: number;
-  appUrl?: string;
+  /** Public base URL of the dashboard, without a trailing slash. */
+  appUrl: string;
   databaseUrl: string;
-  sessionSecret?: string;
+  /** HMAC key for the session cookie (32+ characters). */
+  sessionSecret: string;
   /** 32 bytes as 64 hex characters; encrypts OAuth refresh tokens at rest. */
   tokenEncryptionKey: string;
+  /** Lowercased; the only accounts the OAuth callback accepts. Never empty. */
   allowedEmails: string[];
-  google: { clientId: string; clientSecret: string; redirectUri?: string };
+  /** `redirectUri` is `${appUrl}/api/auth/callback`. */
+  google: { clientId: string; clientSecret: string; redirectUri: string };
   ai: {
     provider: AIProvider;
     apiKey?: string;
@@ -172,7 +182,7 @@ function toConfig(env: Env): AppConfig {
   return {
     nodeEnv: env.NODE_ENV,
     port: env.PORT,
-    appUrl: env.APP_URL,
+    appUrl: env.APP_URL.replace(/\/+$/, ''),
     databaseUrl: env.DATABASE_URL,
     sessionSecret: env.SESSION_SECRET,
     tokenEncryptionKey: env.TOKEN_ENCRYPTION_KEY,
@@ -180,7 +190,7 @@ function toConfig(env: Env): AppConfig {
     google: {
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
-      redirectUri: env.GOOGLE_REDIRECT_URI,
+      redirectUri: `${env.APP_URL.replace(/\/+$/, '')}/api/auth/callback`,
     },
     ai: {
       provider: env.AI_PROVIDER,
@@ -211,6 +221,12 @@ function toConfig(env: Env): AppConfig {
     },
     worker: { apiKey: env.WORKER_API_KEY, url: env.WORKER_URL },
   };
+}
+
+/** True when `email` (any case, surrounding spaces ignored) is in `allowedEmails`. */
+export function isEmailAllowed(allowedEmails: readonly string[], email: string | null | undefined): boolean {
+  if (!email) return false;
+  return allowedEmails.includes(email.trim().toLowerCase());
 }
 
 /**
