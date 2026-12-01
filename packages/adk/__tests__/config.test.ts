@@ -11,6 +11,8 @@ const baseEnv = {
   AI_MODEL_FAST: 'gemini-flash',
   AI_MODEL_SMART: 'gemini-pro',
   GMAIL_PUBSUB_TOPIC: 'projects/my-project/topics/gmail',
+  PUBSUB_PUSH_SA_EMAIL: 'push@my-project.iam.gserviceaccount.com',
+  WEBHOOK_AUDIENCE: 'https://worker.example.com/webhook',
   WORKER_API_KEY: 'worker-key',
 };
 
@@ -168,6 +170,26 @@ describe('loadConfig', () => {
         'S3_ACCESS_KEY_ID: is required when BLOB_DRIVER=s3',
         'S3_SECRET_ACCESS_KEY: is required when BLOB_DRIVER=s3',
       ]);
+    });
+
+    it('requires PUBSUB_PUSH_SA_EMAIL and WEBHOOK_AUDIENCE when GMAIL_PUBSUB_TOPIC is set', () => {
+      const error = captureError({ ...ossEnv, GMAIL_PUBSUB_TOPIC: 'projects/p/topics/gmail' });
+
+      expect(error.issues).toEqual([
+        'PUBSUB_PUSH_SA_EMAIL: is required when GMAIL_PUBSUB_TOPIC is set',
+        'WEBHOOK_AUDIENCE: is required when GMAIL_PUBSUB_TOPIC is set',
+      ]);
+    });
+
+    it('needs neither push variable in poll-only mode (no GMAIL_PUBSUB_TOPIC)', () => {
+      const config = loadConfig(ossEnv);
+
+      expect(config.sync).toEqual({
+        intervalSeconds: 60,
+        pubsubTopic: undefined,
+        pubsubPushServiceAccount: undefined,
+        webhookAudience: undefined,
+      });
     });
 
     it('requires AI_BASE_URL for openai-compatible providers', () => {

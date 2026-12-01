@@ -11,7 +11,7 @@ import { z } from 'zod';
  *   - P2 (done): DATABASE_URL and TOKEN_ENCRYPTION_KEY required; Firestore gone.
  *   - P3 (done): Cabinet on BLOB_DRIVER; GCS gone.
  *   - P4 (done): AI_API_KEY (except openai-compatible) + AI_MODEL_FAST/SMART required; Vertex gone.
- *   - P5: PUBSUB_PUSH_SA_EMAIL + WEBHOOK_AUDIENCE required when GMAIL_PUBSUB_TOPIC is set.
+ *   - P5 (done): PUBSUB_PUSH_SA_EMAIL + WEBHOOK_AUDIENCE required when GMAIL_PUBSUB_TOPIC is set.
  *   - P6: ALLOWED_EMAILS and SESSION_SECRET (32+ bytes) required; APP_URL replaces GOOGLE_REDIRECT_URI.
  */
 
@@ -158,7 +158,13 @@ function crossFieldIssues(env: Record<string, string | undefined>): string[] {
     }
   }
 
-  // TODO(P5): require PUBSUB_PUSH_SA_EMAIL and WEBHOOK_AUDIENCE when GMAIL_PUBSUB_TOPIC is set.
+  // Push mode (spec §6.2): the webhook verifies the Google-signed OIDC token
+  // against both values and fails closed, so it can't run without them.
+  if (env.GMAIL_PUBSUB_TOPIC) {
+    for (const key of ['PUBSUB_PUSH_SA_EMAIL', 'WEBHOOK_AUDIENCE'] as const) {
+      if (!env[key]) issues.push(`${key}: is required when GMAIL_PUBSUB_TOPIC is set`);
+    }
+  }
   return issues;
 }
 
