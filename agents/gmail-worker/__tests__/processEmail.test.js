@@ -190,77 +190,7 @@ describe('gmail-worker - processEmail integration tests', () => {
     expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
   });
 
-    describe('Launch Gates - "Three Allowlists" Sync & Status Authorization', () => {
-    it('strictly ignores email processing if client.status is pending_approval', async () => {
-      const emailData = {
-        id: 'msg_pending_user',
-        threadId: 'thread_pending',
-        snippet: 'Inquiry from lead',
-        payload: {
-          headers: [
-            { name: 'Subject', value: 'Lead Inquiry' },
-            { name: 'From', value: 'lead@example.com' }
-          ]
-        }
-      };
-
-      const pendingClient = {
-        id: 'user_pending',
-        email: 'pending@example.com',
-        refreshToken: 'valid_refresh_token',
-        status: 'pending_approval',
-        workerActive: true,
-        draftsCreated: 0,
-        processedMessageIds: []
-      };
-
-      await expect(processEmail(emailData, pendingClient, mockDeps)).resolves.not.toThrow();
-
-      expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
-      expect(mockStore.acquireMessageLock).not.toHaveBeenCalled();
-      expect(mockStore.addActivity).not.toHaveBeenCalled();
-    });
-
-    it('strictly ignores email processing if client.status is rejected or undefined', async () => {
-      const emailData = {
-        id: 'msg_rejected_user',
-        threadId: 'thread_rejected',
-        snippet: 'Inquiry',
-        payload: {
-          headers: [
-            { name: 'Subject', value: 'Inquiry' },
-            { name: 'From', value: 'lead@example.com' }
-          ]
-        }
-      };
-
-      const rejectedClient = {
-        id: 'user_rejected',
-        email: 'rejected@example.com',
-        refreshToken: 'token123',
-        status: 'rejected',
-        workerActive: true,
-        draftsCreated: 0
-      };
-
-      await processEmail(emailData, rejectedClient, mockDeps);
-      expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
-
-      const unapprovedClient = {
-        id: 'user_no_status',
-        email: 'nostatus@example.com',
-        refreshToken: 'token123',
-        workerActive: true,
-        draftsCreated: 0
-      };
-
-      await processEmail(emailData, unapprovedClient, mockDeps);
-      expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
-    });
-
+    describe('Admission (ALLOWED_EMAILS + listActiveClients; no gate in processEmail)', () => {
     it('processes email normally when client.status is approved', async () => {
       const emailData = {
         id: 'msg_approved_user',
@@ -304,137 +234,60 @@ describe('gmail-worker - processEmail integration tests', () => {
     });
   });
 
-  describe('Trial Expiration State', () => {
-    it('safely halts processing without throwing errors when draftsCreated >= 50', async () => {
-      const emailData = {
-        id: 'msg_trial_50',
-        threadId: 'thread_trial_50',
-        snippet: 'Inquiry from lead',
-        payload: {
-          headers: [
-            { name: 'Subject', value: 'Lead Inquiry' },
-            { name: 'From', value: 'lead@example.com' }
-          ]
-        }
-      };
-
-      const expiredClient = {
-        id: 'user_trial_expired',
-        email: 'trial@example.com',
-        refreshToken: 'valid_refresh_token',
-        status: 'approved',
-        workerActive: true,
-        draftsCreated: 50,
-        processedMessageIds: []
-      };
-
-      // Must safely halt and not throw
-      await expect(processEmail(emailData, expiredClient, mockDeps)).resolves.not.toThrow();
-
-      expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
-      expect(mockStore.acquireMessageLock).not.toHaveBeenCalled();
-      expect(mockStore.addActivity).not.toHaveBeenCalled();
+  describe('No trial limit', () => {
+    const leadEmail = (id) => ({
+      id: `msg_${id}`,
+      threadId: `thread_${id}`,
+      snippet: 'Inquiry from lead',
+      payload: {
+        headers: [
+          { name: 'Subject', value: 'Lead Inquiry' },
+          { name: 'From', value: 'lead@example.com' }
+        ]
+      }
     });
 
-    it('safely halts processing without throwing errors when draftsCreated > 50 (e.g. 75)', async () => {
-      const emailData = {
-        id: 'msg_trial_75',
-        threadId: 'thread_trial_75',
-        snippet: 'Inquiry from lead',
-        payload: {
-          headers: [
-            { name: 'Subject', value: 'Lead Inquiry' },
-            { name: 'From', value: 'lead@example.com' }
-          ]
-        }
-      };
-
-      const expiredClient = {
-        id: 'user_trial_expired_75',
-        email: 'trial75@example.com',
-        refreshToken: 'valid_refresh_token',
-        status: 'approved',
-        workerActive: true,
-        draftsCreated: 750,
-        processedMessageIds: []
-      };
-
-      await expect(processEmail(emailData, expiredClient, mockDeps)).resolves.not.toThrow();
-
-      expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
-    });
-
-    it('safely halts processing without throwing errors when trialStartedAt is older than 14 days', async () => {
-      const emailData = {
-        id: 'msg_trial_days_expired',
-        threadId: 'thread_trial_days_expired',
-        snippet: 'Inquiry from lead',
-        payload: {
-          headers: [
-            { name: 'Subject', value: 'Lead Inquiry' },
-            { name: 'From', value: 'lead@example.com' }
-          ]
-        }
-      };
-
-      const fifteenDaysAgo = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString();
-      const expiredClient = {
-        id: 'user_trial_days_expired',
-        email: 'trialdays@example.com',
-        refreshToken: 'valid_refresh_token',
-        status: 'approved',
-        workerActive: true,
-        draftsCreated: 10,
-        trialStartedAt: fifteenDaysAgo,
-        processedMessageIds: []
-      };
-
-      await expect(processEmail(emailData, expiredClient, mockDeps)).resolves.not.toThrow();
-
-      expect(mockGemini.draftEmailWithContext).not.toHaveBeenCalled();
-      expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
-    });
-
-    it('proceeds with processing when draftsCreated is below 50 (e.g. 49) within trial period', async () => {
-      const emailData = {
-        id: 'msg_trial_49',
-        threadId: 'thread_trial_49',
-        snippet: 'Inquiry from lead',
-        payload: {
-          headers: [
-            { name: 'Subject', value: 'Lead Inquiry' },
-            { name: 'From', value: 'lead@example.com' }
-          ]
-        }
-      };
-
-      const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
-      const validClient = {
-        id: 'user_trial_valid_49',
-        email: 'trial49@example.com',
-        refreshToken: 'valid_refresh_token',
-        status: 'approved',
-        workerActive: true,
-        draftsCreated: 49,
-        trialStartedAt: twoDaysAgo,
-        processedMessageIds: []
-      };
-
+    beforeEach(() => {
       mockGemini.triageEmail = vi.fn().mockResolvedValue({
         category: 'LEAD',
         isActionable: true,
         priority: 'HIGH',
         senderIntent: 'Interested in services'
       });
-      mockGemini.evaluateDraft = vi.fn().mockResolvedValue({
-        cleared: true
-      });
+      mockGemini.evaluateDraft = vi.fn().mockResolvedValue({ cleared: true });
+    });
 
-      await processEmail(emailData, validClient, mockDeps);
+    it.each([50, 750])('still drafts for an approved client with draftsCreated = %i', async (draftsCreated) => {
+      const client = {
+        id: `user_drafts_${draftsCreated}`,
+        email: `drafts${draftsCreated}@example.com`,
+        refreshToken: 'valid_refresh_token',
+        status: 'approved',
+        workerActive: true,
+        draftsCreated,
+        processedMessageIds: []
+      };
+
+      await processEmail(leadEmail(`drafts_${draftsCreated}`), client, mockDeps);
 
       expect(mockGemini.draftEmailWithContext).toHaveBeenCalledTimes(1);
+      expect(mockGmail.users.drafts.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores a legacy trialStartedAt older than 14 days', async () => {
+      const client = {
+        id: 'user_old_trial_field',
+        email: 'old@example.com',
+        refreshToken: 'valid_refresh_token',
+        status: 'approved',
+        workerActive: true,
+        draftsCreated: 10,
+        trialStartedAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
+        processedMessageIds: []
+      };
+
+      await processEmail(leadEmail('old_trial_field'), client, mockDeps);
+
       expect(mockGmail.users.drafts.create).toHaveBeenCalledTimes(1);
     });
   });

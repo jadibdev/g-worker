@@ -129,24 +129,8 @@ export async function processEmail(emailData, client, deps = {}) {
   const userId = client.id;
   const s = deps.store || store;
   
-  // --- STATUS CHECK (Launch Gate) ---
-  if ((client.status !== 'approved' && client.status !== 'hired')) {
-    console.log(`â­ï¸ Ignored (Client status is '${client.status}', required: 'approved' for ${userId})`);
-    return;
-  }
-  // -----------------------------------
-
-  // --- TRIAL LIMIT CHECK ---
-  const draftsCreated = client.draftsCreated || 0;
-  const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
-  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
-
-  const isTrialExpired = client.status !== 'hired' && (draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false));
-  if (isTrialExpired) {
-    console.log(`â­ï¸ Ignored (Trial Expired for ${userId})`);
-    return;
-  }
-  // -------------------------
+  // Admission is ALLOWED_EMAILS (checked at OAuth) plus the store's
+  // listActiveClients filter; there is no trial or approval gate here.
 
   // --- WORKER ACTIVE CHECK ---
   if (client.workerActive === false) {
@@ -566,24 +550,14 @@ function decisionReasonFor(action, analysis) {
 // ---------------------------------------------------------------------------
 
 /**
- * Whether the worker should sync this tenant at all: an approved or hired
- * client, worker switched on, trial not expired. `processEmail` checks the same
- * gates per message; this skips the Gmail calls for a tenant that would only
- * be ignored.
+ * Whether the worker should sync this tenant at all: only the user's worker
+ * toggle. Admission is ALLOWED_EMAILS at OAuth time, and `listActiveClients`
+ * only returns the 'approved' / 'hired' clients the callback writes; there is
+ * no trial or approval gate. `processEmail` checks the same toggle per message.
  */
 export function checkClient(client) {
-  if (client.status !== 'approved' && client.status !== 'hired') {
-    return { ok: false, reason: `status is '${client.status}'` };
-  }
   if (client.workerActive === false) {
     return { ok: false, reason: 'worker switched off' };
-  }
-  const draftsCreated = client.draftsCreated || 0;
-  const trialStartedAt = client.trialStartedAt ? new Date(client.trialStartedAt).getTime() : 0;
-  const daysPassed = trialStartedAt ? (Date.now() - trialStartedAt) / (1000 * 60 * 60 * 24) : 0;
-  const isTrialExpired = client.status !== 'hired' && (draftsCreated >= 50 || (trialStartedAt ? daysPassed > 14 : false));
-  if (isTrialExpired) {
-    return { ok: false, reason: 'trial expired' };
   }
   return { ok: true };
 }

@@ -5,21 +5,29 @@ const mocks = vi.hoisted(() => ({
   getTokensFromCode: vi.fn(),
   revokeToken: vi.fn(),
   getAuthUrl: vi.fn(),
-  runFullScan: vi.fn(),
   getClient: vi.fn(),
   saveClient: vi.fn(),
   updateWatchStatus: vi.fn(),
   watch: vi.fn(),
   fetch: vi.fn(),
+  profile: vi.fn(),
+  worker: vi.fn(),
+  config: {} as any,
 }));
+
+const baseConfig = () => ({
+  appUrl: 'http://localhost:3000',
+  sessionSecret: 'k'.repeat(40),
+  allowedEmails: ['owner@example.com', 'second@example.com'],
+  google: { clientId: 'id', clientSecret: 'secret', redirectUri: 'http://localhost:3000/api/auth/callback' },
+  sync: { intervalSeconds: 60 },
+  worker: { url: 'http://worker:8080', apiKey: 'worker-key' },
+});
 
 vi.mock('@/lib/services', () => ({
   services: {
-    config: {
-      appUrl: 'http://localhost:3000',
-      sessionSecret: 'k'.repeat(40),
-      allowedEmails: ['owner@example.com', 'second@example.com'],
-      google: { clientId: 'id', clientSecret: 'secret', redirectUri: 'http://localhost:3000/api/auth/callback' },
+    get config() {
+      return mocks.config;
     },
     store: { getClient: mocks.getClient, saveClient: mocks.saveClient, updateWatchStatus: mocks.updateWatchStatus },
     ai: {},
@@ -34,7 +42,6 @@ vi.mock('@plaintextops/adk', () => ({
     revokeToken: mocks.revokeToken,
     getClient: () => ({}),
   })),
-  InboxScanner: vi.fn().mockImplementation(() => ({ runFullScan: mocks.runFullScan })),
 }));
 
 // The real allow-list check, without loading the rest of the adk services entry.
@@ -63,18 +70,30 @@ function callbackRequest({ state, cookie, code = 'auth-code' }: { state?: string
 }
 
 function signedInAs(email: string) {
-  mocks.fetch.mockResolvedValue({ json: async () => ({ emailAddress: email }) });
+  mocks.profile.mockResolvedValue({ emailAddress: email });
+}
+
+/** The worker POSTs the callback made, as `{ url, headers, body }`. */
+function workerCalls() {
+  return mocks.fetch.mock.calls
+    .filter(([url]) => String(url).includes('/scan-onboarding'))
+    .map(([url, init]) => ({ url: String(url), headers: init.headers, body: JSON.parse(init.body) }));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.config = baseConfig();
   vi.stubGlobal('fetch', mocks.fetch);
+  mocks.fetch.mockImplementation(async (url: string) => {
+    if (String(url).includes('/scan-onboarding')) return mocks.worker(url);
+    return { json: async () => mocks.profile() };
+  });
+  mocks.worker.mockResolvedValue({ ok: true, status: 202 });
   mocks.getAuthUrl.mockImplementation(
     (_scopes: string[], state: string) => `https://accounts.google.com/o/oauth2/v2/auth?state=${state}`,
   );
   mocks.getTokensFromCode.mockResolvedValue({ access_token: 'at', refresh_token: 'rt' });
   mocks.getClient.mockResolvedValue(null);
-  mocks.runFullScan.mockResolvedValue(undefined);
   mocks.watch.mockResolvedValue({ data: { historyId: '1', expiration: '0' } });
   signedInAs('owner@example.com');
 });
@@ -160,14 +179,14 @@ describe('GET /api/auth/callback: ALLOWED_EMAILS', () => {
     expect(body).toContain('ALLOWED_EMAILS');
     expect(mocks.getClient).not.toHaveBeenCalled();
     expect(mocks.saveClient).not.toHaveBeenCalled();
-    expect(mocks.runFullScan).not.toHaveBeenCalled();
+    expect(workerCalls()).toEqual([]);
     expect(mocks.watch).not.toHaveBeenCalled();
     expect(mocks.revokeToken).toHaveBeenCalledWith('rt');
     expect(res.cookies.get('__session')).toBeUndefined();
   });
 
   it('rejects a profile with no email address', async () => {
-    mocks.fetch.mockResolvedValue({ json: async () => ({ error: { code: 401 } }) });
+    mocks.profile.mockResolvedValue({ error: { code: 401 } });
     const state = await issuedState();
 
     const res = await callback(callbackRequest({ state, cookie: state }));
@@ -214,5 +233,99 @@ describe('GET /api/auth/callback: ALLOWED_EMAILS', () => {
     await callback(callbackRequest({ state, cookie: state }));
 
     expect(mocks.saveClient).toHaveBeenCalledWith('owner@example.com', expect.objectContaining({ status: 'hired' }));
+  });
+});
+
+describe('GET /api/auth/callback: onboarding scan (F4)', () => {
+  it('asks the worker for the scan instead of running it in the web tier', async () => {
+    const state = await issuedState();
+
+    const res = await callback(callbackRequest({ state, cookie: state }));
+
+    expect(res.status).toBe(307);
+    expect(mocks.saveClient).toHaveBeenCalledWith('owner@example.com', { scanStatus: 'scanning', scanProgress: 0 });
+    expect(workerCalls()).toEqual([
+      {
+        url: 'http://worker:8080/scan-onboarding',
+        headers: expect.objectContaining({ 'x-api-key': 'worker-key', 'Content-Type': 'application/json' }),
+        body: { userId: 'owner@example.com' },
+      },
+    ]);
+  });
+
+  it.each([
+    ['the worker answers an error', () => mocks.worker.mockResolvedValue({ ok: false, status: 500 })],
+    ['the worker is unreachable', () => mocks.worker.mockRejectedValue(new Error('ECONNREFUSED'))],
+  ])('still logs the user in when %s, leaving a scanStatus the worker resumes', async (_name, setup) => {
+    setup();
+    const state = await issuedState();
+
+    const res = await callback(callbackRequest({ state, cookie: state }));
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toBe('http://localhost:3000/');
+    expect(verifySession(res.cookies.get('__session')!.value)).toBe('owner@example.com');
+    const scanWrites = mocks.saveClient.mock.calls.filter(([, data]) => 'scanStatus' in data);
+    expect(scanWrites).toEqual([['owner@example.com', { scanStatus: 'scanning', scanProgress: 0 }]]);
+  });
+
+  it('skips the request when WORKER_URL is not configured', async () => {
+    mocks.config.worker = {};
+    const state = await issuedState();
+
+    const res = await callback(callbackRequest({ state, cookie: state }));
+
+    expect(res.status).toBe(307);
+    expect(workerCalls()).toEqual([]);
+  });
+
+  it('does not request a scan for a client that already has business context', async () => {
+    mocks.getClient.mockResolvedValue({ status: 'approved', businessContext: { businessName: 'Oasis' } });
+    const state = await issuedState();
+
+    await callback(callbackRequest({ state, cookie: state }));
+
+    expect(workerCalls()).toEqual([]);
+    expect(mocks.saveClient).toHaveBeenCalledWith('owner@example.com', { scanStatus: 'complete' });
+  });
+});
+
+describe('GET /api/auth/callback: Gmail watch', () => {
+  it('makes no watch call in poll-only mode', async () => {
+    const state = await issuedState();
+
+    await callback(callbackRequest({ state, cookie: state }));
+
+    expect(mocks.watch).not.toHaveBeenCalled();
+    expect(mocks.updateWatchStatus).not.toHaveBeenCalled();
+  });
+
+  it('in push mode watches the configured topic and saves only the expiration, never historyId', async () => {
+    mocks.config.sync = { intervalSeconds: 60, pubsubTopic: 'projects/me/topics/gmail' };
+    mocks.watch.mockResolvedValue({ data: { historyId: '999999', expiration: '1800000000000' } });
+    const state = await issuedState();
+
+    await callback(callbackRequest({ state, cookie: state }));
+
+    expect(mocks.watch).toHaveBeenCalledWith({
+      userId: 'me',
+      requestBody: { labelIds: ['INBOX'], topicName: 'projects/me/topics/gmail' },
+    });
+    expect(mocks.saveClient).toHaveBeenCalledWith('owner@example.com', { watchExpiration: '1800000000000' });
+    expect(mocks.updateWatchStatus).not.toHaveBeenCalled();
+    for (const [, data] of mocks.saveClient.mock.calls) {
+      expect(data).not.toHaveProperty('historyId');
+    }
+  });
+
+  it('still logs the user in when the watch call fails', async () => {
+    mocks.config.sync = { intervalSeconds: 60, pubsubTopic: 'projects/me/topics/gmail' };
+    mocks.watch.mockRejectedValue(new Error('topic not found'));
+    const state = await issuedState();
+
+    const res = await callback(callbackRequest({ state, cookie: state }));
+
+    expect(res.status).toBe(307);
+    expect(res.cookies.get('__session')).toBeDefined();
   });
 });

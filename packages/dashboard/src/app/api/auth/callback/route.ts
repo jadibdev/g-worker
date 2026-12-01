@@ -1,10 +1,38 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { GoogleOAuthClient, InboxScanner } from '@plaintextops/adk';
+import { GoogleOAuthClient } from '@plaintextops/adk';
 import { isEmailAllowed } from '@plaintextops/adk/services';
 import { signSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 import { services } from '@/lib/services';
 import { OAUTH_STATE_COOKIE, clearedOAuthStateCookieOptions, isValidOAuthState } from '@/lib/oauthState';
 import { google } from 'googleapis';
+
+/** How long the callback waits for the worker to accept the onboarding scan (it answers 202 at once). */
+const ONBOARDING_REQUEST_TIMEOUT_MS = 3000;
+
+/**
+ * Asks the worker to run the onboarding inbox scan (F4: the web tier never
+ * runs long work itself). Never throws: a failure is logged, and the client is
+ * left at scanStatus 'scanning', which the worker's sync loop restarts on its
+ * next pass for this tenant.
+ */
+async function requestOnboardingScan(userId: string): Promise<void> {
+  const { url, apiKey } = services.config.worker;
+  if (!url || !apiKey) {
+    console.warn('[Auth] WORKER_URL / WORKER_API_KEY not set; the worker sync loop will start the onboarding scan.');
+    return;
+  }
+  try {
+    const res = await fetch(`${url.replace(/\/+$/, '')}/scan-onboarding`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
+      body: JSON.stringify({ userId }),
+      signal: AbortSignal.timeout(ONBOARDING_REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`worker answered ${res.status}`);
+  } catch (err: any) {
+    console.error(`[Auth] Could not start the onboarding scan for ${userId}: ${err?.message || err}. The worker sync loop will retry it.`);
+  }
+}
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -109,29 +137,32 @@ export async function GET(request: NextRequest) {
     });
 
     if (!hasContext) {
-      console.log(`[Auth] New user ${userId} detected. Triggering background scan...`);
-      const scanner = new InboxScanner(authClient, services.ai, store, userId);
-      scanner.runFullScan().catch(err => console.error(`[Background Scan Error] for ${userId}:`, err));
+      console.log(`[Auth] New user ${userId} detected. Asking the worker for the onboarding scan...`);
+      // Shown as in progress right away; also the state the worker resumes from if this request fails.
+      await store.saveClient(userId, { scanStatus: 'scanning', scanProgress: 0 });
+      await requestOnboardingScan(userId);
     } else {
       console.log(`[Auth] Existing user ${userId} re-authenticated. Skipping scan.`);
       // Clear any stuck scanning status just in case
       await store.saveClient(userId, { scanStatus: 'complete' });
     }
 
-    try {
-      console.log(`[Auth] Initializing/Renewing Pub/Sub watch for ${userId}...`);
-      const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
-      const watchRes = await gmail.users.watch({
-        userId: 'me',
-        requestBody: {
-          labelIds: ['INBOX'],
-          topicName: process.env.GMAIL_PUBSUB_TOPIC || 'projects/plaintextops/topics/gmail-notifications'
-        }
-      });
-      console.log(`[Auth] Successfully registered watch for ${userId}. History ID: ${watchRes.data.historyId}`);
-      await store.updateWatchStatus(userId, watchRes.data.historyId, watchRes.data.expiration);
-    } catch (err) {
-      console.error(`[Auth] Failed to register watch for ${userId}:`, err);
+    // Gmail push is optional (spec §6.2): register a watch only when a topic is configured.
+    // Only the expiration is saved. historyId belongs to the sync loop, and the watch's
+    // current historyId must never move it past messages that have not been synced.
+    const pubsubTopic = config.sync.pubsubTopic;
+    if (pubsubTopic) {
+      try {
+        const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+        const watchRes = await gmail.users.watch({
+          userId: 'me',
+          requestBody: { labelIds: ['INBOX'], topicName: pubsubTopic },
+        });
+        await store.saveClient(userId, { watchExpiration: watchRes.data.expiration });
+        console.log(`[Auth] Registered the Gmail watch for ${userId}.`);
+      } catch (err) {
+        console.error(`[Auth] Failed to register watch for ${userId}:`, err);
+      }
     }
 
     const response = redirectWithoutState('/');

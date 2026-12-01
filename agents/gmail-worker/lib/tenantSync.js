@@ -92,7 +92,7 @@ async function scanUnreadInbox(gmail, limit) {
  * @param {(client: object) => object} deps.gmailFor           Gmail API client for a tenant
  * @param {(email: object, client: object, deps: object) => Promise<unknown>} deps.processEmail
  * @param {(gmail, store, userId, client) => Promise<void>} deps.reconcileDrafts
- * @param {(client: object) => { ok: boolean, reason?: string }} deps.checkClient  status / trial / toggle gate
+ * @param {(client: object) => { ok: boolean, reason?: string }} deps.checkClient  per-tenant gate (the worker toggle)
  * @param {(gmail: object) => object} [deps.messageDeps]     extra deps passed to processEmail
  * @param {() => boolean} [deps.shouldStop]                   true once shutdown has begun
  * @param {(client: object, gmail: object) => void} [deps.onClientLoaded]  e.g. stuck-scan recovery

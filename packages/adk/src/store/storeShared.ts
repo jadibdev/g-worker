@@ -13,9 +13,9 @@ export const MAX_MESSAGE_RETRIES = 3;
 export const DEFAULT_MESSAGE_LEASE_MS = 5 * 60 * 1000;
 
 /**
- * Statuses `listActiveClients` returns. Admission is by ALLOWED_EMAILS now: the
- * OAuth callback marks every allowed account 'approved'. This and the worker's
- * status gate go once P5 has landed.
+ * Statuses `listActiveClients` returns: what the OAuth callback writes for an
+ * account in ALLOWED_EMAILS ('approved', or an existing 'hired'). This is the
+ * only status filter; the worker has no separate approval or trial gate.
  */
 export const ACTIVE_STATUSES = ['approved', 'hired'] as const;
 

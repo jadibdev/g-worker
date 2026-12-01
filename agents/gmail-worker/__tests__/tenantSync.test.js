@@ -145,10 +145,10 @@ describe('syncTenant (spec §6.2)', () => {
   });
 
   it('skips tenants that fail the client gate without calling Gmail', async () => {
-    await store.saveClient(USER, { status: 'pending_approval' });
+    await store.saveClient(USER, { workerActive: false });
     fake.deliver({ id: 'm1' });
 
-    expect(await sync()).toMatchObject({ status: 'skipped', reason: "status is 'pending_approval'" });
+    expect(await sync()).toMatchObject({ status: 'skipped', reason: 'worker switched off' });
     expect(fake.gmail.users.messages.list).not.toHaveBeenCalled();
     expect(fake.gmail.users.history.list).not.toHaveBeenCalled();
   });
@@ -298,5 +298,17 @@ describe('sync scheduler and graceful shutdown', () => {
     scheduler.start();
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
     await scheduler.stop();
+  });
+});
+
+describe('checkClient', () => {
+  it('admits an approved tenant past 50 drafts or an old trialStartedAt (no trial limit)', () => {
+    const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    expect(checkClient({ status: 'approved', workerActive: true, draftsCreated: 50 })).toEqual({ ok: true });
+    expect(checkClient({ status: 'approved', draftsCreated: 750, trialStartedAt: old })).toEqual({ ok: true });
+  });
+
+  it('only gates on the worker toggle', () => {
+    expect(checkClient({ status: 'approved', workerActive: false })).toEqual({ ok: false, reason: 'worker switched off' });
   });
 });
