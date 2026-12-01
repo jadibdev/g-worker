@@ -1,4 +1,4 @@
-export { GoogleOAuthClient } from './src/auth/oauthClient.js';
+export { GoogleOAuthClient, GMAIL_SCOPES } from './src/auth/oauthClient.js';
 export { InboxScanner } from './src/context/inboxScanner.js';
 export { PromptAssembler } from './src/context/promptAssembler.js';
 export { CorrectionProcessor } from './src/context/correctionProcessor.js';

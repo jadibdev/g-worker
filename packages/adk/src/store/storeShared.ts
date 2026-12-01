@@ -12,7 +12,11 @@ export const MAX_MESSAGE_RETRIES = 3;
 /** Default processing lease for `acquireMessageLock`. */
 export const DEFAULT_MESSAGE_LEASE_MS = 5 * 60 * 1000;
 
-/** Statuses `listActiveClients` returns (the approval gate; P6 replaces it with ALLOWED_EMAILS). */
+/**
+ * Statuses `listActiveClients` returns. Admission is by ALLOWED_EMAILS now: the
+ * OAuth callback marks every allowed account 'approved'. This and the worker's
+ * status gate go once P5 has landed.
+ */
 export const ACTIVE_STATUSES = ['approved', 'hired'] as const;
 
 export const ANALYTICS_FIELDS: readonly AnalyticsField[] = ['draftsCreated', 'draftsSent', 'emailsAnalyzed'];

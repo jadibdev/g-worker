@@ -1,22 +1,33 @@
 import { google } from 'googleapis';
 
+/**
+ * The only Google scopes G-worker requests (spec §6.1): `gmail.modify` reads
+ * messages and changes labels; `gmail.compose` creates drafts.
+ * (`gmail.readonly` is a subset of `gmail.modify`, so it is not requested.)
+ */
+export const GMAIL_SCOPES = Object.freeze([
+  'https://www.googleapis.com/auth/gmail.modify',
+  'https://www.googleapis.com/auth/gmail.compose',
+]);
+
 export class GoogleOAuthClient {
-  constructor() {
-    this.clientId = process.env.GOOGLE_CLIENT_ID;
-    this.clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-    // For local terminal testing, we use the "Out of Band" (oob) URI.
-    // For a real web app, this would be your server's callback URL.
-    this.redirectUri = process.env.GOOGLE_REDIRECT_URI || 'urn:ietf:wg:oauth:2.0:oob';
-    
+  /**
+   * @param {{ clientId?: string, clientSecret?: string, redirectUri?: string }} [options]
+   *   Usually `services.config.google`. Missing values fall back to the
+   *   environment (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and
+   *   `${APP_URL}/api/auth/callback`) for callers that only refresh tokens.
+   */
+  constructor(options = {}) {
+    this.clientId = options.clientId ?? process.env.GOOGLE_CLIENT_ID;
+    this.clientSecret = options.clientSecret ?? process.env.GOOGLE_CLIENT_SECRET;
+    const appUrl = process.env.APP_URL?.trim().replace(/\/+$/, '');
+    this.redirectUri = options.redirectUri ?? (appUrl ? `${appUrl}/api/auth/callback` : undefined);
+
     if (!this.clientId || !this.clientSecret) {
       throw new Error('Missing GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET in .env');
     }
 
-    this.SCOPES = [
-      'https://www.googleapis.com/auth/gmail.readonly',
-      'https://www.googleapis.com/auth/gmail.compose',
-      'https://www.googleapis.com/auth/gmail.modify'
-    ];
+    this.SCOPES = [...GMAIL_SCOPES];
 
     this.oauth2Client = new google.auth.OAuth2(
       this.clientId,
@@ -28,14 +39,29 @@ export class GoogleOAuthClient {
   /**
    * Generates the URL the user needs to click to authorize the app.
    * @param {string[]} scopes Array of Google API scopes
+   * @param {string} [state] The per-login CSRF nonce, echoed back to the callback
    * @returns {string} The authorization URL
    */
-  getAuthUrl(scopes) {
+  getAuthUrl(scopes = this.SCOPES, state) {
     return this.oauth2Client.generateAuthUrl({
       access_type: 'offline', // Requests a refresh token
       prompt: 'consent', // Forces the consent screen so we always get a refresh token
       scope: scopes,
+      ...(state ? { state } : {}),
     });
+  }
+
+  /**
+   * Best-effort revocation of a token we decided not to keep.
+   * @param {string | null | undefined} token A refresh or access token
+   */
+  async revokeToken(token) {
+    if (!token) return;
+    try {
+      await this.oauth2Client.revokeToken(token);
+    } catch (err) {
+      console.warn('[OAuth] Token revocation failed:', err?.message || err);
+    }
   }
 
   /**
