@@ -67,17 +67,3 @@ export interface AIClient {
   /** Fast tier, needs file input. Resolves `""` on failure or when unsupported. */
   ocrDocument(base64Data: string, mimeType: string): Promise<string>;
 }
-
-export interface EnrichResult {
-  businessName: string;
-  businessDescription: string;
-  industry: string;
-}
-
-/**
- * @deprecated `LeadEnricher.researchDomain` is cut by decision O3 (P6). Keep it
- * on the P4 client only until P6 has removed `LeadEnricher`.
- */
-export interface LegacyAIMethods {
-  researchDomain(prompt: string): Promise<EnrichResult>;
-}

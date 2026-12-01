@@ -1,5 +1,5 @@
 import type { AppConfig } from './config.ts';
-import type { AIClient, LegacyAIMethods } from './types/ai.ts';
+import type { AIClient } from './types/ai.ts';
 import type { CabinetFiles } from './types/blob.ts';
 import type { TransitionalStore } from './types/store.ts';
 import { BlobCabinet, createBlobStore } from './blob/index.ts';
@@ -22,7 +22,7 @@ export interface Services {
    * first access, so a process that never calls the model doesn't build
    * provider clients (or log the OCR capability check).
    */
-  readonly ai: AIClient & LegacyAIMethods;
+  readonly ai: AIClient;
 }
 
 /**
@@ -38,7 +38,7 @@ export function createServices(config: AppConfig): Services {
 
   const cabinet: CabinetFiles = new BlobCabinet(createBlobStore(config.blob));
 
-  let ai: (AIClient & LegacyAIMethods) | undefined;
+  let ai: AIClient | undefined;
 
   return {
     config,

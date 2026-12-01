@@ -377,15 +377,4 @@ export class MemoryStore implements TransitionalStore {
   async listClients(): Promise<ClientRow[]> {
     return [...this.#tenants.values()].map((tn) => this.#toClient(tn));
   }
-
-  async getPendingClients(): Promise<ClientRow[]> {
-    return [...this.#tenants.values()].filter((tn) => tn.row.status === 'pending_approval').map((tn) => this.#toClient(tn));
-  }
-
-  async getClientByStripeCustomerId(customerId: string): Promise<ClientRow | null> {
-    const tenant = [...this.#tenants.values()].find(
-      (tn) => (tn.row.extra as Row | undefined)?.stripeCustomerId === customerId,
-    );
-    return tenant ? this.#toClient(tenant) : null;
-  }
 }

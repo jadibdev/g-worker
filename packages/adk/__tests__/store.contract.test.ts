@@ -111,10 +111,10 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
         businessContext: { businessName: 'Oasis', industry: 'HVAC' },
         learnedRules: ['Always sign as Sam'],
         cabinet: ['file_1'],
-        trialStartedAt: '2026-01-01T00:00:00.000Z',
-        stripeCustomerId: 'cus_1',
+        importedAt: '2026-01-01T00:00:00.000Z',
+        externalRef: 'ref_1',
       });
-      await store.saveClient('a@x.com', { tone: 'Formal', scanStatus: 'complete', upgradeRequested: true });
+      await store.saveClient('a@x.com', { tone: 'Formal', scanStatus: 'complete', onboardingSeen: true });
 
       const client = await store.getClientMeta('a@x.com');
       expect(client).toMatchObject({
@@ -125,9 +125,9 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
         businessContext: { businessName: 'Oasis', industry: 'HVAC' },
         learnedRules: ['Always sign as Sam'],
         cabinet: ['file_1'],
-        trialStartedAt: '2026-01-01T00:00:00.000Z',
-        stripeCustomerId: 'cus_1',
-        upgradeRequested: true,
+        importedAt: '2026-01-01T00:00:00.000Z',
+        externalRef: 'ref_1',
+        onboardingSeen: true,
       });
     });
 
@@ -559,13 +559,10 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
       expect(ids).toEqual(['none@x.com', 'soon@x.com']);
     });
 
-    it('getPendingClients, getClientByStripeCustomerId and listClients', async () => {
-      await store.saveClient('p@x.com', { status: 'pending_approval', emailRequest: 'p@x.com' });
-      await approved('s@x.com', { stripeCustomerId: 'cus_9' });
+    it('listClients returns every client', async () => {
+      await store.saveClient('p@x.com', { status: 'paused' });
+      await approved('s@x.com');
 
-      expect((await store.getPendingClients()).map((c) => c.id)).toEqual(['p@x.com']);
-      expect((await store.getClientByStripeCustomerId('cus_9'))!.id).toBe('s@x.com');
-      expect(await store.getClientByStripeCustomerId('cus_none')).toBeNull();
       expect((await store.listClients()).map((c) => c.id).sort()).toEqual(['p@x.com', 's@x.com']);
     });
   });

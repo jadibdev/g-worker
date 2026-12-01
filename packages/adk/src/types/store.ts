@@ -184,10 +184,6 @@ export interface LegacyStoreMethods {
   getClientsForWatchRenewal(thresholdMs?: number): Promise<ClientRow[]>;
   deleteClient(userId: string): Promise<void>;
   listClients(): Promise<ClientRow[]>;
-  /** Admin approval gate; deleted in P6. */
-  getPendingClients(): Promise<ClientRow[]>;
-  /** Stripe; deleted in P6. Reads `stripeCustomerId` from the row's `extra`. */
-  getClientByStripeCustomerId(customerId: string): Promise<ClientRow | null>;
 }
 
 /** What `createServices` returns as `store` until P5/P6 migrate the last legacy callers. */

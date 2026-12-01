@@ -434,15 +434,4 @@ export class PgStore implements TransitionalStore {
   async listClients(): Promise<ClientRow[]> {
     return (await this.#clientSelect()).map((r) => this.#toClient(r));
   }
-
-  async getPendingClients(): Promise<ClientRow[]> {
-    return (await this.#clientSelect().where(eq(t.clients.status, 'pending_approval'))).map((r) => this.#toClient(r));
-  }
-
-  async getClientByStripeCustomerId(customerId: string): Promise<ClientRow | null> {
-    const [row] = await this.#clientSelect()
-      .where(sql`${t.clients.extra} ->> 'stripeCustomerId' = ${customerId}`)
-      .limit(1);
-    return row ? this.#toClient(row) : null;
-  }
 }

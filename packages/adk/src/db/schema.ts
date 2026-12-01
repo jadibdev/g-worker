@@ -1,16 +1,15 @@
 /**
  * Postgres schema (spec §5.3, from old spec §5.1).
  *
- * Changes from the old spec: no Stripe, trial, upgrade or approval columns, no
+ * Changes from the old spec: no billing, trial, upgrade or approval columns, no
  * `auth_rate_limits`, no Supabase grants or RLS, and no RPC functions (their
  * logic lives in `PgStore` as single SQL statements). `activities.trace` holds
  * the pipeline trace (§6.3).
  *
  * The JS property names are the field names the app already uses, so a row
  * maps onto a `Client` / `Activity` / ... without a rename table. Fields the
- * app writes that have no column (e.g. legacy `trialStartedAt` until P6 removes
- * the code that writes it) are kept in each table's `extra` JSONB, so nothing
- * that used to round-trip through Firestore is silently dropped.
+ * app writes that have no column are kept in each table's `extra` JSONB, so
+ * nothing that used to round-trip through Firestore is silently dropped.
  *
  * After changing this file run `npm run db:generate -w @plaintextops/adk` and
  * commit the generated migration.

@@ -67,12 +67,6 @@ export const ruleZod = z.object({
   generalizedRule: z.string(),
 });
 
-export const enrichZod = z.object({
-  businessName: z.string(),
-  businessDescription: z.string(),
-  industry: z.string(),
-});
-
 export const evalZod = z.object({
   cleared: z.boolean().describe('True if the draft passes all checks.'),
   score: z.number().int().describe('Score from 0 to 100.'),
@@ -101,5 +95,4 @@ export const triageSchema = jsonSchemaOf(triageZod);
 export const draftSchema = jsonSchemaOf(draftZod);
 export const contextSchema = jsonSchemaOf(contextZod);
 export const ruleSchema = jsonSchemaOf(ruleZod);
-export const enrichSchema = jsonSchemaOf(enrichZod);
 export const evalSchema = jsonSchemaOf(evalZod);

@@ -12,10 +12,8 @@ import type {
   AIClient,
   BusinessContextResult,
   DraftResult,
-  EnrichResult,
   EvalResult,
   EvaluateDraftInput,
-  LegacyAIMethods,
   TriageResult,
 } from '../types/ai.ts';
 import {
@@ -24,7 +22,7 @@ import {
   structuredProviderOptions,
   type ProviderName,
 } from './providers.ts';
-import { contextZod, draftZod, enrichZod, evalZod, ruleZod, triageZod } from './schemas.ts';
+import { contextZod, draftZod, evalZod, ruleZod, triageZod } from './schemas.ts';
 
 /**
  * AI client on the Vercel AI SDK (spec §5.5). Implements `AIClient` with the
@@ -119,7 +117,7 @@ interface StructuredCall<T> {
   safeFailureResult: T;
 }
 
-export class AISdkClient implements AIClient, LegacyAIMethods {
+export class AISdkClient implements AIClient {
   readonly backend: string;
   readonly fileInput: boolean;
   private readonly models: AISdkClientOptions['models'];
@@ -269,17 +267,6 @@ export class AISdkClient implements AIClient, LegacyAIMethods {
       operationName: 'generalizeRule',
     });
     return parsed ? parsed.generalizedRule : null;
-  }
-
-  /** @deprecated See `LegacyAIMethods`; removed with `LeadEnricher` in P6. */
-  async researchDomain(prompt: string): Promise<EnrichResult> {
-    return this.executeWithBoundedFallback({
-      prompt,
-      tier: 'fast',
-      schema: enrichZod,
-      safeFailureResult: { businessName: 'Unknown', businessDescription: 'Unknown', industry: 'Unknown' },
-      operationName: 'researchDomain',
-    });
   }
 
   async evaluateDraft({ originalEmail, draftResponse, context, attachments }: EvaluateDraftInput): Promise<EvalResult> {

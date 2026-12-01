@@ -31,12 +31,10 @@ export {
   draftSchema,
   contextSchema,
   ruleSchema,
-  enrichSchema,
   evalSchema,
   triageZod,
   draftZod,
   contextZod,
   ruleZod,
-  enrichZod,
   evalZod,
 } from './ai/schemas.ts';

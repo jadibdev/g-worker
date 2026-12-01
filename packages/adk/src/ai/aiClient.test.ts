@@ -301,14 +301,6 @@ describe('AISdkClient per operation', () => {
     const bad = makeClient({ fast: jsonModel('fast-model', 'nope') });
     await expect(bad.client.generalizeRule('p')).resolves.toBeNull();
   });
-
-  it('researchDomain (legacy) returns the enrich result or its safe result', async () => {
-    const ok = makeClient({ fast: jsonModel('fast-model', { businessName: 'Oasis', businessDescription: 'Pools', industry: 'Pools' }) });
-    await expect(ok.client.researchDomain('p')).resolves.toEqual({ businessName: 'Oasis', businessDescription: 'Pools', industry: 'Pools' });
-
-    const bad = makeClient({ fast: failingModel('fast-model', apiError(500)) });
-    await expect(bad.client.researchDomain('p')).resolves.toEqual({ businessName: 'Unknown', businessDescription: 'Unknown', industry: 'Unknown' });
-  });
 });
 
 describe('AISdkClient.ocrDocument', () => {
