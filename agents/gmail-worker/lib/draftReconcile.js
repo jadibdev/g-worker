@@ -69,8 +69,8 @@ export async function findExistingDraftForThread(
  * (`retryCount > 0`) or an earlier attempt recorded a draft id. On a first
  * attempt any draft in the thread belongs to another message, so adopting it
  * would attach this email's activity to a draft with different text.
- * (Deviation from old spec §7.3, which also checked on a pending draft for the
- * same thread; see docs/OSS_PROGRESS.md "P5 notes".)
+ * (Deliberate deviation from old spec §7.3, which also checked whenever the
+ * thread had a pending draft.)
  */
 export function shouldReconcileDraft(lock) {
   return Boolean(lock?.existingDraftId) || (lock?.retryCount ?? 0) > 0;

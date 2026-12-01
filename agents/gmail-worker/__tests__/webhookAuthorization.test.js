@@ -4,7 +4,7 @@ import { EventEmitter } from 'events';
 // Pre-set NODE_ENV to prevent server auto-listening during import
 process.env.NODE_ENV = 'test';
 
-import { server, services, workerHooks, setScheduler, getScheduler, runTenantSync } from '../index.js';
+import { server, services, workerHooks, setScheduler, getScheduler, runTenantSync, shutdownWorker } from '../index.js';
 import { verifyPushToken, renewWatches, WebhookAuthError } from '../lib/pubsub.js';
 import { MemoryStore } from '@plaintextops/adk/services';
 import { createFakeGmail, createFakeAI, approvedClient } from './helpers/fakeGmail.js';
@@ -298,6 +298,27 @@ describe('runTenantSync wiring', () => {
     expect(ai.triageEmail).toHaveBeenCalledTimes(1);
     const [activity] = (await store.getClientFull(USER)).activities;
     expect(activity.trace.model).toEqual({ fast: 'f', smart: 's' });
+    vi.restoreAllMocks();
+  });
+});
+
+describe('shutdownWorker', () => {
+  it('stops the scheduler and resolves only once its in-flight work is done', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    let release;
+    const stop = vi.fn(() => new Promise((r) => (release = r)));
+    setScheduler({ stop });
+
+    let done = false;
+    const shutdown = shutdownWorker('SIGTERM').then(() => (done = true));
+    await vi.waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(done).toBe(false);
+
+    release();
+    await shutdown;
+    expect(done).toBe(true);
+    setScheduler(undefined);
     vi.restoreAllMocks();
   });
 });
