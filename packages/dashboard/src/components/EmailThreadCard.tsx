@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import styles from '../styles/components/email-thread-card.module.css';
 import ContextRequestCard from './ContextRequestCard';
+import TracePanel from './TracePanel';
 import { useDataSource } from '../data/DashboardDataProvider';
 import type { CabinetItem, DashboardActivity } from '../data/types';
 import { findSentActivity, resolveThreadDraft } from '../lib/threadDraft';
@@ -31,6 +32,8 @@ export default function EmailThreadCard({ activities, cabinetItems, draftEdit, o
   const { draftActivity, draftText } = resolveThreadDraft(activities, draftEdit);
   const isSent = isApproved || status === 'sent' || !!sentActivity;
 
+  // Nothing else is shown for a thread without an Amber card or a draft, so its trace goes under the email.
+  const orphanTrace = !draftActivity && !contextNeededActivity ? activities.find(a => a.trace)?.trace : undefined;
 
   const draftTextareaRef = React.useRef<HTMLTextAreaElement>(null);
 
@@ -124,6 +127,7 @@ export default function EmailThreadCard({ activities, cabinetItems, draftEdit, o
         </div>
       </div>
 
+      <TracePanel trace={orphanTrace} />
 
       {contextNeededActivity && !isSent && (
         <>
@@ -250,6 +254,7 @@ export default function EmailThreadCard({ activities, cabinetItems, draftEdit, o
                 </div>
               )}
 
+              <TracePanel trace={draftActivity.trace} />
             </div>
           </div>
         </>

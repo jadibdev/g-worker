@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import styles from '../styles/components/activity-item.module.css';
 import { useDataSource } from '../data/DashboardDataProvider';
+import TracePanel from './TracePanel';
 
 export type CategoryType = 'LEAD' | 'SUPPORT' | 'INQUIRY' | 'INTERNAL' | 'NEWSLETTER' | 'UNKNOWN' | 'SUCCESS' | 'SYSTEM';
 
@@ -12,9 +13,10 @@ interface ActivityItemProps {
   body?: string;
   draftBody?: string;
   subject?: string;
+  trace?: unknown;
 }
 
-export default function ActivityItem({ id, category, description, timestamp, body, draftBody, subject }: ActivityItemProps) {
+export default function ActivityItem({ id, category, description, timestamp, body, draftBody, subject, trace }: ActivityItemProps) {
   const source = useDataSource();
   const [isCorrecting, setIsCorrecting] = useState(false);
   const [correction, setCorrection] = useState('');
@@ -83,6 +85,7 @@ export default function ActivityItem({ id, category, description, timestamp, bod
       <span className={styles.description}>{description}</span>
       <span className={styles.timestamp}>{timestamp}</span>
 
+      <TracePanel trace={trace} />
 
       {isCorrecting && (
         <div className={styles.correctionBox}>

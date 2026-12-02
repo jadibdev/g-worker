@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import styles from '../styles/components/context-request.module.css';
 import { useDataSource } from '../data/DashboardDataProvider';
 import type { CabinetItem, DashboardActivity } from '../data/types';
+import TracePanel from './TracePanel';
 
 interface ContextRequestCardProps {
   activity: DashboardActivity;
@@ -226,6 +227,7 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
         </div>
       )}
 
+      <TracePanel trace={activity.trace} />
     </div>
   );
 }

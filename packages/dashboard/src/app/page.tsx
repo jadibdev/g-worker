@@ -217,6 +217,7 @@ export default function Home() {
                           body={act.body}
                           draftBody={act.draftBody}
                           subject={act.subject}
+                          trace={act.trace}
                         />
                       )
                     ))}
