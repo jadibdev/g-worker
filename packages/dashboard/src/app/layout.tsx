@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "../styles/global.css";
 import PwaInstallPrompt from "../components/PwaInstallPrompt";
+import DashboardDataRoot from "../data/DashboardDataRoot";
 
 export const viewport: Viewport = {
   themeColor: "#121212",
@@ -31,7 +32,7 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <PwaInstallPrompt />
-        {children}
+        <DashboardDataRoot>{children}</DashboardDataRoot>
       </body>
     </html>
   );

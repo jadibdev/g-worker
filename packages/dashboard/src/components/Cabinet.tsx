@@ -2,24 +2,16 @@
 
 import { useState } from 'react';
 import styles from '../styles/components/cabinet.module.css';
-import { uploadToCabinet, removeFromCabinet } from '../app/cabinetActions';
-
-interface CabinetItem {
-  id: string;
-  name: string;
-  type: string;
-  size: number;
-  uploadedAt: string;
-  description: string;
-}
+import { useDataSource } from '../data/DashboardDataProvider';
+import type { CabinetItem } from '../data/types';
 
 interface CabinetProps {
   items: CabinetItem[];
-  onUpdate: () => void;
   disabled?: boolean;
 }
 
-export default function Cabinet({ items, onUpdate, disabled = false }: CabinetProps) {
+export default function Cabinet({ items, disabled = false }: CabinetProps) {
+  const source = useDataSource();
   const [isUploading, setIsUploading] = useState(false);
   const [description, setDescription] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -47,18 +39,17 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
     }
 
     setIsUploading(true);
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('description', description);
-    formData.append('type', file.type.includes('pdf') ? 'Legal' : 'Other');
 
     try {
-      const res = await uploadToCabinet(formData);
+      const res = await source.uploadToCabinet({
+        file,
+        description,
+        type: file.type.includes('pdf') ? 'Legal' : 'Other',
+      });
       setIsUploading(false);
       
       if (res.success) {
         setDescription('');
-        onUpdate();
       } else {
         alert(res.error || 'Upload failed');
       }
@@ -71,13 +62,10 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
 
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to remove this document from the Cabinet?')) return;
-    const res = await removeFromCabinet(id);
-    if (res.success) {
-      onUpdate();
-    }
+    await source.removeFromCabinet(id);
   };
 
-  const formatSize = (bytes: number) => {
+  const formatSize = (bytes: number = 0) => {
     if (bytes === 0) return '0 Bytes';
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
@@ -186,7 +174,7 @@ export default function Cabinet({ items, onUpdate, disabled = false }: CabinetPr
                     <h4 className={styles.itemTitle}>{title}</h4>
                     <p className={styles.itemFilename}>{item.name}</p>
                     <p className={styles.itemMeta}>
-                      {item.type} • {formatSize(item.size)} • {new Date(item.uploadedAt).toLocaleDateString()}
+                      {item.type} • {formatSize(item.size)} • {item.uploadedAt ? new Date(item.uploadedAt).toLocaleDateString() : ''}
                     </p>
                     <p className={styles.itemRole}>Role: {role}</p>
                     {context && <p className={styles.itemDesc}>{context}</p>}

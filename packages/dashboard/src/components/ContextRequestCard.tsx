@@ -1,31 +1,16 @@
 import { useState, useRef } from 'react';
 import styles from '../styles/components/context-request.module.css';
-import { submitContextRule } from '../app/actions';
-
-interface CabinetItem {
-  id: string;
-  name: string;
-  type: string;
-  storageName: string;
-  createdAt: string;
-}
+import { useDataSource } from '../data/DashboardDataProvider';
+import type { CabinetItem, DashboardActivity } from '../data/types';
 
 interface ContextRequestCardProps {
-  activity: {
-    id: string | number;
-    category: string;
-    description: string;
-    missingContext: string;
-    timestamp: string;
-    subject: string;
-    contextHistory?: string[];
-    draftBody?: string;
-  };
+  activity: DashboardActivity;
   cabinetItems: CabinetItem[];
   isInline?: boolean;
 }
 
 export default function ContextRequestCard({ activity, cabinetItems, isInline = false }: ContextRequestCardProps) {
+  const source = useDataSource();
   const [answer, setAnswer] = useState('');
   const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -55,7 +40,7 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
     if (!answer.trim() && selectedFileIds.length === 0) return;
     setIsSubmitting(true);
     try {
-      await submitContextRule(activity.id, answer, selectedFileIds);
+      await source.submitContext(activity.id, answer, selectedFileIds);
       setAnswer('');
       setSelectedFileIds([]);
       if (textareaRef.current) {
@@ -73,13 +58,12 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
     if (!file) return;
 
     setIsUploading(true);
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('description', `Direct upload for context: ${activity.subject}`);
-    
+
     try {
-      const { uploadToCabinet } = await import('../app/cabinetActions');
-      const res = await uploadToCabinet(formData);
+      const res = await source.uploadToCabinet({
+        file,
+        description: `Direct upload for context: ${activity.subject}`,
+      });
       
       if (res.success && res.item) {
         const newItemId = res.item.id;
@@ -241,6 +225,7 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
           </div>
         </div>
       )}
+
     </div>
   );
 }
