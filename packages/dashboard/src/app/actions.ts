@@ -4,8 +4,6 @@ import { GoogleOAuthClient, PromptAssembler, GmailUtils, ContextGuard, parseAtta
 import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { google } from 'googleapis';
-import path from 'path';
-import fs from 'fs/promises';
 import { getUserId } from '@/lib/session';
 import { services } from '@/lib/services';
 import { sanitizeClientForBrowser } from '../lib/sanitizeClient';
@@ -317,8 +315,6 @@ export async function submitContextRule(activityId: string | number, ruleText: s
       }
     } catch (err: any) {
       console.error("[submitContextRule] Evaluation failed:", err);
-      const fs = require('fs');
-      fs.appendFileSync('error.log', new Date().toISOString() + ' - submitContextRule Error: ' + err.message + '\n' + err.stack + '\n');
       throw err;
     }
   }
