@@ -1,0 +1,159 @@
+name: CI
+
+# Every push (master included) and every pull request.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Node >= 22.19 (undici 8); the Docker images use the same 22.23 line.
+  NODE_VERSION: '22.23'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  checks:
+    name: Typecheck, tests and evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gworker_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gworker_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
+      - name: Typecheck adk
+        run: npm run typecheck -w @plaintextops/adk
+      - name: Typecheck dashboard
+        run: npx tsc --noEmit -p packages/dashboard
+
+      - name: Test adk (PgStore contract suite on Postgres 17)
+        run: npm test -w @plaintextops/adk
+        env:
+          # The contract suite wipes this database between tests.
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/gworker_test
+      - name: Test worker
+        run: npm test -w gmail-worker
+      - name: Test dashboard
+        run: npm test -w dashboard
+
+      - name: Evals smoke (replays the recorded cache; no API key)
+        run: npm run evals:smoke -w gmail-worker
+
+  lint:
+    name: Lint dashboard (non-blocking)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The dashboard has pre-existing ESLint errors (mostly no-explicit-any in
+    # pages, components and server actions). They are reported here without
+    # failing the run until the dashboard refactor (P7) clears them; then
+    # remove continue-on-error.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint -w dashboard
+
+  next-build:
+    name: Dashboard next build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # No runtime env needed: services are built lazily on the first request.
+      - run: npm run build -w dashboard
+
+  compose:
+    name: Docker compose build and smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Write .env from .env.example with throwaway values
+        run: |
+          cp .env.example .env
+          # Later lines win. No real Google client or model is reached: the
+          # smoke test only boots, migrates and checks /health.
+          cat >> .env <<EOF
+          SESSION_SECRET=$(openssl rand -hex 32)
+          TOKEN_ENCRYPTION_KEY=$(openssl rand -hex 32)
+          GOOGLE_CLIENT_ID=ci-client-id.apps.googleusercontent.com
+          GOOGLE_CLIENT_SECRET=ci-client-secret
+          ALLOWED_EMAILS=ci@example.com
+          AI_PROVIDER=openai-compatible
+          AI_BASE_URL=http://127.0.0.1:9/v1
+          AI_MODEL_FAST=ci-fast
+          AI_MODEL_SMART=ci-smart
+          WORKER_API_KEY=$(openssl rand -hex 32)
+          EOF
+
+      - name: docker compose build
+        run: docker compose build
+
+      - name: docker compose up
+        run: docker compose up -d
+
+      - name: Wait for migrate to finish and web + worker to be healthy
+        run: |
+          for i in $(seq 1 60); do
+            migrate=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' gworker-migrate-1 2>/dev/null || true)
+            worker=$(docker inspect -f '{{.State.Health.Status}}' gworker-worker-1 2>/dev/null || true)
+            web=$(docker inspect -f '{{.State.Health.Status}}' gworker-web-1 2>/dev/null || true)
+            echo "migrate=[$migrate] worker=[$worker] web=[$web]"
+            if [ "$migrate" = "exited 0" ] && [ "$worker" = healthy ] && [ "$web" = healthy ]; then exit 0; fi
+            case "$migrate" in exited\ [1-9]*) echo "::error::migrate failed"; exit 1;; esac
+            sleep 5
+          done
+          echo "::error::stack did not become healthy in time"
+          exit 1
+
+      - name: curl /health (worker) and /api/health (web)
+        run: |
+          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/health
+          echo
+          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3000/api/health
+          echo
+          # The schema is in place.
+          docker compose exec -T postgres psql -U gworker -d gworker -tAc \
+            "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'clients'" | grep -qx 1
+
+      - name: Logs
+        if: always()
+        run: docker compose ps -a && docker compose logs --no-color
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
