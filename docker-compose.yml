@@ -12,6 +12,11 @@
 
 name: gworker
 
+# Lets AI_BASE_URL=http://host.docker.internal:11434/v1 reach an Ollama (or other
+# OpenAI-compatible server) running on the host, on Linux as well as Docker Desktop.
+x-host-gateway: &host-gateway
+  - "host.docker.internal:host-gateway"
+
 x-app-env: &app-env
   DATABASE_URL: postgres://${POSTGRES_USER:-gworker}:${POSTGRES_PASSWORD:-gworker}@postgres:5432/${POSTGRES_DB:-gworker}
   BLOB_LOCAL_DIR: /data/blobs
@@ -59,6 +64,7 @@ services:
     environment:
       <<: *app-env
       PORT: "8080"
+    extra_hosts: *host-gateway
     ports:
       # Loopback only. For Pub/Sub push mode, put an HTTPS reverse proxy in front of /webhook.
       - "127.0.0.1:${WORKER_PORT:-8080}:8080"
@@ -89,6 +95,7 @@ services:
       <<: *app-env
       PORT: "3000"
       WORKER_URL: http://worker:8080
+    extra_hosts: *host-gateway
     ports:
       - "${WEB_PORT:-3000}:3000"
     volumes:
