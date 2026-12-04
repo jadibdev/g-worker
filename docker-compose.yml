@@ -1,0 +1,109 @@
+# G-worker reference deployment (docs/SELF_HOSTING.md).
+#
+#   cp .env.example .env   # then fill it in
+#   docker compose up -d --build
+#
+# Starts Postgres, applies the database migrations once, then runs the worker
+# and the dashboard. The dashboard is on http://localhost:3000 (WEB_PORT); the
+# worker's /health and /webhook on 127.0.0.1:8080 (WORKER_PORT).
+#
+# Everything in .env reaches both app containers. The few values that must
+# point at other containers are set under `environment:` below and override .env.
+
+name: gworker
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://${POSTGRES_USER:-gworker}:${POSTGRES_PASSWORD:-gworker}@postgres:5432/${POSTGRES_DB:-gworker}
+  BLOB_LOCAL_DIR: /data/blobs
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gworker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gworker}
+      POSTGRES_DB: ${POSTGRES_DB:-gworker}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: applies packages/adk/src/db/migrations, then exits 0.
+  # Same as `npm run db:migrate -w @plaintextops/adk`, run from the worker image.
+  migrate:
+    image: gworker-worker:local
+    build:
+      context: .
+      dockerfile: agents/gmail-worker/Dockerfile
+    command: ["node", "--experimental-strip-types", "packages/adk/src/db/migrate.ts"]
+    environment:
+      <<: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  worker:
+    image: gworker-worker:local
+    build:
+      context: .
+      dockerfile: agents/gmail-worker/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      <<: *app-env
+      PORT: "8080"
+    ports:
+      # Loopback only. For Pub/Sub push mode, put an HTTPS reverse proxy in front of /webhook.
+      - "127.0.0.1:${WORKER_PORT:-8080}:8080"
+    volumes:
+      - blobs:/data/blobs
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Give the in-flight message time to finish on `docker compose stop` (the worker waits up to 90s).
+    stop_grace_period: 100s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  web:
+    image: gworker-web:local
+    build:
+      context: .
+      dockerfile: packages/dashboard/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      <<: *app-env
+      PORT: "3000"
+      WORKER_URL: http://worker:8080
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    volumes:
+      # Same volume as the worker: Cabinet uploads from the dashboard are read by the worker.
+      - blobs:/data/blobs
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  pgdata:
+  blobs:
