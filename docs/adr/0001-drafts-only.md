@@ -1,4 +1,4 @@
-# 0001. The agent creates drafts only; it never sends
+# 0001. The agent creates drafts only; only a person sends
 
 - **Status:** Accepted
 - **Date:** 2026-11-26
@@ -14,7 +14,7 @@ The background pipeline only ever **creates Gmail drafts** (`users.drafts.create
 Defenses in front of the draft reduce bad drafts but are not what the property rests on:
 
 - The email and its attachments are marked untrusted in the prompt, which tells the model not to follow instructions in them.
-- A judge pass checks each draft (faithfulness to context, relevance, tone, real attachments); a twice-rejected draft becomes an Amber card instead.
+- A judge pass checks each draft before it goes to Gmail (faithfulness to context, relevance, tone, real attachments); a rejected draft becomes an Amber card instead, either at once or, when the judge marks the failure retryable, after one revision that is rejected again.
 - Cabinet attachments the model asks for must be active files of that client.
 - Red-team evals (prompt injection, data exfiltration) run in CI from recorded responses.
 

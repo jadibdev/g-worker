@@ -1,6 +1,6 @@
 # G-worker (PlaintextOps)
 
-**A self-hosted AI assistant for Gmail that writes reply drafts and never sends them.**
+**A self-hosted AI assistant for Gmail that writes reply drafts and never sends one without your click: Approve & Send in the dashboard, or Send in Gmail.**
 
 G-worker watches your inbox, sorts each new email (lead, support, inquiry, internal, newsletter, spam), and for the ones that need a reply it writes a draft in the tone you pick. It uses your business context and the files you keep in its Cabinet (price lists, policies, certificates). A second model pass judges every draft before it reaches Gmail. When it doesn't know enough to answer, it doesn't guess: it puts an Amber card in the dashboard and asks you. Your answer becomes a rule it reuses.
 
@@ -36,7 +36,7 @@ flowchart LR
   Core --> LLM
 ```
 
-Every `SYNC_INTERVAL_SECONDS` (default 60) the worker takes a short lease on each connected inbox, reads what changed since its last pass, and runs each new message through **triage → context → draft → judge → action** (draft, Amber card, or ignore). Each step is recorded in a pipeline trace stored with the activity. See [ARCHITECTURE.md](ARCHITECTURE.md).
+Every `SYNC_INTERVAL_SECONDS` (default 60) the worker takes a short lease on each connected inbox, reads what changed since its last pass, and runs each new message through **triage → context → draft → judge → action** (draft, Amber card, or ignore). Each step is recorded in a pipeline trace, stored with the draft or Amber card in the activity feed; ignored mail leaves no entry there. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Quick start (docker compose)
 

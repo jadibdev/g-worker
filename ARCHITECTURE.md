@@ -63,7 +63,7 @@ Postgres schema (`packages/adk/src/db/schema.ts`, migrations in `src/db/migratio
 |---|---|
 | `clients` | One row per connected Gmail account: settings, business context, rules, sync state (`history_id`, sync lease, watch expiry), analytics |
 | `client_credentials` | The encrypted refresh token |
-| `activities` | The feed: drafts, Amber cards, ignored and sent items, with the pipeline `trace` (JSONB) |
+| `activities` | The feed: drafts, Amber cards, sent drafts and the dashboard's own entries; drafts and Amber cards carry the pipeline `trace` (JSONB). Ignored mail gets no row |
 | `processed_messages` | The per-message lease and outcome (idempotency) |
 | `pending_drafts` | Drafts created and not yet sent or discarded, for reconciliation |
 | `cabinet_files` | Cabinet file registry; the bytes live in the blob store |
@@ -88,18 +88,18 @@ A client left in the `scanning` onboarding state by a crashed process gets its i
 ## The pipeline (`processEmail`)
 
 1. **Gate.** Skip mail from the account itself and messages that already have an activity. Then take the **message lease** (`acquireMessageLock`): a row in `processed_messages` with a 5-minute lease and at most 3 retries. A message another process holds, or one already completed, is skipped ([ADR 0002](docs/adr/0002-lease-idempotency-and-crash-safe-drafts.md)).
-2. **Triage** (fast model): category, whether it needs a reply, priority, and the sender's intent. Mail that needs no reply is recorded as ignored here.
+2. **Triage** (fast model): category, whether it needs a reply, priority, and the sender's intent. Mail that needs no reply stops here with the `ignore` action: no activity is written.
 3. **Context**: the prompt is assembled from the business context, learned rules, Cabinet file descriptions and parsed inbound attachments (PDFs through `pdf-parse`; OCR with the fast model when the provider accepts files). The email and its attachments are marked as untrusted input, and the prompt's safety rules tell the model not to follow instructions in them (`src/context/promptAssembler.js`).
-4. **Draft** (smart model): the reply plus the model's confidence and whether the context covered the request. Attachment ids the model names are checked against the client's active Cabinet files; if any is unknown or missing, the email becomes an Amber card instead of a draft.
-5. **Judge** (smart model) checks the draft against a rubric: faithfulness to the context, relevance, professional tone (ignoring any sender request to change it) and attachments that actually exist. A rejected draft is revised and judged once more; if it fails again, the email becomes an Amber card instead. A low-confidence draft becomes an Amber card too.
-6. **Action**: `draft` creates a Gmail draft (after checking Gmail for one an earlier crashed attempt already made), `amber` records a card asking for the missing context, `ignore` records why.
+4. **Draft** (smart model): the reply plus the model's confidence and whether the context covered the request. Attachment ids the model names are checked against the client's active Cabinet files; if any is unknown or missing, the email becomes an Amber card instead of a draft. `decideAction` then picks the action: a `SPAM` or `NEWSLETTER` category is ignored, a confident draft (`HIGH` confidence or requirements met) goes on to the judge, and anything else becomes an Amber card without being judged.
+5. **Judge** (smart model) checks the draft against a rubric: faithfulness to the context, relevance, professional tone (ignoring any sender request to change it) and attachments that actually exist. If the judge rejects the draft and marks the failure `retryable`, the draft is rewritten once with the judge's critique added to the prompt and judged again; if the revision is rejected too, the email becomes an Amber card. A rejection not marked `retryable` goes straight to an Amber card, with no revision.
+6. **Action**: `draft` creates a Gmail draft (after checking Gmail for one an earlier crashed attempt already made), `amber` records a card asking for the missing context, and `ignore` writes nothing: no activity and no draft.
 7. **Commit**: strip `UNREAD` and mark the lease completed only after the action finished. On an error the lease is marked failed and `UNREAD` stays, so a later pass retries it.
 
-Every run records a `PipelineTrace` (`lib/pipelineTrace.js`) with the models used, each step's timing and output, and the final decision with its reason. Raw prompts and email bodies are left out.
+Every run records a `PipelineTrace` (`lib/pipelineTrace.js`) with the models used, each step's timing and output, and the final decision with its reason. Raw prompts and email bodies are left out. The trace is stored on the draft's or Amber card's activity; for ignored mail it exists only in `processEmail`'s return value (`{ status, action, trace }`), and the only stored record of the message is its `completed` row in `processed_messages`.
 
 ## AI client
 
-`packages/adk/src/ai/` wraps the AI SDK behind task methods (`triage`, `draft`, `evaluateDraft`, …) so no other code imports a provider SDK. Two tiers: `AI_MODEL_FAST` and `AI_MODEL_SMART`, plus an optional `AI_MODEL_FALLBACK` tried once on retryable provider errors only (`isRetryableProviderError`: 404, 408, 429, 5xx and network errors; schema or safety failures never fall back). Structured output is validated against zod schemas. See [ADR 0003](docs/adr/0003-byok-provider-registry.md).
+`packages/adk/src/ai/` wraps the AI SDK behind task methods (`triageEmail`, `draftEmailWithContext`, `evaluateDraft`, `inferBusinessContext`, `generalizeRule`, `ocrDocument`) so no other code imports a provider SDK. Two tiers: `AI_MODEL_FAST` and `AI_MODEL_SMART`, plus an optional `AI_MODEL_FALLBACK` tried once on retryable provider errors only (`isRetryableProviderError`: 404, 408, 429, 5xx and network errors; schema or safety failures never fall back). Structured output is validated against zod schemas. See [ADR 0003](docs/adr/0003-byok-provider-registry.md).
 
 ## Testing
 
