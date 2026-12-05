@@ -10,6 +10,7 @@
     "evals:record": "node --experimental-strip-types evals/run_evals.js --record"
   },
   "dependencies": {
+    "@googleapis/gmail": "22.1.0",
     "@plaintextops/adk": "*",
     "google-auth-library": "^10.6.2"
   },

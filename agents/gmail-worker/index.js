@@ -1,6 +1,6 @@
 import { GoogleOAuthClient, PromptAssembler, GmailUtils, parseAttachment } from '@plaintextops/adk';
 import { createLazyServices, createServices, loadConfig } from '@plaintextops/adk/services';
-import { google } from 'googleapis';
+import { gmail } from '@googleapis/gmail';
 import dotenv from 'dotenv';
 import path from 'path';
 import http from 'http';
@@ -166,7 +166,7 @@ export async function processEmail(emailData, client, deps = {}) {
   if (!g) {
     const authClient = new GoogleOAuthClient();
     if (client.refreshToken) authClient.setRefreshToken(client.refreshToken);
-    g = google.gmail({ version: 'v1', auth: authClient.getClient() });
+    g = gmail({ version: 'v1', auth: authClient.getClient() });
   }
 
   // Old spec §7.3 step 3: UNREAD is stripped and the lease completed only after
@@ -580,7 +580,7 @@ export const workerHooks = {
   gmailFor(client) {
     const authClient = new GoogleOAuthClient();
     authClient.setRefreshToken(client.refreshToken);
-    return google.gmail({ version: 'v1', auth: authClient.getClient() });
+    return gmail({ version: 'v1', auth: authClient.getClient() });
   },
   /** Runs the onboarding scan (F4) for a client that has a refresh token. */
   async runInboxScan(client) {
