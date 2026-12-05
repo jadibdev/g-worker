@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import styles from '../styles/components/activity-item.module.css';
-import { submitPositiveFeedback, submitCorrectionRule } from '../app/actions';
+import { useDataSource } from '../data/DashboardDataProvider';
+import TracePanel from './TracePanel';
 
 export type CategoryType = 'LEAD' | 'SUPPORT' | 'INQUIRY' | 'INTERNAL' | 'NEWSLETTER' | 'UNKNOWN' | 'SUCCESS' | 'SYSTEM';
 
@@ -12,16 +13,18 @@ interface ActivityItemProps {
   body?: string;
   draftBody?: string;
   subject?: string;
+  trace?: unknown;
 }
 
-export default function ActivityItem({ id, category, description, timestamp, body, draftBody, subject }: ActivityItemProps) {
+export default function ActivityItem({ id, category, description, timestamp, body, draftBody, subject, trace }: ActivityItemProps) {
+  const source = useDataSource();
   const [isCorrecting, setIsCorrecting] = useState(false);
   const [correction, setCorrection] = useState('');
   const [status, setStatus] = useState<'idle' | 'saved'>('idle');
   const [isApproved, setIsApproved] = useState(false);
 
   const handlePositive = async () => {
-    await submitPositiveFeedback(id);
+    await source.submitPositiveFeedback(id);
     setIsApproved(true);
   };
 
@@ -31,7 +34,7 @@ export default function ActivityItem({ id, category, description, timestamp, bod
     if (!correction.trim()) return;
     setIsSavingRule(true);
     try {
-      await submitCorrectionRule(id, correction);
+      await source.submitCorrection(id, correction);
       setIsCorrecting(false);
       setCorrection('');
       setStatus('saved');
@@ -68,8 +71,7 @@ export default function ActivityItem({ id, category, description, timestamp, bod
                 📝 Review Draft
               </button>
               <button className={`${styles.pillBtn} ${styles.teach}`} onClick={async () => {
-                const { approveAndSendDraft } = await import('../app/actions');
-                await approveAndSendDraft(id);
+                await source.approveAndSendDraft(id);
                 setStatus('saved');
                 setTimeout(() => setStatus('idle'), 2000);
               }} title="Approve and Send">
@@ -82,6 +84,8 @@ export default function ActivityItem({ id, category, description, timestamp, bod
       
       <span className={styles.description}>{description}</span>
       <span className={styles.timestamp}>{timestamp}</span>
+
+      <TracePanel trace={trace} />
 
       {isCorrecting && (
         <div className={styles.correctionBox}>

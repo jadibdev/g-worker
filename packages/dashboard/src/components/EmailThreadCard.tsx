@@ -1,32 +1,22 @@
 import React, { useState, useRef } from 'react';
 import styles from '../styles/components/email-thread-card.module.css';
 import ContextRequestCard from './ContextRequestCard';
-import { submitPositiveFeedback, submitCorrectionRule } from '../app/actions';
-
-interface ThreadActivity {
-  id: string | number;
-  category: string;
-  description: string;
-  timestamp: string;
-  type?: string;
-  status?: string;
-  missingContext?: string;
-  requirements?: string[];
-  sender?: string;
-  subject?: string;
-  body?: string;
-  draftBody?: string;
-  threadId?: string;
-  rfcMessageId?: string;
-  attachments?: string[];
-}
+import TracePanel from './TracePanel';
+import { useDataSource } from '../data/DashboardDataProvider';
+import type { CabinetItem, DashboardActivity } from '../data/types';
+import { findSentActivity, resolveThreadDraft } from '../lib/threadDraft';
+import type { DraftEdit } from '../lib/threadDraft';
 
 interface EmailThreadCardProps {
-  activities: ThreadActivity[];
-  cabinetItems: any[];
+  activities: DashboardActivity[];
+  cabinetItems: CabinetItem[];
+  /** What the user typed over the draft, if anything; `onDraftEdit(undefined)` drops it. */
+  draftEdit?: DraftEdit;
+  onDraftEdit: (edit: DraftEdit | undefined) => void;
 }
 
-export default function EmailThreadCard({ activities, cabinetItems }: EmailThreadCardProps) {
+export default function EmailThreadCard({ activities, cabinetItems, draftEdit, onDraftEdit }: EmailThreadCardProps) {
+  const source = useDataSource();
   const cardRef = useRef<HTMLDivElement>(null);
   // Assuming all activities in a thread share the same sender/subject/body
   const baseActivity = activities[0];
@@ -38,17 +28,12 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
   const [isExpanded, setIsExpanded] = useState(false);
 
   const contextNeededActivity = activities.find(a => a.type === 'context_needed');
-  const sentActivity = activities.find(a => a.type === 'sent' || a.status === 'sent' || a.description?.includes('Draft sent'));
-  const draftActivity = activities.find(a => a.draftBody && a.type !== 'context_needed') 
-    || sentActivity;
-  const [draftText, setDraftText] = useState(draftActivity?.draftBody || '');
+  const sentActivity = findSentActivity(activities);
+  const { draftActivity, draftText } = resolveThreadDraft(activities, draftEdit);
   const isSent = isApproved || status === 'sent' || !!sentActivity;
 
-  React.useEffect(() => {
-    if (draftActivity?.draftBody) {
-      setDraftText(draftActivity.draftBody);
-    }
-  }, [draftActivity?.draftBody]);
+  // Nothing else is shown for a thread without an Amber card or a draft, so its trace goes under the email.
+  const orphanTrace = !draftActivity && !contextNeededActivity ? activities.find(a => a.trace)?.trace : undefined;
 
   const draftTextareaRef = React.useRef<HTMLTextAreaElement>(null);
 
@@ -60,7 +45,7 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
   }, [draftText, isExpanded]);
 
   const handleDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setDraftText(e.target.value);
+    if (draftActivity) onDraftEdit({ activityId: draftActivity.id, text: e.target.value });
     if (draftTextareaRef.current) {
       draftTextareaRef.current.style.height = 'auto';
       draftTextareaRef.current.style.height = `${draftTextareaRef.current.scrollHeight}px`;
@@ -71,8 +56,8 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
     if (draftActivity) {
       try {
         setStatus('sending');
-        const { approveAndSendDraft } = await import('../app/actions');
-        await approveAndSendDraft(draftActivity.id as string, draftText);
+        await source.approveAndSendDraft(draftActivity.id, draftText);
+        onDraftEdit(undefined);
         setIsApproved(true);
         setStatus('sent');
         
@@ -96,7 +81,7 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
     if (!correction.trim() || !draftActivity) return;
     setIsSavingRule(true);
     try {
-      await submitCorrectionRule(draftActivity.id as number, correction);
+      await source.submitCorrection(draftActivity.id, correction);
       setIsCorrecting(false);
       setCorrection('');
       setStatus('saved');
@@ -142,6 +127,8 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
         </div>
       </div>
 
+      <TracePanel trace={orphanTrace} />
+
       {contextNeededActivity && !isSent && (
         <>
           <div className={styles.stateWrapper} style={{ backgroundColor: '#EDF3F7', color: '#596574', padding: '8px 12px', borderRadius: '6px', marginBottom: '12px' }}>
@@ -149,7 +136,7 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
           </div>
           <div className={styles.stateWrapper}>
             <div className={styles.stateLabel}>CONTEXT MISSING</div>
-            <ContextRequestCard activity={contextNeededActivity as any} cabinetItems={cabinetItems} isInline={true} />
+            <ContextRequestCard activity={contextNeededActivity} cabinetItems={cabinetItems} isInline={true} />
           </div>
         </>
       )}
@@ -222,7 +209,7 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
                     />
                     {draftActivity.attachments && draftActivity.attachments.length > 0 && (
                       <div className={styles.attachmentsList}>
-                        {draftActivity.attachments.map((filename: string) => (
+                        {draftActivity.attachments.map(a => (typeof a === 'string' ? a : a.filename)).map((filename) => (
                           <span key={filename} className={styles.attachmentPill}>📎 {filename}</span>
                         ))}
                       </div>
@@ -266,6 +253,8 @@ export default function EmailThreadCard({ activities, cabinetItems }: EmailThrea
                   </div>
                 </div>
               )}
+
+              <TracePanel trace={draftActivity.trace} />
             </div>
           </div>
         </>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import StatCard from '../components/StatCard';
 import ActivityItem, { CategoryType } from '../components/ActivityItem';
@@ -12,75 +12,32 @@ import ContextRequestCard from '../components/ContextRequestCard';
 import EmailThreadCard from '../components/EmailThreadCard';
 import styles from '../styles/pages/home.module.css';
 import Cabinet from '../components/Cabinet';
-import { uploadToCabinet } from './cabinetActions';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import InternBadgeModal from '../components/InternBadgeModal';
-import { getClientData, updateWorkerStatus, saveBusinessContext } from './actions';
-import { getCabinetItems } from './cabinetActions';
+import { useDashboardData } from '../data/DashboardDataProvider';
+import type { BusinessContext, DashboardActivity } from '../data/types';
+import type { DraftEdit } from '../lib/threadDraft';
 
 export default function Home() {
-  const [workerActive, setWorkerActive] = useState(true);
-  const [updateAvailable, setUpdateAvailable] = useState(false);
-  const [clientData, setClientData] = useState<any>(null);
-  const [populatedCabinet, setPopulatedCabinet] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const {
+    isLoading,
+    updateAvailable,
+    client: clientData,
+    cabinetItems: populatedCabinet,
+    workerActive,
+    source,
+    toggleWorker: handleToggleWorker,
+  } = useDashboardData('home');
   const [showBadgeModal, setShowBadgeModal] = useState(false);
   const [activeTab, setActiveTab] = useState<'needs_attention' | 'drafts_ready' | 'completed'>('needs_attention');
 
-  const fetchData = () => {
-    Promise.all([getClientData(), getCabinetItems()]).then(([data, items]) => {
-      setPopulatedCabinet(items || []);
-      if (data && data._dbError) {
-        setIsLoading(false);
-        return;
-      }
-      setClientData(data);
-      if (data) setWorkerActive(data.workerActive ?? true);
-      setIsLoading(false);
-    }).catch((err: any) => {
-      if (err?.message?.includes('UnrecognizedActionError') || err?.message?.includes('fetch failed')) {
-        setUpdateAvailable(true);
-      } else {
-        console.error(err);
-      }
-      setIsLoading(false);
-    });
-  };
+  // Unsent draft edits by thread. Kept here because new data can move a thread
+  // to another tab, which unmounts its card.
+  const [draftEdits, setDraftEdits] = useState<Record<string, DraftEdit | undefined>>({});
 
-  useEffect(() => {
-    fetchData();
-    const interval = setInterval(() => {
-      if (!document.hidden) {
-        fetchData();
-      }
-    }, 5000); // Poll every 5s for real-time feel only when tab is visible
-
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        fetchData();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, []);
-
-  const handleToggleWorker = async (active: boolean) => {
-    try {
-      setWorkerActive(active);
-      await updateWorkerStatus(active);
-    } catch (err: any) {
-      if (err?.message?.includes('UnrecognizedActionError') || err?.message?.includes('fetch failed')) window.location.reload();
-      else console.error(err);
-    }
-  };
-  
   // Real Data
-  const isAuthenticated = !!clientData && !!clientData.hasRefreshToken;
+  const isAuthenticated = !!clientData?.hasRefreshToken;
   const isScanning = isAuthenticated && clientData.scanStatus === 'scanning';
   const needsReview = false; // Bypassed for testing
   const isFirstVisit = isAuthenticated && !clientData.scanStatus && !clientData.businessContext; 
@@ -106,8 +63,8 @@ export default function Home() {
       </div>
     );
 
-  const handleSaveContext = async (updatedContext: any) => {
-    await saveBusinessContext(updatedContext);
+  const handleSaveContext = async (updatedContext: BusinessContext) => {
+    await source.saveBusinessContext(updatedContext);
   };
 
   return (
@@ -144,12 +101,12 @@ export default function Home() {
 
           {isScanning ? (
             <div className={styles.welcomeCardWrapper}>
-              <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus} />
+              <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus ?? ''} />
             </div>
           ) : needsReview ? (
             <div className={styles.welcomeCardWrapper}>
               <ContextReviewCard 
-                businessContext={clientData.businessContext} 
+                businessContext={clientData?.businessContext} 
                 onSave={handleSaveContext} 
               />
             </div>
@@ -184,8 +141,8 @@ export default function Home() {
               </div>
               <div className={styles.feedList}>
               {(() => {
-                const threadGroups = new Map<string, any[]>();
-                const independentActivities: any[] = [];
+                const threadGroups = new Map<string, DashboardActivity[]>();
+                const independentActivities: DashboardActivity[] = [];
                 for (const act of activities) {
                   if (act.threadId) {
                     if (!threadGroups.has(act.threadId)) {
@@ -196,7 +153,7 @@ export default function Home() {
                     independentActivities.push(act);
                   }
                 }
-                const getBucket = (act: any) => {
+                const getBucket = (act: DashboardActivity) => {
                   if (act.type === 'context_needed' || act.missingContext) return 'needs_attention';
                   if (act.isSent || act.category === 'SUCCESS') return 'completed';
                   if (act.draftBody || act.status === 'amber') return 'drafts_ready';
@@ -235,22 +192,32 @@ export default function Home() {
 
                 return (
                   <>
-                    {threadList.map((threadActivities) => (
-                      <EmailThreadCard key={threadActivities[0].threadId || threadActivities[0].id} activities={threadActivities} cabinetItems={cabinetItems} />
-                    ))}
-                    {filteredIndependent.map((act: any) => (
+                    {threadList.map((threadActivities) => {
+                      const threadId = threadActivities[0].threadId!;
+                      return (
+                        <EmailThreadCard
+                          key={threadId}
+                          activities={threadActivities}
+                          cabinetItems={cabinetItems}
+                          draftEdit={draftEdits[threadId]}
+                          onDraftEdit={edit => setDraftEdits(prev => ({ ...prev, [threadId]: edit }))}
+                        />
+                      );
+                    })}
+                    {filteredIndependent.map((act) => (
                       act.type === 'context_needed' ? (
                         <ContextRequestCard key={act.id} activity={act} cabinetItems={cabinetItems} />
                       ) : (
                         <ActivityItem 
                           key={act.id} 
                           id={act.id}
-                          category={act.category} 
-                          description={act.description} 
+                          category={(act.category ?? 'UNKNOWN') as CategoryType} 
+                          description={act.description ?? ''} 
                           timestamp={act.timestamp} 
                           body={act.body}
                           draftBody={act.draftBody}
                           subject={act.subject}
+                          trace={act.trace}
                         />
                       )
                     ))}

@@ -1,74 +1,32 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Sidebar from '../../components/Sidebar';
 import SettingsCard from '../../components/SettingsCard';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusDot from '../../components/StatusDot';
 import InternBadgeModal from '../../components/InternBadgeModal';
 import styles from '../../styles/pages/settings.module.css';
-import { getMetadata, updateWorkerStatus, updateTone, disconnectClient } from '../actions';
+import { useDashboardData } from '../../data/DashboardDataProvider';
 
 export default function Settings() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [updateAvailable, setUpdateAvailable] = useState(false);
-
-  const [workerActive, setWorkerActive] = useState(true);
-  const [tone, setTone] = useState('Professional & Warm');
-
-  const [isWorkerLive, setIsWorkerLive] = useState(false);
-  const [email, setEmail] = useState('');
-  const [draftsCreated, setDraftsCreated] = useState(0);
+  const {
+    isLoading,
+    updateAvailable,
+    client,
+    workerActive,
+    source,
+    toggleWorker: handleToggleWorker,
+  } = useDashboardData('settings');
+  const isAuthenticated = !!client?.hasRefreshToken;
+  const isWorkerLive = client?.isWorkerLive ?? false;
+  const email = client?.email || 'user@example.com';
+  const draftsCreated = client?.draftsCreated || 0;
   const [showBadgeModal, setShowBadgeModal] = useState(false);
-
-  useEffect(() => {
-    const fetchData = () => {
-      getMetadata().then(data => {
-        if (data && data.hasRefreshToken) {
-          setIsAuthenticated(true);
-          setWorkerActive(data.workerActive ?? true);
-          setIsWorkerLive(data.isWorkerLive ?? false);
-          setTone(data.tone || 'Professional & Warm');
-          setEmail(data.email || 'user@example.com');
-          setDraftsCreated(data.draftsCreated || 0);
-        } else {
-          setIsAuthenticated(false);
-        }
-        setIsLoading(false);
-      }).catch((err: any) => {
-      if (err?.message?.includes('UnrecognizedActionError') || err?.message?.includes('fetch failed')) {
-        setUpdateAvailable(true);
-      } else {
-        console.error(err);
-      }
-      setIsLoading(false);
-    });
-    };
-
-    fetchData();
-    const interval = setInterval(fetchData, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const handleToggleWorker = async (active: boolean) => {
-    try {
-      setWorkerActive(active);
-      await updateWorkerStatus(active);
-    } catch (err: any) {
-      if (err?.message?.includes('UnrecognizedActionError') || err?.message?.includes('fetch failed')) window.location.reload();
-      else console.error(err);
-    }
-  };
-
-  const handleToneChange = async (newTone: string) => {
-    setTone(newTone);
-    await updateTone(newTone);
-  };
 
   const handleSignOut = async () => {
     try {
-      await disconnectClient();
+      await source.disconnect();
       // Force immediate redirect to clear any stale state
       window.location.replace('/');
     } catch (err) {

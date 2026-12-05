@@ -1,55 +1,21 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import Sidebar from '../../components/Sidebar';
 import Cabinet from '../../components/Cabinet';
 import StatusDot from '../../components/StatusDot';
 import styles from '../../styles/pages/home.module.css'; // Reuse home styles for header
-import { getMetadata, updateWorkerStatus } from '../actions';
-import { getCabinetItems } from '../cabinetActions';
+import { useDashboardData } from '../../data/DashboardDataProvider';
 
 export default function CabinetPage() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [updateAvailable, setUpdateAvailable] = useState(false);
-  const [workerActive, setWorkerActive] = useState(true);
-  const [clientData, setClientData] = useState<any>(null);
-  const [populatedCabinet, setPopulatedCabinet] = useState<any[]>([]);
-
-  const fetchData = () => {
-    Promise.all([getMetadata(), getCabinetItems()]).then(([data, items]) => {
-      setPopulatedCabinet(items || []);
-      setClientData(data);
-      if (data && data.hasRefreshToken) {
-        setIsAuthenticated(true);
-        setWorkerActive(data.workerActive ?? true);
-      }
-      setIsLoading(false);
-    }).catch((err: any) => {
-      if (err?.message?.includes('UnrecognizedActionError') || err?.message?.includes('fetch failed')) {
-        setUpdateAvailable(true);
-      } else {
-        console.error(err);
-      }
-      setIsLoading(false);
-    });
-  };
-
-  useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchData, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const handleToggleWorker = async (active: boolean) => {
-    try {
-      setWorkerActive(active);
-      await updateWorkerStatus(active);
-    } catch (err: any) {
-      if (err?.message?.includes('UnrecognizedActionError') || err?.message?.includes('fetch failed')) window.location.reload();
-      else console.error(err);
-    }
-  };
+  const {
+    isLoading,
+    updateAvailable,
+    client: clientData,
+    cabinetItems: populatedCabinet,
+    workerActive,
+    toggleWorker: handleToggleWorker,
+  } = useDashboardData('cabinet');
+  const isAuthenticated = !!clientData?.hasRefreshToken;
 
   if (isLoading) return (
       <div className={styles.layout}>
@@ -83,7 +49,7 @@ export default function CabinetPage() {
           <h2 className={styles.welcome}>Cabinet</h2>
         </header>
 
-        <Cabinet items={cabinetItems} onUpdate={fetchData} disabled={!isAuthenticated} />
+        <Cabinet items={cabinetItems} disabled={!isAuthenticated} />
       </main>
     </div>
   );

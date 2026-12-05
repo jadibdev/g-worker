@@ -59,6 +59,9 @@ jobs:
         run: npm test -w gmail-worker
       - name: Test dashboard
         run: npm test -w dashboard
+        env:
+          # Runs the PgStore half of traceBoundary.test.ts against the same database.
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/gworker_test
 
       - name: Evals smoke (replays the recorded cache; no API key)
         run: npm run evals:smoke -w gmail-worker

@@ -1,0 +1,134 @@
+/**
+ * The seam between the dashboard UI and its data (spec §7).
+ *
+ * Everything here is plain browser data, so a source can be backed by server
+ * actions (`ServerDataSource`), by `localStorage` (the P8 demo) or by memory
+ * (tests). Keep server types, `FormData` and `next/*` out of this file.
+ */
+
+export type ActivityId = string | number;
+
+/** Inbound attachments on Amber cards are objects; a draft's outbound ones are file names. */
+export type ActivityAttachment =
+  | string
+  | { filename: string; extractedText?: string | null; extractionFailed?: boolean };
+
+export interface DashboardActivity {
+  id: ActivityId;
+  timestamp: string;
+  category?: string;
+  description?: string;
+  type?: string;
+  status?: string;
+  threadId?: string;
+  draftId?: string;
+  sender?: string;
+  subject?: string;
+  body?: string;
+  draftBody?: string;
+  missingContext?: string;
+  requirements?: string[];
+  contextHistory?: string[];
+  attachments?: ActivityAttachment[];
+  isSent?: boolean;
+  /**
+   * Pipeline trace (spec §6.3). `unknown` on purpose: stored traces may be
+   * older, newer or partial, so read it only through `parseTrace`.
+   */
+  trace?: unknown;
+}
+
+export interface BusinessContext {
+  businessName?: string;
+  industry?: string;
+  businessDescription?: string;
+  signOff?: string;
+  keyInstructions?: string[];
+  commonTopics?: string[];
+  [key: string]: unknown;
+}
+
+export interface DashboardClient {
+  email?: string;
+  /** Whether Gmail is connected, which is what the UI treats as signed in. */
+  hasRefreshToken: boolean;
+  workerActive?: boolean;
+  isWorkerLive?: boolean;
+  scanStatus?: string;
+  scanProgress?: number;
+  businessContext?: BusinessContext;
+  tone?: string;
+  emailsAnalyzed?: number;
+  draftsCreated?: number;
+  draftsSent?: number;
+  /** Only `getClient` returns these. */
+  activities?: DashboardActivity[];
+}
+
+export interface CabinetItem {
+  id: string;
+  name: string;
+  type?: string;
+  size?: number;
+  uploadedAt?: string;
+  description?: string;
+}
+
+/** `ok: false`: the data is temporarily unreadable, so the UI keeps what it has. */
+export type ClientRead = { ok: true; client: DashboardClient | null } | { ok: false };
+
+export interface CabinetUpload {
+  file: File;
+  description?: string;
+  type?: string;
+}
+
+/** Cabinet changes report expected failures in the result instead of throwing. */
+export type CabinetResult = { success: true; item?: CabinetItem } | { success: false; error: string };
+
+/** Thrown by a source when the page is older than the backend and needs a reload. */
+export class StaleAppError extends Error {
+  constructor(cause: unknown) {
+    super('A new version of the dashboard is available.', { cause });
+    this.name = 'StaleAppError';
+  }
+}
+
+export interface DashboardDataSource {
+  /**
+   * True when data can change without `subscribe` firing (a worker writes to
+   * the database), so the UI polls. False for a source that owns its data.
+   */
+  readonly polled: boolean;
+
+  /**
+   * Calls `onChange` once every mutation has settled, whether it succeeded or
+   * failed, and whenever else the source knows its data changed. `disconnect`
+   * may skip it, because the page navigates away. Returns an unsubscribe function.
+   */
+  subscribe(onChange: () => void): () => void;
+
+  /** The client with its activities. `client: null` means signed out. */
+  getClient(): Promise<ClientRead>;
+  /** The client without its activities. `null` means signed out. */
+  getClientMeta(): Promise<DashboardClient | null>;
+  getCabinetItems(): Promise<CabinetItem[]>;
+
+  setWorkerActive(active: boolean): Promise<void>;
+  setTone(tone: string): Promise<void>;
+  saveBusinessContext(context: BusinessContext): Promise<void>;
+  /** Disconnects Gmail and signs out. */
+  disconnect(): Promise<void>;
+
+  /** Answers an Amber card. */
+  submitContext(activityId: ActivityId, answer: string, fileIds?: string[]): Promise<void>;
+  submitPositiveFeedback(activityId: ActivityId): Promise<void>;
+  submitCorrection(activityId: ActivityId, correction: string): Promise<void>;
+  approveAndSendDraft(activityId: ActivityId, updatedBody?: string): Promise<void>;
+
+  uploadToCabinet(upload: CabinetUpload): Promise<CabinetResult>;
+  removeFromCabinet(fileId: string): Promise<CabinetResult>;
+
+  /** Restores the initial data. Only sources that own their data (the demo) have it. */
+  reset?(): Promise<void>;
+}
