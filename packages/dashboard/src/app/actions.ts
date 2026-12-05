@@ -3,7 +3,7 @@
 import { GoogleOAuthClient, PromptAssembler, GmailUtils, ContextGuard, parseAttachment, CorrectionProcessor } from '@plaintextops/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
-import { google } from 'googleapis';
+import { gmail as gmailClient } from '@googleapis/gmail';
 import path from 'path';
 import fs from 'fs/promises';
 import { getUserId } from '@/lib/session';
@@ -132,7 +132,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
     try {
       const authClient = new GoogleOAuthClient();
       authClient.setRefreshToken(client.refreshToken);
-      const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+      const gmail = gmailClient({ version: 'v1', auth: authClient.getClient() as any });
       const gemini = services.ai;
       const guard = new ContextGuard(gemini, store, cabinet);
 
@@ -381,7 +381,7 @@ export async function forceProcessRecentEmail() {
 
   const authClient = new GoogleOAuthClient();
   authClient.setRefreshToken(client.refreshToken);
-  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+  const gmail = gmailClient({ version: 'v1', auth: authClient.getClient() as any });
 
   // 1. Fetch the most recent unread message
   const res = await gmail.users.messages.list({ userId: 'me', q: 'is:unread -label:DRAFT -label:SENT', maxResults: 1 });
@@ -577,7 +577,7 @@ export async function approveAndSendDraft(activityId: string | number, updatedBo
 
   const authClient = new GoogleOAuthClient();
   authClient.setRefreshToken(client.refreshToken);
-  const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+  const gmail = gmailClient({ version: 'v1', auth: authClient.getClient() as any });
 
   const activities = client.activities || [];
   const activity = activities.find((a: any) => a.id === activityId);

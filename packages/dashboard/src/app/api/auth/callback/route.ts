@@ -4,7 +4,7 @@ import { isEmailAllowed } from '@plaintextops/adk/services';
 import { signSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 import { services } from '@/lib/services';
 import { OAUTH_STATE_COOKIE, clearedOAuthStateCookieOptions, isValidOAuthState } from '@/lib/oauthState';
-import { google } from 'googleapis';
+import { gmail as gmailClient } from '@googleapis/gmail';
 
 /** How long the callback waits for the worker to accept the onboarding scan (it answers 202 at once). */
 const ONBOARDING_REQUEST_TIMEOUT_MS = 3000;
@@ -153,7 +153,7 @@ export async function GET(request: NextRequest) {
     const pubsubTopic = config.sync.pubsubTopic;
     if (pubsubTopic) {
       try {
-        const gmail = google.gmail({ version: 'v1', auth: authClient.getClient() as any });
+        const gmail = gmailClient({ version: 'v1', auth: authClient.getClient() as any });
         const watchRes = await gmail.users.watch({
           userId: 'me',
           requestBody: { labelIds: ['INBOX'], topicName: pubsubTopic },

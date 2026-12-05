@@ -41,16 +41,14 @@ vi.mock('@/lib/session', () => ({
 }));
 
 // 3. Mock Google APIs using hoisted mocks
-vi.mock('googleapis', () => ({
-  google: {
-    gmail: vi.fn().mockReturnValue({
-      users: {
-        drafts: {
-          create: mocks.mockDraftsCreate
-        }
+vi.mock('@googleapis/gmail', () => ({
+  gmail: vi.fn().mockReturnValue({
+    users: {
+      drafts: {
+        create: mocks.mockDraftsCreate
       }
-    })
-  }
+    }
+  })
 }));
 
 // 4. Mock the dashboard's composition root (@/lib/services) using hoisted mocks

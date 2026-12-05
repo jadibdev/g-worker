@@ -50,8 +50,8 @@ vi.mock('@plaintextops/adk/services', async () => {
   return { isEmailAllowed };
 });
 
-vi.mock('googleapis', () => ({
-  google: { gmail: () => ({ users: { watch: mocks.watch } }) },
+vi.mock('@googleapis/gmail', () => ({
+  gmail: () => ({ users: { watch: mocks.watch } }),
 }));
 
 import { GET as startLogin } from '../src/app/api/auth/google/route';
