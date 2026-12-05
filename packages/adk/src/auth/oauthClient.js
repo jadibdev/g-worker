@@ -1,4 +1,4 @@
-import { google } from 'googleapis';
+import { OAuth2Client } from 'google-auth-library';
 
 /**
  * The only Google scopes G-worker requests (spec §6.1): `gmail.modify` reads
@@ -29,7 +29,7 @@ export class GoogleOAuthClient {
 
     this.SCOPES = [...GMAIL_SCOPES];
 
-    this.oauth2Client = new google.auth.OAuth2(
+    this.oauth2Client = new OAuth2Client(
       this.clientId,
       this.clientSecret,
       this.redirectUri

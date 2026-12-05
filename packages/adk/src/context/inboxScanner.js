@@ -1,4 +1,4 @@
-import { google } from 'googleapis';
+import { gmail } from '@googleapis/gmail';
 import * as GmailUtils from '../utils/gmailUtils.js';
 
 export class InboxScanner {
@@ -9,7 +9,7 @@ export class InboxScanner {
     this.userId = userId;
     
     const auth = this.authClient.getClient();
-    this.gmail = google.gmail({ version: 'v1', auth });
+    this.gmail = gmail({ version: 'v1', auth });
   }
 
   async runFullScan() {
