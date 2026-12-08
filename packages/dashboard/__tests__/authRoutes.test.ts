@@ -35,13 +35,13 @@ vi.mock('@/lib/services', () => ({
 }));
 
 vi.mock('@plaintextops/adk', () => ({
-  GoogleOAuthClient: vi.fn().mockImplementation(() => ({
+  GoogleOAuthClient: vi.fn().mockImplementation(function () { return {
     SCOPES: ['https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/gmail.compose'],
     getAuthUrl: mocks.getAuthUrl,
     getTokensFromCode: mocks.getTokensFromCode,
     revokeToken: mocks.revokeToken,
     getClient: () => ({}),
-  })),
+  }; }),
 }));
 
 // The real allow-list check, without loading the rest of the adk services entry.

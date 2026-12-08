@@ -78,11 +78,11 @@ vi.mock('@/lib/services', () => ({
 // 5. Mock the rest of @plaintextops/adk using hoisted mocks
 vi.mock('@plaintextops/adk', () => {
   return {
-    GoogleOAuthClient: vi.fn().mockImplementation(() => ({
+    GoogleOAuthClient: vi.fn().mockImplementation(function () { return {
       setRefreshToken: vi.fn(),
       getClient: vi.fn().mockReturnValue({})
-    })),
-    ContextGuard: vi.fn().mockImplementation(() => ({
+    }; }),
+    ContextGuard: vi.fn().mockImplementation(function () { return {
       processResponse: vi.fn().mockResolvedValue({
         isTransient: false,
         isComplete: true,
@@ -93,10 +93,10 @@ vi.mock('@plaintextops/adk', () => {
           attachments: ['Resume.md']
         }
       })
-    })),
-    CorrectionProcessor: vi.fn().mockImplementation(() => ({
+    }; }),
+    CorrectionProcessor: vi.fn().mockImplementation(function () { return {
       generalize: vi.fn().mockResolvedValue('Generalized rule text.')
-    })),
+    }; }),
     GmailUtils: {
       getMimeType: vi.fn().mockReturnValue('application/pdf'),
       extractEmail: vi.fn().mockReturnValue('sender@example.com'),
