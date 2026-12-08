@@ -153,7 +153,7 @@ export async function GET(request: NextRequest) {
     const pubsubTopic = config.sync.pubsubTopic;
     if (pubsubTopic) {
       try {
-        const gmail = gmailClient({ version: 'v1', auth: authClient.getClient() as any });
+        const gmail = gmailClient({ version: 'v1', auth: authClient.getClient() });
         const watchRes = await gmail.users.watch({
           userId: 'me',
           requestBody: { labelIds: ['INBOX'], topicName: pubsubTopic },

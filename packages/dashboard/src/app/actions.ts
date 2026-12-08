@@ -130,7 +130,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
     try {
       const authClient = new GoogleOAuthClient();
       authClient.setRefreshToken(client.refreshToken);
-      const gmail = gmailClient({ version: 'v1', auth: authClient.getClient() as any });
+      const gmail = gmailClient({ version: 'v1', auth: authClient.getClient() });
       const gemini = services.ai;
       const guard = new ContextGuard(gemini, store, cabinet);
 
@@ -376,7 +376,7 @@ export async function approveAndSendDraft(activityId: string | number, updatedBo
 
   const authClient = new GoogleOAuthClient();
   authClient.setRefreshToken(client.refreshToken);
-  const gmail = gmailClient({ version: 'v1', auth: authClient.getClient() as any });
+  const gmail = gmailClient({ version: 'v1', auth: authClient.getClient() });
 
   const activities = client.activities || [];
   const activity = activities.find((a: any) => a.id === activityId);

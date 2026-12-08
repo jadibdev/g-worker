@@ -29,11 +29,11 @@ export class GoogleOAuthClient {
 
     this.SCOPES = [...GMAIL_SCOPES];
 
-    this.oauth2Client = new OAuth2Client(
-      this.clientId,
-      this.clientSecret,
-      this.redirectUri
-    );
+    this.oauth2Client = new OAuth2Client({
+      clientId: this.clientId,
+      clientSecret: this.clientSecret,
+      redirectUri: this.redirectUri,
+    });
   }
 
   /**
@@ -87,7 +87,7 @@ export class GoogleOAuthClient {
 
   /**
    * Returns the authenticated client to be passed to Google APIs (like gmail)
-   * @returns {Object} The configured OAuth2 client
+   * @returns {OAuth2Client} The configured OAuth2 client
    */
   getClient() {
     return this.oauth2Client;
