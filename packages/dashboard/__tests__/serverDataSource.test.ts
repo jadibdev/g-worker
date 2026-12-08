@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 const actions = vi.hoisted(() => ({
   getClientData: vi.fn(),
@@ -25,7 +25,7 @@ import { StaleAppError } from '../src/data/types';
 
 describe('ServerDataSource', () => {
   let source: ServerDataSource;
-  let onChange: ReturnType<typeof vi.fn>;
+  let onChange: Mock<() => void>;
 
   beforeEach(() => {
     vi.resetAllMocks();
