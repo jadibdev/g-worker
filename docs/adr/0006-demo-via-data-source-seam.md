@@ -1,13 +1,13 @@
 # 0006. Public demo through a dashboard data-source seam
 
-- **Status:** Proposed (spec rows P7 and P8; not implemented yet)
+- **Status:** Accepted (seam in P7; demo mode in P8, see [docs/DEMO.md](../DEMO.md))
 - **Date:** 2026-11-26
 
 ## Context
 
 People evaluating the project (including hiring teams) won't set up a Google OAuth client to see it work. A public demo must need no login and no API key, cost nothing to run, and show the real product rather than a mock-up. The dashboard pages call server actions directly and poll them, so there's no place to substitute data today.
 
-## Decision (proposed)
+## Decision
 
 - Introduce a `DashboardDataSource` interface and a `useDashboardData()` hook in the dashboard:
   - `ServerDataSource` wraps today's server actions, with visibility-aware polling.
@@ -20,4 +20,4 @@ People evaluating the project (including hiring teams) won't set up a Google OAu
 - The demo shows real model output and real traces, at the cost of re-recording when prompts change (a few cents).
 - The seam also gives the dashboard one place for polling behavior and a clean boundary for tests.
 - Interactions in the demo (Approve & Send, answering Amber cards, Cabinet changes) are simulated in the browser; nothing reaches Gmail. Drafts-only (ADR 0001) holds trivially.
-- Until this lands, the README keeps placeholders for the demo link and GIF.
+- Until the demo is deployed, the README keeps placeholders for the demo link and GIF.

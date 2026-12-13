@@ -9,4 +9,4 @@ Short records of the decisions that shape G-worker: the context, what was decide
 | [0003](0003-byok-provider-registry.md) | Bring-your-own-key provider registry on the Vercel AI SDK, two model tiers | Accepted |
 | [0004](0004-polling-over-push.md) | Poll Gmail by default; Pub/Sub push is optional | Accepted |
 | [0005](0005-postgres-via-drizzle.md) | Plain Postgres through Drizzle and postgres.js | Accepted |
-| [0006](0006-demo-via-data-source-seam.md) | Public demo through a dashboard data-source seam | Proposed |
+| [0006](0006-demo-via-data-source-seam.md) | Public demo through a dashboard data-source seam | Accepted |
