@@ -1,0 +1,21 @@
+MUTUAL NON-DISCLOSURE AGREEMENT
+
+This Mutual Non-Disclosure Agreement ("Agreement") is entered into as of the date of the last signature below, between Plaintext Ops ("Company") and the counterparty ("Client").
+
+1. Purpose. The parties wish to explore a potential business relationship in connection with cloud infrastructure and software development services (the "Purpose").
+
+2. Confidential Information. "Confidential Information" means any proprietary information, technical data, trade secrets, or know-how, including, but not limited to, research, product plans, products, services, customer lists, software, developments, inventions, processes, formulas, technology, designs, drawings, engineering, hardware configuration information, marketing, finances, or other business information disclosed by either party either directly or indirectly in writing, orally, or by drawings or inspection of parts or equipment.
+
+3. Non-Use and Non-Disclosure. Each party agrees not to use any Confidential Information of the other party for any purpose except to evaluate and engage in discussions concerning the Purpose. Each party agrees not to disclose any Confidential Information of the other party to third parties or to such party's employees, except to those employees of the receiving party who are required to have the information in order to evaluate or engage in discussions concerning the Purpose.
+
+4. Return of Materials. Any materials or documents that have been furnished by one party to the other in connection with the Purpose shall be promptly returned by the receiving party, accompanied by all copies of such documentation, within ten (10) days after the written request of the disclosing party.
+
+5. Term. This Agreement shall govern all communications between the parties. The obligations of confidentiality and non-use shall survive for a period of three (3) years from the date of disclosure.
+
+IN WITNESS WHEREOF, the parties have executed this Agreement as of the date first above written.
+
+COMPANY: Plaintext Ops
+Signature: ___________________________
+Name: _______________________________
+Title: ________________________________
+Date: ________________________________
