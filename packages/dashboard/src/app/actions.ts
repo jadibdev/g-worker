@@ -13,7 +13,7 @@ const { store, cabinet } = services;
 
 
 export async function getClientData(): Promise<any> {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) return null;
   noStore();
@@ -49,7 +49,7 @@ export async function getClientData(): Promise<any> {
 }
 
 export async function getMetadata(): Promise<any> {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) return null;
   noStore();
@@ -66,7 +66,7 @@ export async function getMetadata(): Promise<any> {
 
 
 export async function updateWorkerStatus(active: boolean) {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   await store.saveClient(userId, { workerActive: active });
@@ -75,7 +75,7 @@ export async function updateWorkerStatus(active: boolean) {
 }
 
 export async function updateTone(tone: string) {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   await store.saveClient(userId, { tone });
@@ -83,7 +83,7 @@ export async function updateTone(tone: string) {
 }
 
 export async function disconnectClient() {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) return;
   // Soft sign-out: clear auth and status, but PRESERVE context and rules.
@@ -102,7 +102,7 @@ export async function disconnectClient() {
 }
 
 export async function saveBusinessContext(businessContext: any) {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   await store.saveClient(userId, { businessContext, workerActive: true });
@@ -110,7 +110,7 @@ export async function saveBusinessContext(businessContext: any) {
 }
 
 export async function submitContextRule(activityId: string | number, ruleText: string, fileIds: string[] = []) {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   const client = await store.getClientWithActivities(userId) as any;
@@ -331,7 +331,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
 }
 
 export async function submitPositiveFeedback(activityId: string | number) {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   // Positive signals can be logged for future reinforcement training or analytics
@@ -340,7 +340,7 @@ export async function submitPositiveFeedback(activityId: string | number) {
 }
 
 export async function submitCorrectionRule(activityId: string | number, ruleText: string) {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   const client = await store.getClientWithActivities(userId) as any;
@@ -378,7 +378,7 @@ export async function submitCorrectionRule(activityId: string | number, ruleText
 }
 
 export async function approveAndSendDraft(activityId: string | number, updatedBody?: string) {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
   

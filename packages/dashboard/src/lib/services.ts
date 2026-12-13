@@ -15,6 +15,6 @@ import { assertNotDemo } from './demoMode';
  * path can reach a database or a model in a demo deployment.
  */
 export const services = createLazyServices(() => {
-  assertNotDemo('the server services (database, Cabinet and model)');
+  assertNotDemo('building the server services (database, Cabinet and model)');
   return createServices(loadConfig());
 });

@@ -13,7 +13,7 @@ const { store, cabinet } = services;
  * Upload a file to the Cabinet
  */
 export async function uploadToCabinet(formData: FormData) {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) return { error: "Unauthorized" };
   const file = formData.get('file') as File;
@@ -100,7 +100,7 @@ export async function uploadToCabinet(formData: FormData) {
  * Remove a file from the Cabinet (Soft Delete)
  */
 export async function removeFromCabinet(fileId: string) {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) return { error: "Unauthorized" };
   try {
@@ -129,7 +129,7 @@ export async function removeFromCabinet(fileId: string) {
  * Admin / Compliance Use Only
  */
 export async function hardDeleteFromCabinet(fileId: string) {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) return { error: "Unauthorized" };
   try {
@@ -164,7 +164,7 @@ export async function hardDeleteFromCabinet(fileId: string) {
  * Get all files currently in the Active Cabinet
  */
 export async function getCabinetItems() {
-  assertNotDemo('server actions');
+  assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) return [];
   const client = await store.getClient(userId) as any;

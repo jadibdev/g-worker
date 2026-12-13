@@ -49,7 +49,7 @@ describe('services in demo mode', () => {
     expect(() => services.config).toThrow(DemoModeError);
     expect(() => (services.store as any).ping).toThrow(DemoModeError);
     expect(() => (services.cabinet as any).anything).toThrow(DemoModeError);
-    expect(() => (services.ai as any).triageEmail).toThrow(/^Demo mode: the server services \(database, Cabinet and model\) is disabled/);
+    expect(() => (services.ai as any).triageEmail).toThrow(/^Demo mode: building the server services \(database, Cabinet and model\) is disabled/);
     expect(mocks.loadConfig).not.toHaveBeenCalled();
     expect(mocks.createServices).not.toHaveBeenCalled();
 

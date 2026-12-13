@@ -150,7 +150,7 @@ describe('demo mode: server actions', () => {
     it.each(serverActions)('%s refuses with a DemoModeError before reaching anything', async (name, fn) => {
       vi.stubEnv(variable, '1');
       await expect(fn(...argsFor(name))).rejects.toThrow(DemoModeError);
-      await expect(fn(...argsFor(name))).rejects.toThrow(/^Demo mode: server actions is disabled/);
+      await expect(fn(...argsFor(name))).rejects.toThrow(/^Demo mode: this server action is disabled/);
       expectNothingReached();
     });
   });
