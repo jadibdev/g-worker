@@ -9,7 +9,8 @@ import { parseTrace } from '../src/lib/trace';
 
 const fixtures = fixturesJson as unknown as DemoFixtures;
 const RATES = 'amber_thread-msg-rates';
-const LEAD_DRAFT = 'draft_thread-msg-lead_msg-lead';
+// The recording's one first-pass draft (lead, support, rates and injection are Amber cards).
+const WARRANTY_DRAFT = 'draft_thread-msg-warranty_msg-warranty';
 const NOW = new Date('2026-12-13T10:00:00.000Z');
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -60,9 +61,9 @@ describe('DemoDataSource', () => {
     const source = demo();
     const onChange = vi.fn();
     source.subscribe(onChange);
-    await source.approveAndSendDraft(LEAD_DRAFT, 'Edited reply');
+    await source.approveAndSendDraft(WARRANTY_DRAFT, 'Edited reply');
 
-    expect(await find(source, LEAD_DRAFT)).toMatchObject({
+    expect(await find(source, WARRANTY_DRAFT)).toMatchObject({
       type: 'sent',
       status: 'sent',
       isSent: true,
@@ -72,7 +73,7 @@ describe('DemoDataSource', () => {
     expect((await source.getClientMeta())?.draftsSent).toBe(1);
     expect(onChange).toHaveBeenCalledTimes(1);
 
-    await source.approveAndSendDraft(LEAD_DRAFT); // a second click changes nothing
+    await source.approveAndSendDraft(WARRANTY_DRAFT); // a second click changes nothing
     expect((await source.getClientMeta())?.draftsSent).toBe(1);
   });
 
@@ -140,15 +141,15 @@ describe('DemoDataSource', () => {
 
   it('keeps every change in localStorage, so a reload shows it', async () => {
     const { storage, data } = memoryStorage();
-    await demo(storage).approveAndSendDraft(LEAD_DRAFT);
+    await demo(storage).approveAndSendDraft(WARRANTY_DRAFT);
     expect(data.has(DEMO_STORAGE_KEY)).toBe(true);
-    expect(await find(demo(storage), LEAD_DRAFT)).toMatchObject({ isSent: true });
+    expect(await find(demo(storage), WARRANTY_DRAFT)).toMatchObject({ isSent: true });
   });
 
   it('reset() restores the recording, here and in storage', async () => {
     const { storage } = memoryStorage();
     const source = demo(storage);
-    await source.approveAndSendDraft(LEAD_DRAFT);
+    await source.approveAndSendDraft(WARRANTY_DRAFT);
     await source.submitContext(RATES, answersFor(RATES)[0].text);
     await source.setWorkerActive(false);
     await source.reset();
@@ -167,8 +168,8 @@ describe('DemoDataSource', () => {
     for (const storage of [corrupt, stale, throwing]) {
       const source = demo(storage);
       expect((await activities(source)).length).toBe(fixtures.activities.length);
-      await source.approveAndSendDraft(LEAD_DRAFT); // still works in memory
-      expect(await find(source, LEAD_DRAFT)).toMatchObject({ isSent: true });
+      await source.approveAndSendDraft(WARRANTY_DRAFT); // still works in memory
+      expect(await find(source, WARRANTY_DRAFT)).toMatchObject({ isSent: true });
     }
   });
 });

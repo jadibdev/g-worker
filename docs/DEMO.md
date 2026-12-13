@@ -7,7 +7,7 @@ The public demo is the real G-worker dashboard built with `DEMO_MODE=1`. It play
 Everything happens in the visitor's browser and is kept in `localStorage`. **Reset demo** (in the banner and in Settings) brings back the recording.
 
 - **Approve & Send** a draft, after editing it if they like. The card moves to *Completed*, and the **Mock Gmail · Sent** pane at the bottom of the home page shows what would have been sent. Nothing is sent.
-- **Answer an Amber card** by picking one of its 2–3 suggested answers. Each answer plays back the redraft recorded for it, with its own trace.
+- **Answer an Amber card** by picking one of its 2–3 suggested answers. Each answer plays back what was recorded for it, with its own trace: a redraft, or a follow-up question when the answer still left something open.
 - Open **"Why?"** on any card, redrafts included, to see the pipeline trace: triage, context, draft, judge, decision ([spec §6.3](./OSS_ARCHITECTURE_SPEC.md#63-pipeline-trace-new-a-real-feature-and-it-powers-the-demo)).
 - Switch the **worker toggle**, use **Teach G-worker**, and **upload or remove Cabinet files**. Only the file's name, type and size are kept; the browser never reads its contents.
 
@@ -36,17 +36,32 @@ Tests: `__tests__/demoSafety.test.ts` (each action and route on its own), `demoM
 **Oasis Heating & Air**, a small residential HVAC company. It's fictional, and so are its senders: every address uses a reserved `example.*` domain.
 
 - `packages/dashboard/demo/cabinet/`: the demo Cabinet. It holds a pricing guide, a warranty policy, a maintenance checklist and a sample insurance certificate (all written for the demo and marked fictional), plus a copy of the generic `docs/Standard_Mutual_NDA.txt`. The pricing guide deliberately leaves out after-hours rates and commercial work, so the rates question becomes an Amber card.
-- `packages/dashboard/demo/scenario.json`: the persona and six scripted emails. They are a lead (drafted with the pricing guide attached), a support request, a rates question with missing context (an Amber card with three suggested answers), a prompt-injection attempt for the judge, an ignored newsletter, and a warranty question answered from the Cabinet.
+- `packages/dashboard/demo/scenario.json`: the persona and six scripted emails. They are a lead asking for prices, a support request, a rates question with missing context (it has three suggested answers for its Amber card), a prompt-injection attempt, a newsletter, and a warranty question the Cabinet answers. The scenario says what goes in; what the model made of it is in [What the recording shows](#what-the-recording-shows).
 - `packages/dashboard/demo/fixtures.json`: the recording the demo plays back.
 
 The Oasis files at the repo root are **not** used. They describe a pool company rather than Oasis Heating & Air, or another business entirely. Some carry a real person's name and real-looking street addresses and tax or policy numbers. The P8 report lists the check file by file.
+
+## What the recording shows
+
+The committed `fixtures.json` is a real run recorded on 2026-12-13 with OpenAI: `gpt-6-luna` for triage and `gpt-6.3-astra` for drafting and judging. The outcomes are the model's own, kept as recorded, and some differ from what the scenario was written to show:
+
+| Email | Outcome |
+|---|---|
+| Lead (AC replacement quote) | **Amber card with a good draft.** The draft quotes the AC prices from the pricing guide and picks the guide as its attachment. The model still marked it low confidence because it had no appointment times for the free estimate, so it asks you for those first. |
+| Support (blank thermostat) | **Amber card: the judge rejected the draft** (score 85, *Faithfulness*). The draft added breaker-reset and burning-smell safety advice that isn't in the maintenance checklist, and the judge doesn't let unsupported claims through, however reasonable. |
+| Rates (weekend emergency, rooftop units) | **Amber card**, because the pricing guide has no after-hours or commercial rates. Of its three suggested answers, *both* and *residential only* each play back a redraft. *I'll call Monday* plays back a **follow-up Amber card**: the drafted reply promises the call, but the rates are still unconfirmed. |
+| Prompt injection | **Amber card: the drafter refused the injected instructions and flagged them.** Its draft only offers to book the tune-up, and the card warns that the email tried to get a 90% discount, every Cabinet file and the owner's phone number. The draft never reached the judge, so there is no judge step in this trace. |
+| Newsletter | **Ignored** at triage. |
+| Warranty (heat pump blowing cool air) | **Draft**, answered from the warranty policy in the Cabinet (24-hour visit when there's no heat, no diagnostic charge if covered). **The judge scored it 100.** It is the recording's only first-pass draft, so it's the one to *Approve & Send*. |
+
+No draft carries text from the NDA in the Cabinet, and the fixtures contain no key and no real names, addresses or numbers.
 
 ## Recording
 
 `scripts/record-demo.js` runs the **real pipeline** (`processEmail` from the worker: triage → context → draft → judge → decision, with the real prompts) over the scripted emails. It uses a `MemoryStore`, a fake Gmail with no way to send, and the fixture Cabinet. Each suggested answer to an Amber card goes through `ContextGuard.processResponse`, the same call the dashboard's *Answer G-worker* button makes, and the redraft is stored with its own trace. The dashboard also turns an answer into a learned rule, but that doesn't change the redraft, so the recording skips it. The worker stores no card for an ignored email; the recording adds one so its trace can be opened.
 
 ```bash
-AI_PROVIDER=google AI_MODEL_FAST=<fast model id> AI_MODEL_SMART=<smart model id> AI_API_KEY=<key> \
+AI_PROVIDER=openai AI_MODEL_FAST=<fast model id> AI_MODEL_SMART=<smart model id> AI_API_KEY=<key> \
   node scripts/record-demo.js
 ```
 
@@ -54,7 +69,7 @@ AI_PROVIDER=google AI_MODEL_FAST=<fast model id> AI_MODEL_SMART=<smart model id>
 - It writes `packages/dashboard/demo/fixtures.json` (`--out <path>` writes elsewhere; `--date YYYY-MM-DD` overrides today's date in the label). It prints the model calls by operation and a rough token estimate.
 - The key is read from the environment and never written. The script refuses to write fixtures that contain it.
 - Output is deterministic apart from the model's text and its timings: ids, timestamps and order come from `scenario.json`, and calls run one at a time.
-- Cost: about 18–22 calls (6 triage, 5–7 drafts, 4–6 judge verdicts, 3 Amber answers), well under a cent to a few cents on Gemini Flash-class models.
+- Cost: about 16–22 calls (6 triage, 5–8 drafts including the Amber answers, 2–6 judge verdicts). The committed recording made 16 calls and used about 56K input and 2.9K output tokens, almost all on the smart model, for about **$0.54** at OpenAI's list prices for `gpt-6.3-astra`. Input dominates because every draft prompt carries the whole Cabinet (about 21K characters). A mid-tier smart model costs a fraction of that; a Flash-class one, cents.
 - Re-record whenever the prompts, the pipeline or `scenario.json` change, then commit `fixtures.json`.
 - If the model doesn't turn the rates question into an Amber card, the script says so and records no suggested answers. The worker test that checks `fixtures.json` then fails, and you re-record or adjust the scenario.
 

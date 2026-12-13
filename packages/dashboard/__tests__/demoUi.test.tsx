@@ -113,13 +113,18 @@ describe('MockGmailPane', () => {
     const before = await source.getClient();
     expect(renderToStaticMarkup(<MockGmailPane activities={before.ok ? before.client!.activities! : []} />)).toContain('Nothing sent yet');
 
-    await source.approveAndSendDraft('draft_thread-msg-lead_msg-lead', 'Hi Jordan, edited.');
+    await source.approveAndSendDraft('draft_thread-msg-warranty_msg-warranty', 'Hi Casey, edited.');
     const after = await source.getClient();
     const html = renderToStaticMarkup(<MockGmailPane activities={after.ok ? after.client!.activities! : []} />);
-    expect(html).toContain('To: Jordan Ellis &lt;jordan.ellis@example.com&gt;');
-    expect(html).toContain('Re: Quote for replacing our old AC');
-    expect(html).toContain('Hi Jordan, edited.');
-    expect(html).toContain('Oasis_Pricing_Guide_2026.md');
+    expect(html).toContain('To: Casey Morgan &lt;casey.morgan@example.com&gt;');
+    expect(html).toContain('Re: Is this covered? Heat pump you installed in April');
+    expect(html).toContain('Hi Casey, edited.');
     expect(html).toContain('Simulated');
+  });
+
+  // The recording's sent draft has no attachment, so the attachment line is checked on its own.
+  it('lists the attachments of a sent draft', () => {
+    const sent = { id: 'sent-1', type: 'sent', status: 'sent', isSent: true, sentAt: '2026-12-13T10:00:00Z', sender: 'A <a@example.com>', subject: 'Prices', draftBody: 'Attached.', attachments: ['Oasis_Pricing_Guide_2026.md'] } as DashboardActivity;
+    expect(renderToStaticMarkup(<MockGmailPane activities={[sent]} />)).toContain('Oasis_Pricing_Guide_2026.md');
   });
 });
