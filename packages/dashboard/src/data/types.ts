@@ -31,11 +31,23 @@ export interface DashboardActivity {
   contextHistory?: string[];
   attachments?: ActivityAttachment[];
   isSent?: boolean;
+  /** When Approve & Send ran. */
+  sentAt?: string;
+  /**
+   * Answers the visitor can pick on an Amber card (the demo, which has
+   * recorded what each one leads to). Other sources leave it out.
+   */
+  suggestedAnswers?: SuggestedAnswer[];
   /**
    * Pipeline trace (spec §6.3). `unknown` on purpose: stored traces may be
    * older, newer or partial, so read it only through `parseTrace`.
    */
   trace?: unknown;
+}
+
+export interface SuggestedAnswer {
+  id: string;
+  text: string;
 }
 
 export interface BusinessContext {
