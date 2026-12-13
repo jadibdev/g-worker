@@ -6,7 +6,7 @@ interface Props {
 
 const {
   title,
-  description = "G-worker is a free, open-source Gmail drafting agent you host yourself. Nothing sends without your approval."
+  description = "G-worker is a free, self-hosted Gmail drafting agent. Nothing sends without your approval."
 } = Astro.props;
 ---
 
@@ -25,15 +25,6 @@ const {
     <meta property="og:type" content="website" />
 
     <title>{title}</title>
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-842N240N44"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-
-      gtag('config', 'G-842N240N44');
-    </script>
   </head>
   <body>
     <slot />
