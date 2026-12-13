@@ -1,4 +1,5 @@
 import { createLazyServices, createServices, loadConfig } from '@plaintextops/adk/services';
+import { assertNotDemo } from './demoMode';
 
 /**
  * The dashboard's composition root: the one place the web app reads config and
@@ -8,5 +9,12 @@ import { createLazyServices, createServices, loadConfig } from '@plaintextops/ad
  * Built lazily, on first use, because `next build` imports server modules
  * without the runtime environment; a bad config surfaces as a ConfigError on
  * the first request instead of failing the build.
+ *
+ * In demo mode it refuses to build at all: config, the store (Postgres), the
+ * Cabinet and the AI client are all behind this one factory, so no server code
+ * path can reach a database or a model in a demo deployment.
  */
-export const services = createLazyServices(() => createServices(loadConfig()));
+export const services = createLazyServices(() => {
+  assertNotDemo('the server services (database, Cabinet and model)');
+  return createServices(loadConfig());
+});

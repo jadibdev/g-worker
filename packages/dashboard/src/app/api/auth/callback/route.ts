@@ -5,6 +5,8 @@ import { signSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session
 import { services } from '@/lib/services';
 import { OAUTH_STATE_COOKIE, clearedOAuthStateCookieOptions, isValidOAuthState } from '@/lib/oauthState';
 import { gmail as gmailClient } from '@googleapis/gmail';
+import { isDemoMode } from '@/lib/demoMode';
+import { demoModeRefusal } from '@/lib/demoModeRoute';
 
 /** How long the callback waits for the worker to accept the onboarding scan (it answers 202 at once). */
 const ONBOARDING_REQUEST_TIMEOUT_MS = 3000;
@@ -55,6 +57,8 @@ h1{font-size:1.25rem}a{color:#2563eb}</style></head>
 }
 
 export async function GET(request: NextRequest) {
+  // Demo deployments have no Google OAuth client: refuse before reading anything.
+  if (isDemoMode()) return demoModeRefusal('Google sign-in');
   const { config, store } = services;
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
