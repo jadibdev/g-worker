@@ -6,7 +6,7 @@ G-worker watches your inbox, sorts each new email (lead, support, inquiry, inter
 
 You run it on your own machine or server, with your own Google OAuth client, your own Postgres, and your own model key: Gemini, OpenAI, Anthropic, or any OpenAI-compatible endpoint, including a local Ollama.
 
-> **Demo:** _link coming soon_: the interactive demo (sample inbox, no login, no key) is the real dashboard built with `DEMO_MODE=1`. See [docs/DEMO.md](docs/DEMO.md) for what it does, how it is recorded and how it is deployed.
+> **Demo:** [plaintextops.com/demo](https://plaintextops.com/demo) (currently at [gworker-demo.vercel.app](https://gworker-demo.vercel.app)): the interactive demo (sample inbox, no login, no key) is the real dashboard built with `DEMO_MODE=1`. See [docs/DEMO.md](docs/DEMO.md) for what it does, how it is recorded and how it is deployed.
 >
 > _GIF placeholder: the pipeline running on the sample inbox_
 
