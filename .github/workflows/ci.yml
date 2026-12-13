@@ -98,6 +98,26 @@ jobs:
       # No runtime env needed: services are built lazily on the first request.
       - run: npm run build -w dashboard
 
+      # The public demo (docs/DEMO.md): DEMO_MODE=1 and nothing else, at build
+      # and at run time. No database URL, Google OAuth client or model key exists.
+      - name: Dashboard next build (DEMO_MODE=1, no other env)
+        run: env -i PATH="$PATH" HOME="$HOME" NEXT_TELEMETRY_DISABLED=1 DEMO_MODE=1 npm run build -w dashboard
+      - name: Demo smoke test (no env at run time; sign-in refused)
+        run: |
+          cd packages/dashboard/.next/standalone/packages/dashboard
+          env -i PATH="$PATH" PORT=3100 HOSTNAME=127.0.0.1 node server.js > "$RUNNER_TEMP/demo.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3100/api/health > /dev/null && break; sleep 1; done
+          status() { curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3100$1"; }
+          test "$(curl -s http://127.0.0.1:3100/api/health)" = 'ok demo'
+          test "$(status /api/auth/google)" = 403
+          test "$(status '/api/auth/callback?code=x&state=y')" = 403
+          test "$(status /)" = 200
+          test "$(status /settings)" = 200
+          echo 'Demo build serves pages and refuses sign-in.'
+      - name: Demo server log
+        if: always()
+        run: cat "$RUNNER_TEMP/demo.log" 2>/dev/null || true
+
   compose:
     name: Docker compose build and smoke test
     runs-on: ubuntu-24.04
