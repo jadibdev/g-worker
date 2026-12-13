@@ -1,0 +1,63 @@
+/* Fixed to the bottom of the content area: the sidebar owns the top-left corner. */
+.banner {
+  position: fixed;
+  left: 240px; /* Width of sidebar */
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  padding: 10px var(--space-xl);
+  background: var(--color-review-surface);
+  border-top: 1px solid var(--color-review-border);
+  color: var(--color-review-label);
+  font-size: 14px;
+}
+
+.placeholder {
+  background: #FDECEA;
+  border-top-color: #F5C2BC;
+  color: #8A2C20;
+}
+
+.title {
+  font-weight: 700;
+}
+
+.run {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.reset {
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  color: inherit;
+  font-weight: 600;
+}
+
+.reset:disabled {
+  opacity: 0.6;
+}
+
+/* Room at the end of the page so the banner never covers the last card. */
+.spacer {
+  height: 64px;
+}
+
+@media (max-width: 768px) {
+  .banner {
+    left: 0;
+    bottom: 70px; /* Above the fixed tab bar */
+    padding: 8px var(--space-md);
+    font-size: 13px;
+  }
+
+  .spacer {
+    height: 96px;
+  }
+}

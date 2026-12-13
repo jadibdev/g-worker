@@ -3,6 +3,7 @@ import styles from '../styles/components/context-request.module.css';
 import { useDataSource } from '../data/DashboardDataProvider';
 import type { CabinetItem, DashboardActivity } from '../data/types';
 import TracePanel from './TracePanel';
+import { isDemoMode } from '../lib/demoMode';
 
 interface ContextRequestCardProps {
   activity: DashboardActivity;
@@ -18,6 +19,8 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
   const [isUploading, setIsUploading] = useState(false);
   const [showCabinetList, setShowCabinetList] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // The demo has no model to read a typed answer: it offers the answers it recorded instead.
+  const demo = isDemoMode();
 
   const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setAnswer(e.target.value);
@@ -37,11 +40,11 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
     }
   };
 
-  const handleSubmit = async () => {
-    if (!answer.trim() && selectedFileIds.length === 0) return;
+  const handleSubmit = async (text = answer) => {
+    if (!text.trim() && selectedFileIds.length === 0) return;
     setIsSubmitting(true);
     try {
-      await source.submitContext(activity.id, answer, selectedFileIds);
+      await source.submitContext(activity.id, text, selectedFileIds);
       setAnswer('');
       setSelectedFileIds([]);
       if (textareaRef.current) {
@@ -155,7 +158,28 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
         </div>
       )}
 
-      <div className={styles.promptBar}>
+      {demo && (
+        <div className={styles.suggestedAnswers}>
+          <p className={styles.suggestedTitle}>
+            {activity.suggestedAnswers?.length
+              ? 'Demo: pick an answer to see the redraft G-worker recorded for it.'
+              : 'Demo: this card has no recorded answers. Open "Why?" to see how G-worker got here.'}
+          </p>
+          {activity.suggestedAnswers?.map(suggestion => (
+            <button
+              key={suggestion.id}
+              type="button"
+              className={styles.suggestedAnswer}
+              onClick={() => handleSubmit(suggestion.text)}
+              disabled={isSubmitting}
+            >
+              {suggestion.text}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!demo && <div className={styles.promptBar}>
         <textarea 
           ref={textareaRef}
           className={styles.textarea} 
@@ -195,7 +219,7 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
 
           <button 
             className={`${styles.btnSend} ${isSubmitting ? styles.loading : ''}`} 
-            onClick={handleSubmit}
+            onClick={() => handleSubmit()}
             disabled={isSubmitting || (!answer.trim() && selectedFileIds.length === 0)}
             title="Answer G-worker"
             style={{ width: 'auto', padding: '0 16px', borderRadius: '4px', fontWeight: 'bold' }}
@@ -203,9 +227,9 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
             {isSubmitting ? 'Sending...' : 'Answer G-worker'}
           </button>
         </div>
-      </div>
+      </div>}
 
-      {showCabinetList && (
+      {!demo && showCabinetList && (
         <div className={styles.cabinetSelector}>
           <p className={styles.selectorTitle}>Select from Cabinet</p>
           <div className={styles.selectorList}>

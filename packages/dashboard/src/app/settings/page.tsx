@@ -8,6 +8,7 @@ import StatusDot from '../../components/StatusDot';
 import InternBadgeModal from '../../components/InternBadgeModal';
 import styles from '../../styles/pages/settings.module.css';
 import { useDashboardData } from '../../data/DashboardDataProvider';
+import { isDemoMode } from '../../lib/demoMode';
 
 export default function Settings() {
   const {
@@ -95,8 +96,24 @@ export default function Settings() {
             </SettingsCard>
           )}
 
+          {/* Demo: no Gmail behind it; the visitor can start over instead of disconnecting. */}
+          {isAuthenticated && isDemoMode() && (
+            <SettingsCard title="DEMO">
+              <div className={styles.connectionRowConnected} style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <StatusDot status="paused" label="Sample inbox, no Gmail connected" />
+                <span className={styles.email} style={{ color: '#596574', fontWeight: 400 }}>{email}</span>
+              </div>
+              <div className={styles.disconnectWrapper} style={{ marginTop: '24px' }}>
+                <button className={styles.disconnectBtn} onClick={() => source.reset?.()}>Reset demo</button>
+                <p className={styles.disconnectText}>
+                  Your changes live in this browser only. Reset brings back the recorded inbox.
+                </p>
+              </div>
+            </SettingsCard>
+          )}
+
           {/* Card 2: Connection (if authenticated) */}
-          {isAuthenticated && (
+          {isAuthenticated && !isDemoMode() && (
             <SettingsCard title="CONNECTION">
               <div className={styles.connectionRowConnected} style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#366B4B', fontWeight: 600, fontSize: '15px' }}>

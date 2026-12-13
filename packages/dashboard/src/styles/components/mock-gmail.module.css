@@ -1,0 +1,76 @@
+.pane {
+  margin-top: var(--space-2xl);
+  border: 1px solid var(--color-divider-global);
+  border-radius: 8px;
+  background: var(--color-card-surface);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-divider-global);
+}
+
+.title {
+  font-weight: 700;
+}
+
+.note,
+.empty {
+  color: var(--color-support-copy);
+  font-size: 13px;
+}
+
+.empty {
+  padding: 16px;
+}
+
+.list {
+  list-style: none;
+}
+
+.message {
+  padding: 16px;
+  border-bottom: 1px solid var(--color-divider-global);
+}
+
+.message:last-child {
+  border-bottom: none;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  color: var(--color-email-meta);
+  font-size: 13px;
+}
+
+.subject {
+  margin: 4px 0 8px;
+  font-weight: 600;
+}
+
+.body {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--color-email-content);
+}
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.attachment {
+  padding: 2px 8px;
+  border: 1px solid var(--color-divider-global);
+  border-radius: 12px;
+  font-size: 13px;
+}

@@ -12,6 +12,8 @@ import ContextRequestCard from '../components/ContextRequestCard';
 import EmailThreadCard from '../components/EmailThreadCard';
 import styles from '../styles/pages/home.module.css';
 import Cabinet from '../components/Cabinet';
+import MockGmailPane from '../components/MockGmailPane';
+import { isDemoMode } from '../lib/demoMode';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import InternBadgeModal from '../components/InternBadgeModal';
@@ -227,6 +229,8 @@ export default function Home() {
               </div>
             </section>
           )}
+
+          {isAuthenticated && isDemoMode() && <MockGmailPane activities={activities} />}
         </>
       </main>
 

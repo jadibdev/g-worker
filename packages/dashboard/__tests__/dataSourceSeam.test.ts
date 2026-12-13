@@ -33,9 +33,14 @@ describe('data source seam', () => {
     expect(importers).toEqual(['data/serverDataSource.ts']);
   });
 
-  it('only DashboardDataRoot chooses the source', () => {
-    const importers = files.filter(file => importsOf(file).some(spec => resolve(file, spec) === 'data/serverDataSource'));
+  it.each(['data/serverDataSource', 'data/demoDataSource'])('only DashboardDataRoot chooses the source (%s)', target => {
+    const importers = files.filter(file => importsOf(file).some(spec => resolve(file, spec) === target));
     expect(importers).toEqual(['data/DashboardDataRoot.tsx']);
+  });
+
+  it('the demo source depends on nothing outside the browser', () => {
+    expect(new Set(importsOf('data/demoDataSource.ts'))).toEqual(new Set(['./demoFixtures', './types']));
+    expect(importsOf('data/demoFixtures.ts')).toEqual(['./types']);
   });
 
   it('the interface and the feed depend on nothing outside the browser', () => {
