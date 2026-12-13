@@ -11,7 +11,7 @@ vi.mock('@plaintextops/adk/services', async () => {
   return { createLazyServices, createServices: mocks.createServices, loadConfig: mocks.loadConfig };
 });
 
-import { DemoModeError, isDemoMode } from '../src/lib/demoMode';
+import { isDemoMode } from '../src/lib/demoMode';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -19,6 +19,9 @@ afterEach(() => {
   mocks.loadConfig.mockClear();
   mocks.createServices.mockClear();
 });
+
+/** Reads one property of a lazy service, which is what builds the services. */
+const read = (service: object, prop: string) => (service as Record<string, unknown>)[prop];
 
 /** A fresh `services` (it caches what it builds), with the DemoModeError class of the same module graph. */
 const freshServices = async () => ({
@@ -47,15 +50,15 @@ describe('services in demo mode', () => {
     vi.stubEnv('DEMO_MODE', '1');
     const { services, DemoModeError } = await freshServices();
     expect(() => services.config).toThrow(DemoModeError);
-    expect(() => (services.store as any).ping).toThrow(DemoModeError);
-    expect(() => (services.cabinet as any).anything).toThrow(DemoModeError);
-    expect(() => (services.ai as any).triageEmail).toThrow(/^Demo mode: building the server services \(database, Cabinet and model\) is disabled/);
+    expect(() => read(services.store, 'ping')).toThrow(DemoModeError);
+    expect(() => read(services.cabinet, 'anything')).toThrow(DemoModeError);
+    expect(() => read(services.ai, 'triageEmail')).toThrow(/^Demo mode: building the server services \(database, Cabinet and model\) is disabled/);
     expect(mocks.loadConfig).not.toHaveBeenCalled();
     expect(mocks.createServices).not.toHaveBeenCalled();
 
     vi.stubEnv('DEMO_MODE', '');
     const { services: normal } = await freshServices();
-    expect((normal.store as any).ping()).toBe('pong');
+    expect((read(normal.store, 'ping') as () => string)()).toBe('pong');
     expect(mocks.createServices).toHaveBeenCalledWith({ fake: 'config' });
   });
 });
