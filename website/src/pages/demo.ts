@@ -9,5 +9,10 @@ export const prerender = false;
 
 const DEMO_URL = 'https://gworker-demo.vercel.app';
 
-export const ALL: APIRoute = () =>
+// GET and HEAD only: it's a link, so other methods aren't forwarded to the demo
+// (a 307 would replay them there). Astro answers other methods itself.
+const redirect: APIRoute = () =>
   new Response(null, { status: 307, headers: { Location: DEMO_URL } });
+
+export const GET = redirect;
+export const HEAD = redirect;

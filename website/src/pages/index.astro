@@ -610,8 +610,14 @@ const dashboardUrl = import.meta.env.PROD ? 'https://app.plaintextops.com?ref=ho
     .description {
       font-size: 17px;
     }
-    .cta {
+    .cta-row {
       align-self: stretch; /* fill width */
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+    }
+    .cta-secondary {
+      text-align: center;
     }
     .opening-preview {
       width: 100%;
