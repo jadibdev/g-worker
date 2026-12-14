@@ -1,6 +1,6 @@
 # Demo mode
 
-The public demo is the real G-worker dashboard built with `DEMO_MODE=1`. It plays back a recorded run of the real pipeline over a fictional inbox. There's no login, no API key and no server state, and it costs nothing to host. Spec: [`OSS_ARCHITECTURE_SPEC.md` §7](./OSS_ARCHITECTURE_SPEC.md#7-demo-mode-interactive-sandbox); decision: [ADR 0006](./adr/0006-demo-via-data-source-seam.md).
+The public demo is the real G-worker dashboard built with `DEMO_MODE=1`. It plays back a recorded run of the real pipeline over a fictional inbox. There's no login, no API key and no server state, and it costs nothing to host. Decision: [ADR 0006](./adr/0006-demo-via-data-source-seam.md).
 
 ## What a visitor can do
 
@@ -8,7 +8,7 @@ Everything happens in the visitor's browser and is kept in `localStorage`. **Res
 
 - **Approve & Send** a draft, after editing it if they like. The card moves to *Completed*, and the **Mock Gmail · Sent** pane at the bottom of the home page shows what would have been sent. Nothing is sent.
 - **Answer an Amber card** by picking one of its 2–3 suggested answers. Each answer plays back what was recorded for it, with its own trace: a redraft, or a follow-up question when the answer still left something open.
-- Open **"Why?"** on any card, redrafts included, to see the pipeline trace: triage, context, draft, judge, decision ([spec §6.3](./OSS_ARCHITECTURE_SPEC.md#63-pipeline-trace-new-a-real-feature-and-it-powers-the-demo)).
+- Open **"Why?"** on any card, redrafts included, to see the pipeline trace: triage, context, draft, judge, decision.
 - Switch the **worker toggle**, use **Teach G-worker**, and **upload or remove Cabinet files**. Only the file's name, type and size are kept; the browser never reads its contents.
 
 A banner stays on screen: **"Demo: sample inbox, no real email."**, followed by the run label from the fixtures, **"Recorded run · <model> · <date>"**. Placeholder fixtures are labelled **"Placeholder data · not a recorded run"** instead.
@@ -35,7 +35,7 @@ Tests: `__tests__/demoSafety.test.ts` (each action and route on its own), `demoM
 
 **Oasis Heating & Air**, a small residential HVAC company. It's fictional, and so are its senders: every address uses a reserved `example.*` domain.
 
-- `packages/dashboard/demo/cabinet/`: the demo Cabinet. It holds a pricing guide, a warranty policy, a maintenance checklist and a sample insurance certificate (all written for the demo and marked fictional), plus a copy of the generic `docs/Standard_Mutual_NDA.txt`. The pricing guide deliberately leaves out after-hours rates and commercial work, so the rates question becomes an Amber card.
+- `packages/dashboard/demo/cabinet/`: the demo Cabinet. It holds a pricing guide, a warranty policy, a maintenance checklist and a sample insurance certificate (all written for the demo and marked fictional), plus a generic mutual NDA template, `Standard_Mutual_NDA.txt`. The pricing guide deliberately leaves out after-hours rates and commercial work, so the rates question becomes an Amber card.
 - `packages/dashboard/demo/scenario.json`: the persona and six scripted emails. They are a lead asking for prices, a support request, a rates question with missing context (it has three suggested answers for its Amber card), a prompt-injection attempt, a newsletter, and a warranty question the Cabinet answers. The scenario says what goes in; what the model made of it is in [What the recording shows](#what-the-recording-shows).
 - `packages/dashboard/demo/fixtures.json`: the recording the demo plays back.
 

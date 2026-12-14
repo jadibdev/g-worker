@@ -1,6 +1,6 @@
 # Architecture
 
-This is the map of the code as it is today. The design target and the PR plan are in [`docs/OSS_ARCHITECTURE_SPEC.md`](docs/OSS_ARCHITECTURE_SPEC.md); the reasons behind the main choices are in [`docs/adr/`](docs/adr/).
+This is the map of the code as it is today. The reasons behind the main choices are in [`docs/adr/`](docs/adr/).
 
 ## Processes
 

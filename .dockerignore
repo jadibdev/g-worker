@@ -22,8 +22,5 @@ worker_logs.json
 dash.json
 dash_logs.json
 website
-agents/omada-sdr-cockpit
-agents/pto-sdr-cockpit
-agents/prospecting-pipeline
 **/__tests__
 **/*.test.*
