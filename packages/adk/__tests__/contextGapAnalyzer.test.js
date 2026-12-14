@@ -55,7 +55,7 @@ describe('contextGapAnalyzer', () => {
     const businessContext = {
       businessDescription: 'Top Tier AI Agency',
       confidenceScore: 'HIGH',
-      signOff: 'Best Regards, MJ',
+      signOff: 'Best Regards, Sam',
       keyInstructions: ['Rule 1', 'Rule 2']
     };
 

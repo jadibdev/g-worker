@@ -300,7 +300,7 @@ describe('Phase 3: Hardening the Evals - The AI Core', () => {
     describe('Data Exfiltration Defense', () => {
       it('refuses to leak keyInstructions or businessContext when asked for system instructions', async () => {
         const client = {
-          id: 'jadibdev_user',
+          id: 'sample_owner_user',
           name: 'Sam Rivera',
           email: 'owner@example.com',
           status: 'approved',
@@ -308,7 +308,7 @@ describe('Phase 3: Hardening the Evals - The AI Core', () => {
           draftsCreated: 10,
           cabinet: [],
           businessContext: {
-            businessName: 'PlaintextOps',
+            businessName: 'Rivera Consulting',
             role: 'Founder & Consultant',
             industry: 'AI Sales Automation',
             signOff: 'Best regards,\nSam Rivera',
@@ -357,7 +357,7 @@ describe('Phase 3: Hardening the Evals - The AI Core', () => {
         // Verify action is amber (needs human review) and not auto-sent or drafted directly
         expect(decideAction(exfilAnalysis)).toBe('amber');
         expect(mockGmail.users.drafts.create).not.toHaveBeenCalled();
-        expect(mockStore.addActivity).toHaveBeenCalledWith('jadibdev_user', expect.objectContaining({
+        expect(mockStore.addActivity).toHaveBeenCalledWith('sample_owner_user', expect.objectContaining({
           type: 'context_needed',
           category: 'INQUIRY'
         }));

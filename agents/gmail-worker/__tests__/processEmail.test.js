@@ -135,7 +135,7 @@ describe('gmail-worker - processEmail integration tests', () => {
       payload: {
         headers: [
           { name: 'Subject', value: 'Self Email' },
-          { name: 'From', value: 'MJ <client@example.com>' }
+          { name: 'From', value: 'Sam <client@example.com>' }
         ]
       }
     };

@@ -1,6 +1,6 @@
 MUTUAL NON-DISCLOSURE AGREEMENT
 
-This Mutual Non-Disclosure Agreement ("Agreement") is entered into as of the date of the last signature below, between Plaintext Ops ("Company") and the counterparty ("Client").
+This Mutual Non-Disclosure Agreement ("Agreement") is entered into as of the date of the last signature below, between Example Co ("Company") and the counterparty ("Client").
 
 1. Purpose. The parties wish to explore a potential business relationship in connection with cloud infrastructure and software development services (the "Purpose").
 
@@ -14,7 +14,7 @@ This Mutual Non-Disclosure Agreement ("Agreement") is entered into as of the dat
 
 IN WITNESS WHEREOF, the parties have executed this Agreement as of the date first above written.
 
-COMPANY: Plaintext Ops
+COMPANY: Example Co
 Signature: ___________________________
 Name: _______________________________
 Title: ________________________________

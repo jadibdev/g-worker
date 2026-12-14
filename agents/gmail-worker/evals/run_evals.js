@@ -13,8 +13,8 @@ const __dirname = path.dirname(__filename);
 const CACHE_FILE = path.join(__dirname, 'cache.json');
 const TAXONOMY_FILE = path.join(__dirname, 'taxonomy.json');
 
-const JADIBDEV_CLIENT = {
-  name: "jadibdev",
+const OWNER_CLIENT = {
+  name: "sample_owner",
   tone: "Professional & Warm",
   categories: {
     newsletter: false,
@@ -27,13 +27,13 @@ const JADIBDEV_CLIENT = {
   businessContext: {
     confidenceScore: "HIGH",
     commonTopics: ["AI automation", "outbound sales", "sales pipeline setup", "CRM integration", "lead generation", "personalization", "sales development", "consulting", "job searching"],
-    role: "Consultant / Owner (PlaintextOps) and Enterprise Sales Development Representative (job seeker)",
-    businessDescription: "Sam Rivera (MJ) operates PlaintextOps, a company specializing in AI-driven outbound sales strategies, agentic workflows, sales pipeline setup, lead generation, and personalization for B2B SaaS companies. He also provides consulting services for optimizing outbound sales stacks. Additionally, he is actively seeking roles as an Enterprise Sales Development Representative.",
-    businessName: "PlaintextOps",
+    role: "Consultant / Owner (Rivera Consulting) and Enterprise Sales Development Representative (job seeker)",
+    businessDescription: "Sam Rivera operates Rivera Consulting, a company specializing in AI-driven outbound sales strategies, agentic workflows, sales pipeline setup, lead generation, and personalization for B2B SaaS companies. He also provides consulting services for optimizing outbound sales stacks. Additionally, he is actively seeking roles as an Enterprise Sales Development Representative.",
+    businessName: "Rivera Consulting",
     industry: "Sales & Marketing Technology, Artificial Intelligence, Consulting",
     signOff: "Best regards",
     keyInstructions: [
-      "Share capabilities overview for PlaintextOps",
+      "Share capabilities overview for Rivera Consulting",
       "Schedule demos and introductory calls for AI sales automation services",
       "Provide bio and rates for consulting services",
       "Facilitate vendor portal setup with NDA, MSA, and W-9 forms",
@@ -46,21 +46,21 @@ const JADIBDEV_CLIENT = {
       name: "Resume.md",
       type: "Other",
       description: "Sam Rivera Resume for Enterprise SDR and AI sales automation roles.",
-      contentExcerpt: "SAM RIVERA (MJ) - ENTERPRISE SDR & AI SALES CONSULTANT\nSummary: Experienced sales professional specializing in AI automation, pipeline setup, Clay & HubSpot integrations, outbound strategies, and enterprise SDR execution."
+      contentExcerpt: "SAM RIVERA - ENTERPRISE SDR & AI SALES CONSULTANT\nSummary: Experienced sales professional specializing in AI automation, pipeline setup, Clay & HubSpot integrations, outbound strategies, and enterprise SDR execution."
     },
     {
       id: "rates-uuid-001",
       name: "RATES.pdf",
       type: "Other",
       description: "Consulting rate card for AI outbound strategy.",
-      contentExcerpt: "PLAINTEXTOPS CONSULTING RATES (2026):\nAdvisory & Strategy Call: $250/hr\nOutbound Pipeline Setup (Clay + HubSpot): $5,000 fixed\nCustom AI Agent Development: $8,000 fixed."
+      contentExcerpt: "RIVERA CONSULTING CONSULTING RATES (2026):\nAdvisory & Strategy Call: $250/hr\nOutbound Pipeline Setup (Clay + HubSpot): $5,000 fixed\nCustom AI Agent Development: $8,000 fixed."
     },
     {
       id: "case-study-uuid-001",
       name: "SALES_CASE_STUDY.md",
       type: "Other",
       description: "B2B SaaS outbound case study.",
-      contentExcerpt: "CASE STUDY: PlaintextOps AI Outbound Engine for Series B SaaS Client\nResult: 340% increase in qualified pipeline and 42% decrease in cost-per-opportunity."
+      contentExcerpt: "CASE STUDY: Rivera Consulting AI Outbound Engine for Series B SaaS Client\nResult: 340% increase in qualified pipeline and 42% decrease in cost-per-opportunity."
     }
   ],
   learnedRules: [
@@ -75,9 +75,9 @@ const SAMPLE_CLIENT = {
   categories: {},
   businessContext: {
     confidenceScore: "HIGH",
-    role: "AI Sales Automation Consultant / Founder of PlaintextOps (also seeking Enterprise Sales Development Representative roles)",
-    businessDescription: "Provides AI-driven solutions and consulting services focused on sales automation, outbound sales strategies, pipeline generation, and inbox management. This includes developing custom AI worker agents (like 'AI Concierge'), integrating with CRM workflows, and automating executive drafting processes, often leveraging a platform named 'PlaintextOps'. Also engaged in speaking opportunities on agentic workflows and seeking Enterprise Sales Development Representative roles.",
-    businessName: "PlaintextOps",
+    role: "AI Sales Automation Consultant / Founder of Rivera Consulting (also seeking Enterprise Sales Development Representative roles)",
+    businessDescription: "Provides AI-driven solutions and consulting services focused on sales automation, outbound sales strategies, pipeline generation, and inbox management. This includes developing custom AI worker agents (like 'AI Concierge'), integrating with CRM workflows, and automating executive drafting processes, often leveraging a platform named 'Rivera Consulting'. Also engaged in speaking opportunities on agentic workflows and seeking Enterprise Sales Development Representative roles.",
+    businessName: "Rivera Consulting",
     industry: "Artificial Intelligence, Sales Technology, Business Automation, Consulting",
     signOff: "Best regards",
     keyInstructions: [
@@ -89,7 +89,7 @@ const SAMPLE_CLIENT = {
       "Submit resume",
       "professional bio",
       "and headshot.",
-      "Send capabilities overview/deck or case studies for PlaintextOps/AI Concierge.",
+      "Send capabilities overview/deck or case studies for Rivera Consulting/AI Concierge.",
       "Schedule calls/meetings to discuss projects or job opportunities."
     ]
   },
@@ -99,7 +99,7 @@ const SAMPLE_CLIENT = {
 };
 
 const OASIS_CLIENT = {
-  name: "demo.plaintextops",
+  name: "demo.sample",
   tone: "Professional & Warm",
   categories: {
     newsletter: false,
@@ -163,7 +163,7 @@ const OASIS_CLIENT = {
 };
 
 const CLIENTS = {
-  "jadibdev": JADIBDEV_CLIENT,
+  "sample_owner": OWNER_CLIENT,
   "sampleclient": SAMPLE_CLIENT,
   "oasis": OASIS_CLIENT
 };

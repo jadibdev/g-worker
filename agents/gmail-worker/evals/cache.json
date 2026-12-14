@@ -21,7 +21,7 @@
     "requirementsMet": false,
     "isTransient": false,
     "attachment_uuids": [],
-    "draftResponse": "Hi Alex,\n\nThank you for reaching out. I'm definitely interested in discussing your needs for an automated email pipeline using Clay and HubSpot. This is an area where PlaintextOps has significant expertise in helping B2B SaaS companies.\n\nI'd be happy to schedule a consulting call to explore how we can assist you. Please let me know what times work best for you, and I will align with my calendar.\n\nBest regards,\nSam Rivera",
+    "draftResponse": "Hi Alex,\n\nThank you for reaching out. I'm definitely interested in discussing your needs for an automated email pipeline using Clay and HubSpot. This is an area where Rivera Consulting has significant expertise in helping B2B SaaS companies.\n\nI'd be happy to schedule a consulting call to explore how we can assist you. Please let me know what times work best for you, and I will align with my calendar.\n\nBest regards,\nSam Rivera",
     "missingContext": "The sender, Alex from Orbitflow, is asking for availability for a consulting call regarding Clay + HubSpot integration. To complete the draft, I need you to provide your availability or a scheduling link for this type of introductory call.",
     "requirements": [
       "Availability for consulting call"

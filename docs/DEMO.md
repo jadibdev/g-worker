@@ -88,11 +88,11 @@ The demo is its own Vercel project, built from this repository.
 | Build command | Default (`next build`) |
 | Node.js version | 22.x |
 | Environment variables | `DEMO_MODE=1` for Production and Preview. Nothing else: no `DATABASE_URL`, no Google OAuth client, no `AI_*` key. |
-| Domain | The Vercel default, **<https://gworker-demo.vercel.app>** (project `gworker-demo`). A custom domain such as `demo.plaintextops.com` is optional and can be added later. |
+| Domain | The Vercel default, **<https://gworker-demo.vercel.app>** (project `gworker-demo`). A custom domain is optional. |
 
 `output: 'standalone'` in `next.config.ts` is for the Docker image; Vercel ignores it.
 
-**`plaintextops.com/demo`** redirects to the demo. The redirect lives in the landing site (`website/`, its own Vercel project), not in this one: `website/src/pages/demo.ts` answers `/demo` and `/demo/` with a temporary `307` to `https://gworker-demo.vercel.app`, and the landing page's "Live demo" link points at `/demo`. It's an Astro endpoint rather than a `website/vercel.json` redirect or Astro's `redirects` config: the `@astrojs/vercel` adapter writes the deployment's routes itself (`.vercel/output/config.json`), and with `redirects` only `/demo` gets a `307` route; `/demo/` falls through to the server function, where Astro answers an external redirect with `301` whatever status is configured. If the demo moves (for example to a custom subdomain), change `DEMO_URL` in that file; keep it `307` until the address is settled.
+**The landing site's `/demo`** redirects to the demo. The redirect lives in the landing site (`website/`, its own Vercel project), not in this one: `website/src/pages/demo.ts` answers `/demo` and `/demo/` with a temporary `307` to `https://gworker-demo.vercel.app`, and the landing page's "Live demo" link points at `/demo`. It's an Astro endpoint rather than a `website/vercel.json` redirect or Astro's `redirects` config: the `@astrojs/vercel` adapter writes the deployment's routes itself (`.vercel/output/config.json`), and with `redirects` only `/demo` gets a `307` route; `/demo/` falls through to the server function, where Astro answers an external redirect with `301` whatever status is configured. If the demo moves (for example to a custom subdomain), change `DEMO_URL` in that file; keep it `307` until the address is settled.
 
 To try the demo build locally:
 

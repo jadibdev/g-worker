@@ -124,7 +124,7 @@ describe('attachmentParser', () => {
 
   describe('PDF extraction (application/pdf)', () => {
     it('extracts text from PDF buffer using pdf-parse', async () => {
-      const pdfText = 'Invoice #INV-2026-001\nVendor: PlainTextOps\nTotal: $1,250.00';
+      const pdfText = 'Invoice #INV-2026-001\nVendor: Rivera Consulting\nTotal: $1,250.00';
       mockPdfParse.mockResolvedValueOnce({ text: pdfText });
 
       const fakePdfBuffer = Buffer.from('%PDF-1.4 fake pdf data');
