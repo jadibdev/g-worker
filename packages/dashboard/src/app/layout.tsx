@@ -21,6 +21,12 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "G-worker - A worker for Gmail",
   },
+  openGraph: {
+    type: "website",
+    title: "G-worker - A worker for Gmail",
+    description: "Self-hosted Gmail drafting agent: triage, grounded drafts, an independent judge, and a trace for every decision.",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
