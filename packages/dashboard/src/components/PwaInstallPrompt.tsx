@@ -65,7 +65,7 @@ export default function PwaInstallPrompt() {
         boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
       }}>
         <div style={{ fontSize: '14px', color: 'var(--color-primary-ink)' }}>
-          <strong>Install Plaintext Ops</strong>
+          <strong>Install G-worker</strong>
           <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: 'var(--color-support-copy)' }}>Add to your home screen for the full experience.</p>
         </div>
         <button 
@@ -90,7 +90,7 @@ export default function PwaInstallPrompt() {
         boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
       }}>
         <div style={{ fontSize: '14px', color: 'var(--color-primary-ink)', textAlign: 'center' }}>
-          <strong>Install Plaintext Ops</strong>
+          <strong>Install G-worker</strong>
           <p style={{ margin: '8px 0 0 0', fontSize: '13px', color: 'var(--color-support-copy)' }}>
             To install, tap the <span style={{display: 'inline-block', border: '1px solid #666', borderRadius: '4px', padding: '0 4px'}}>Share</span> icon at the bottom of your screen, then select <strong>Add to Home Screen</strong>.
           </p>

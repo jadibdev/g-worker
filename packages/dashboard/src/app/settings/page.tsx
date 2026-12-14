@@ -40,7 +40,7 @@ export default function Settings() {
       <div className={styles.layout}>
       {updateAvailable && (
         <div className={styles.updateBanner} style={{ position: 'fixed', top: 0, left: 0, right: 0, backgroundColor: 'var(--color-primary-accent)', color: 'white', padding: '12px', textAlign: 'center', zIndex: 10000, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px' }}>
-          <span>A new version of Plaintext Ops is available.</span>
+          <span>A new version of G-worker is available.</span>
           <button onClick={() => window.location.reload()} style={{ padding: '6px 12px', cursor: 'pointer', backgroundColor: 'white', color: 'var(--color-primary-accent)', border: 'none', borderRadius: '6px', fontWeight: 'bold' }}>Refresh Now</button>
         </div>
       )}
@@ -55,7 +55,7 @@ export default function Settings() {
     <div className={styles.layout}>
       {updateAvailable && (
         <div className={styles.updateBanner} style={{ position: 'fixed', top: 0, left: 0, right: 0, backgroundColor: 'var(--color-primary-accent)', color: 'white', padding: '12px', textAlign: 'center', zIndex: 10000, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px' }}>
-          <span>A new version of Plaintext Ops is available.</span>
+          <span>A new version of G-worker is available.</span>
           <button onClick={() => window.location.reload()} style={{ padding: '6px 12px', cursor: 'pointer', backgroundColor: 'white', color: 'var(--color-primary-accent)', border: 'none', borderRadius: '6px', fontWeight: 'bold' }}>Refresh Now</button>
         </div>
       )}

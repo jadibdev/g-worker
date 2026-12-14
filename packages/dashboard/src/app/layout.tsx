@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: "G-worker - A worker for Gmail",
-  description: "Manage your Plaintext Ops G-worker.",
+  description: "Manage your G-worker.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
