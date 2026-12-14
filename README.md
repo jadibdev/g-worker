@@ -95,6 +95,6 @@ CI (`.github/workflows/ci.yml`) runs all of the above, plus `docker compose buil
 
 ## Status and license
 
-Work in progress: the project is moving from a hosted product to a self-hosted open-source one ([plan](docs/OPEN_SOURCE_PLAN.md), [spec](docs/OSS_ARCHITECTURE_SPEC.md)). The chosen license is Apache-2.0; the `LICENSE` file is added when the public repository is created.
+Work in progress: the project is moving from a hosted product to a self-hosted open-source one ([plan](docs/OPEN_SOURCE_PLAN.md), [spec](docs/OSS_ARCHITECTURE_SPEC.md)). Licensed under the Apache License 2.0: see [LICENSE](LICENSE).
 
 G-worker is not affiliated with Google. Gmail is a trademark of Google LLC.

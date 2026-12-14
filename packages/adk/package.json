@@ -1,6 +1,7 @@
 {
   "name": "@plaintextops/adk",
   "version": "1.0.0",
+  "license": "Apache-2.0",
   "main": "index.js",
   "type": "module",
   "//typescript": "No build step. New code is .ts and is run as-is: the dashboard compiles it through Next's transpilePackages, vitest compiles it on the fly, and the worker runs it with Node's built-in type stripping (--experimental-strip-types; on by default from Node 22.18). So .ts files must use erasable syntax only (no enums, namespaces or parameter properties) and import each other with explicit .ts extensions. `npm run typecheck` runs tsc --noEmit; allowJs lets the remaining .js files convert one at a time.",

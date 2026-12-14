@@ -1,6 +1,7 @@
 {
   "name": "gmail-worker",
   "version": "1.0.0",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "start": "node --experimental-strip-types --dns-result-order=ipv4first index.js",
