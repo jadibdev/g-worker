@@ -53,7 +53,7 @@ const OWNER_CLIENT = {
       name: "RATES.pdf",
       type: "Other",
       description: "Consulting rate card for AI outbound strategy.",
-      contentExcerpt: "RIVERA CONSULTING CONSULTING RATES (2026):\nAdvisory & Strategy Call: $250/hr\nOutbound Pipeline Setup (Clay + HubSpot): $5,000 fixed\nCustom AI Agent Development: $8,000 fixed."
+      contentExcerpt: "RIVERA CONSULTING RATES (2026):\nAdvisory & Strategy Call: $250/hr\nOutbound Pipeline Setup (Clay + HubSpot): $5,000 fixed\nCustom AI Agent Development: $8,000 fixed."
     },
     {
       id: "case-study-uuid-001",
