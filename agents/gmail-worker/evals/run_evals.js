@@ -1,4 +1,4 @@
-import { PromptAssembler } from '@plaintextops/adk';
+import { PromptAssembler } from '@g-worker/adk';
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
@@ -208,7 +208,7 @@ async function runEvals() {
   // imported lazily because the services entry is TypeScript.
   let ai;
   if (isRecord) {
-    const { createServices, loadConfig } = await import('@plaintextops/adk/services');
+    const { createServices, loadConfig } = await import('@g-worker/adk/services');
     ai = createServices(loadConfig()).ai;
   }
   

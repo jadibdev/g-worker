@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { GoogleOAuthClient } from '@plaintextops/adk';
+import { GoogleOAuthClient } from '@g-worker/adk';
 import { services } from '@/lib/services';
 import { createOAuthState, OAUTH_STATE_COOKIE, oauthStateCookieOptions } from '@/lib/oauthState';
 import { isDemoMode } from '@/lib/demoMode';

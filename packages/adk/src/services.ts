@@ -1,5 +1,5 @@
 /**
- * Entry point for `@plaintextops/adk/services`: config, the composition root
+ * Entry point for `@g-worker/adk/services`: config, the composition root
  * and the typed service interfaces.
  *
  * Kept apart from the main `index.js` entry so plain-JS consumers of the main

@@ -57,7 +57,7 @@ Gmail refresh tokens are encrypted with AES-256-GCM under `TOKEN_ENCRYPTION_KEY`
 
 ## Data
 
-Postgres schema (`packages/adk/src/db/schema.ts`, migrations in `src/db/migrations/`, applied by `npm run db:migrate -w @plaintextops/adk` or the compose `migrate` service):
+Postgres schema (`packages/adk/src/db/schema.ts`, migrations in `src/db/migrations/`, applied by `npm run db:migrate -w @g-worker/adk` or the compose `migrate` service):
 
 | Table | Holds |
 |---|---|

@@ -5,7 +5,7 @@
 #   docker build -f packages/dashboard/Dockerfile -t gworker-web .
 #
 # Next's `output: 'standalone'` traces the server's runtime files, and
-# @plaintextops/adk is compiled into the bundle (transpilePackages), so the
+# @g-worker/adk is compiled into the bundle (transpilePackages), so the
 # runtime stage carries no workspace sources and no dev dependencies.
 
 ARG NODE_IMAGE=node:22.23-alpine3.24
@@ -17,7 +17,7 @@ COPY package.json package-lock.json ./
 COPY packages/adk/package.json packages/adk/
 COPY packages/dashboard/package.json packages/dashboard/
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --workspace dashboard --workspace @plaintextops/adk --no-audit --no-fund
+    npm ci --workspace dashboard --workspace @g-worker/adk --no-audit --no-fund
 
 # --- build --------------------------------------------------------------------
 FROM deps AS build

@@ -1,6 +1,6 @@
 'use server';
 
-import { parseAttachment } from '@plaintextops/adk';
+import { parseAttachment } from '@g-worker/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { getUserId } from '@/lib/session';

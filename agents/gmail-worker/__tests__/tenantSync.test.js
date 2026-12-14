@@ -5,7 +5,7 @@ process.env.NODE_ENV = 'test';
 import { processEmail, checkClient } from '../index.js';
 import { syncTenant } from '../lib/tenantSync.js';
 import { createSyncScheduler } from '../lib/syncScheduler.js';
-import { MemoryStore } from '@plaintextops/adk/services';
+import { MemoryStore } from '@g-worker/adk/services';
 import { createFakeGmail, createFakeAI, approvedClient } from './helpers/fakeGmail.js';
 
 const USER = 'owner@example.com';

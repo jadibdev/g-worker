@@ -11,7 +11,7 @@
  * app writes that have no column are kept in each table's `extra` JSONB, so
  * nothing that used to round-trip through Firestore is silently dropped.
  *
- * After changing this file run `npm run db:generate -w @plaintextops/adk` and
+ * After changing this file run `npm run db:generate -w @g-worker/adk` and
  * commit the generated migration.
  */
 import { sql } from 'drizzle-orm';

@@ -1,5 +1,5 @@
-import { GoogleOAuthClient, PromptAssembler, GmailUtils, parseAttachment } from '@plaintextops/adk';
-import { createLazyServices, createServices, loadConfig } from '@plaintextops/adk/services';
+import { GoogleOAuthClient, PromptAssembler, GmailUtils, parseAttachment } from '@g-worker/adk';
+import { createLazyServices, createServices, loadConfig } from '@g-worker/adk/services';
 import { gmail } from '@googleapis/gmail';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -584,7 +584,7 @@ export const workerHooks = {
   },
   /** Runs the onboarding scan (F4) for a client that has a refresh token. */
   async runInboxScan(client) {
-    const { InboxScanner } = await import('@plaintextops/adk');
+    const { InboxScanner } = await import('@g-worker/adk');
     const authClient = new GoogleOAuthClient();
     authClient.setRefreshToken(client.refreshToken);
     await new InboxScanner(authClient, services.ai, services.store, client.id).runFullScan();

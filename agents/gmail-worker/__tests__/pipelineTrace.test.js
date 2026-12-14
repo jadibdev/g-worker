@@ -3,7 +3,7 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 process.env.NODE_ENV = 'test';
 
 import { processEmail } from '../index.js';
-import { MemoryStore } from '@plaintextops/adk/services';
+import { MemoryStore } from '@g-worker/adk/services';
 import { createFakeGmail, createFakeAI, approvedClient } from './helpers/fakeGmail.js';
 
 const USER = 'owner@example.com';

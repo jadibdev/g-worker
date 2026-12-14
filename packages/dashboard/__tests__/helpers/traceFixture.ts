@@ -1,4 +1,4 @@
-import type { PipelineTrace } from '@plaintextops/adk/services';
+import type { PipelineTrace } from '@g-worker/adk/services';
 
 /** Typed against the worker's contract, so a change there breaks these tests. */
 export const trace: PipelineTrace = {

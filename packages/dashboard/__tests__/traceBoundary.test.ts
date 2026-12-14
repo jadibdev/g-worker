@@ -5,8 +5,8 @@
  */
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { MemoryStore } from '@plaintextops/adk/services';
-import type { TransitionalStore } from '@plaintextops/adk/services';
+import { MemoryStore } from '@g-worker/adk/services';
+import type { TransitionalStore } from '@g-worker/adk/services';
 import { createDb } from '../../adk/src/db/client.ts';
 import type { DbHandle } from '../../adk/src/db/client.ts';
 import { runMigrations } from '../../adk/src/db/migrate.ts';
@@ -35,7 +35,7 @@ vi.mock('@/lib/session', () => ({ getUserId: vi.fn(async () => USER) }));
 vi.mock('next/headers', () => ({ cookies: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), unstable_noStore: vi.fn() }));
 vi.mock('@googleapis/gmail', () => ({ gmail: vi.fn(() => ({})) }));
-vi.mock('@plaintextops/adk', () => ({
+vi.mock('@g-worker/adk', () => ({
   GoogleOAuthClient: class {
     setRefreshToken() {}
     getClient() {

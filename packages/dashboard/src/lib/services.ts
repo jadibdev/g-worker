@@ -1,4 +1,4 @@
-import { createLazyServices, createServices, loadConfig } from '@plaintextops/adk/services';
+import { createLazyServices, createServices, loadConfig } from '@g-worker/adk/services';
 import { assertNotDemo } from './demoMode';
 
 /**

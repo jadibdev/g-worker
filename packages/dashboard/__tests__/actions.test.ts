@@ -75,8 +75,8 @@ vi.mock('@/lib/services', () => ({
   }
 }));
 
-// 5. Mock the rest of @plaintextops/adk using hoisted mocks
-vi.mock('@plaintextops/adk', () => {
+// 5. Mock the rest of @g-worker/adk using hoisted mocks
+vi.mock('@g-worker/adk', () => {
   return {
     GoogleOAuthClient: vi.fn().mockImplementation(function () { return {
       setRefreshToken: vi.fn(),

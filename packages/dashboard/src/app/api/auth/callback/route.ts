@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { GoogleOAuthClient } from '@plaintextops/adk';
-import { isEmailAllowed } from '@plaintextops/adk/services';
+import { GoogleOAuthClient } from '@g-worker/adk';
+import { isEmailAllowed } from '@g-worker/adk/services';
 import { signSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 import { services } from '@/lib/services';
 import { OAUTH_STATE_COOKIE, clearedOAuthStateCookieOptions, isValidOAuthState } from '@/lib/oauthState';

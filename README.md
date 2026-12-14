@@ -83,8 +83,8 @@ Node 22.19 or newer.
 
 ```bash
 npm ci
-npm run typecheck -w @plaintextops/adk
-npm test -w @plaintextops/adk          # set TEST_DATABASE_URL to also run the PgStore contract suite
+npm run typecheck -w @g-worker/adk
+npm test -w @g-worker/adk          # set TEST_DATABASE_URL to also run the PgStore contract suite
 npm test -w gmail-worker
 npm test -w dashboard
 npm run evals:smoke -w gmail-worker    # replays recorded model responses; no key needed

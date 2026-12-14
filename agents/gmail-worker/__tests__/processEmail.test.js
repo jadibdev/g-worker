@@ -5,8 +5,8 @@ process.env.NODE_ENV = 'test';
 
 // Import processEmail and draftSchema
 import { processEmail } from '../index.js';
-import { GmailUtils, parseAttachment, PromptAssembler } from '@plaintextops/adk';
-import { draftSchema } from '@plaintextops/adk/services';
+import { GmailUtils, parseAttachment, PromptAssembler } from '@g-worker/adk';
+import { draftSchema } from '@g-worker/adk/services';
 
 describe('gmail-worker - processEmail integration tests', () => {
   let mockStore;
@@ -741,7 +741,7 @@ describe('gmail-worker - processEmail integration tests', () => {
     });
 
     it('against MemoryStore: a completed message is listed as processed and not reacquired', async () => {
-      const { MemoryStore } = await import('@plaintextops/adk/services');
+      const { MemoryStore } = await import('@g-worker/adk/services');
       const store = new MemoryStore();
       await store.saveClient('client_xyz', { email: 'client@example.com', status: 'approved' });
 
@@ -752,7 +752,7 @@ describe('gmail-worker - processEmail integration tests', () => {
     });
 
     it('against MemoryStore: a failed run leaves the message reclaimable', async () => {
-      const { MemoryStore } = await import('@plaintextops/adk/services');
+      const { MemoryStore } = await import('@g-worker/adk/services');
       const store = new MemoryStore();
       await store.saveClient('client_xyz', { email: 'client@example.com', status: 'approved' });
       mockGemini.triageEmail.mockRejectedValue(new Error('model down'));

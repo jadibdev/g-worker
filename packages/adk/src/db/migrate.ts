@@ -2,7 +2,7 @@
  * Applies the generated migrations in ./migrations. Kept apart from client.ts
  * so the dashboard bundle never pulls in the migrator or the migrations path.
  *
- * CLI: `npm run db:migrate -w @plaintextops/adk` (reads DATABASE_URL).
+ * CLI: `npm run db:migrate -w @g-worker/adk` (reads DATABASE_URL).
  */
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';

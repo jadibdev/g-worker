@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@googleapis/gmail": "22.1.0",
-    "@plaintextops/adk": "^1.0.0",
+    "@g-worker/adk": "^1.0.0",
     "google-auth-library": "11.3.4",
     "google-spreadsheet": "^5.3.0",
     "next": "16.5.0",

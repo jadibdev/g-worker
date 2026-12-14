@@ -62,7 +62,7 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), unstable_noStore: vi.fn() }));
 
-vi.mock('@plaintextops/adk', () => ({
+vi.mock('@g-worker/adk', () => ({
   GoogleOAuthClient: vi.fn().mockImplementation(function () {
     mocks.oauthClients += 1;
     return {
@@ -78,7 +78,7 @@ vi.mock('@plaintextops/adk', () => ({
   CorrectionProcessor: vi.fn(),
   parseAttachment: vi.fn(),
 }));
-vi.mock('@plaintextops/adk/services', () => ({ isEmailAllowed: vi.fn(() => true) }));
+vi.mock('@g-worker/adk/services', () => ({ isEmailAllowed: vi.fn(() => true) }));
 vi.mock('@googleapis/gmail', () => ({
   gmail: vi.fn(() => {
     mocks.gmailClients += 1;

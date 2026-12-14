@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@googleapis/gmail": "22.1.0",
-    "@plaintextops/adk": "*",
+    "@g-worker/adk": "*",
     "google-auth-library": "11.3.4"
   },
   "devDependencies": {

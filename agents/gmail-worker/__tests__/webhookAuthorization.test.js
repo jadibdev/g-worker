@@ -6,7 +6,7 @@ process.env.NODE_ENV = 'test';
 
 import { server, services, workerHooks, setScheduler, getScheduler, runTenantSync, shutdownWorker } from '../index.js';
 import { verifyPushToken, renewWatches, WebhookAuthError } from '../lib/pubsub.js';
-import { MemoryStore } from '@plaintextops/adk/services';
+import { MemoryStore } from '@g-worker/adk/services';
 import { createFakeGmail, createFakeAI, approvedClient } from './helpers/fakeGmail.js';
 
 const AUDIENCE = 'https://worker.example.com/webhook';

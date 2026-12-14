@@ -46,12 +46,12 @@ jobs:
       - run: npm ci --no-audit --no-fund
 
       - name: Typecheck adk
-        run: npm run typecheck -w @plaintextops/adk
+        run: npm run typecheck -w @g-worker/adk
       - name: Typecheck dashboard
         run: npx tsc --noEmit -p packages/dashboard
 
       - name: Test adk (PgStore contract suite on Postgres 17)
-        run: npm test -w @plaintextops/adk
+        run: npm test -w @g-worker/adk
         env:
           # The contract suite wipes this database between tests.
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/gworker_test

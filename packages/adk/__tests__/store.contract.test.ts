@@ -6,7 +6,7 @@
  * the suite drops and recreates the `public` and `drizzle` schemas, then
  * applies the generated migrations.
  *
- *   TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/gworker_test npm test -w @plaintextops/adk
+ *   TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/gworker_test npm test -w @g-worker/adk
  */
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

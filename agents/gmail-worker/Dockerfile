@@ -7,7 +7,7 @@
 # The same image runs the database migrations (docker-compose.yml `migrate`):
 #   node --experimental-strip-types packages/adk/src/db/migrate.ts
 #
-# There is no build step: @plaintextops/adk ships TypeScript source and Node
+# There is no build step: @g-worker/adk ships TypeScript source and Node
 # strips the types at runtime, so the image needs Node >= 22.18 (undici 8 needs
 # >= 22.19).
 
@@ -22,7 +22,7 @@ COPY package.json package-lock.json ./
 COPY packages/adk/package.json packages/adk/
 COPY agents/gmail-worker/package.json agents/gmail-worker/
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --workspace gmail-worker --workspace @plaintextops/adk --include-workspace-root \
+    npm ci --workspace gmail-worker --workspace @g-worker/adk --include-workspace-root \
       --omit=dev --no-audit --no-fund \
  && mkdir -p packages/adk/node_modules agents/gmail-worker/node_modules
 
@@ -33,7 +33,7 @@ ENV NODE_ENV=production \
     BLOB_LOCAL_DIR=/data/blobs
 WORKDIR /app
 
-# node_modules/@plaintextops/adk is a workspace symlink to packages/adk. npm
+# node_modules/@g-worker/adk is a workspace symlink to packages/adk. npm
 # nests a package under a workspace when its version differs from the hoisted
 # one (adk's drizzle-orm, dotenv, pdf-parse), so those folders come along too.
 COPY --from=deps /app/node_modules ./node_modules

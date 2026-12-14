@@ -76,7 +76,7 @@ async function main() {
     provider = 'placeholder';
     models = { fast: 'placeholder', smart: 'placeholder' };
   } else {
-    const adkServices = await import('@plaintextops/adk/services');
+    const adkServices = await import('@g-worker/adk/services');
     ({ ai, provider, models } = await createRealAI(adkServices, telemetry));
   }
 

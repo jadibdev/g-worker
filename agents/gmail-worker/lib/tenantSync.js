@@ -88,7 +88,7 @@ async function scanUnreadInbox(gmail, limit) {
 /**
  * @param {string} userId
  * @param {object} deps
- * @param {import('@plaintextops/adk/services').Store} deps.store
+ * @param {import('@g-worker/adk/services').Store} deps.store
  * @param {(client: object) => object} deps.gmailFor           Gmail API client for a tenant
  * @param {(email: object, client: object, deps: object) => Promise<unknown>} deps.processEmail
  * @param {(gmail, store, userId, client) => Promise<void>} deps.reconcileDrafts

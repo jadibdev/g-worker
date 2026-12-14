@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 // The real createLazyServices, with the two functions that read env and connect replaced by spies.
-vi.mock('@plaintextops/adk/services', async () => {
+vi.mock('@g-worker/adk/services', async () => {
   const { createLazyServices } = await import('../../adk/src/container.ts');
   return { createLazyServices, createServices: mocks.createServices, loadConfig: mocks.loadConfig };
 });

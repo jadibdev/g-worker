@@ -7,7 +7,7 @@
  * and prompts would make the column large and duplicate the Cabinet text.
  */
 
-/** @typedef {import('@plaintextops/adk/services').PipelineTrace} PipelineTrace */
+/** @typedef {import('@g-worker/adk/services').PipelineTrace} PipelineTrace */
 
 const TRIAGE_KEYS = ['category', 'isActionable', 'priority', 'senderIntent'];
 const DRAFT_KEYS = [

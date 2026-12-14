@@ -1,6 +1,6 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { PromptAssembler } from '@plaintextops/adk';
-import { draftSchema } from '@plaintextops/adk/services';
+import { PromptAssembler } from '@g-worker/adk';
+import { draftSchema } from '@g-worker/adk/services';
 import { processEmail, decideAction } from '../index.js';
 
 // Pre-set NODE_ENV to test mode

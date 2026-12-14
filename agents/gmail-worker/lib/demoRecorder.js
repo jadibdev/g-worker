@@ -17,8 +17,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { ContextGuard } from '@plaintextops/adk';
-import { MemoryStore } from '@plaintextops/adk/services';
+import { ContextGuard } from '@g-worker/adk';
+import { MemoryStore } from '@g-worker/adk/services';
 import { TraceRecorder } from './pipelineTrace.js';
 
 export const FIXTURES_VERSION = 1;

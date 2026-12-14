@@ -1,6 +1,6 @@
 'use server';
 
-import { GoogleOAuthClient, GmailUtils, ContextGuard, CorrectionProcessor } from '@plaintextops/adk';
+import { GoogleOAuthClient, GmailUtils, ContextGuard, CorrectionProcessor } from '@g-worker/adk';
 import { cookies } from 'next/headers';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { gmail as gmailClient } from '@googleapis/gmail';

@@ -38,7 +38,7 @@ services:
       retries: 20
 
   # One-shot: applies packages/adk/src/db/migrations, then exits 0.
-  # Same as `npm run db:migrate -w @plaintextops/adk`, run from the worker image.
+  # Same as `npm run db:migrate -w @g-worker/adk`, run from the worker image.
   migrate:
     image: gworker-worker:local
     build:

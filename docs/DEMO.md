@@ -84,7 +84,7 @@ The demo is its own Vercel project, built from this repository.
 | Root Directory | `packages/dashboard` |
 | Include files outside the root directory | On (the dashboard compiles `packages/adk` from source) |
 | Framework preset | Next.js |
-| Install command | Default. Vercel installs from the repo root for an npm workspace. If the build can't resolve `@plaintextops/adk`, set it to `cd ../.. && npm ci`. |
+| Install command | Default. Vercel installs from the repo root for an npm workspace. If the build can't resolve `@g-worker/adk`, set it to `cd ../.. && npm ci`. |
 | Build command | Default (`next build`) |
 | Node.js version | 22.x |
 | Environment variables | `DEMO_MODE=1` for Production and Preview. Nothing else: no `DATABASE_URL`, no Google OAuth client, no `AI_*` key. |
