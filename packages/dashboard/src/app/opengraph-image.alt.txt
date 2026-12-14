@@ -1,0 +1,1 @@
+G-worker demo: an email that tries a prompt injection, flagged by G-worker, with a safe proposed draft waiting for review
