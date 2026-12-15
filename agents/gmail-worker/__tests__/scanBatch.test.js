@@ -138,4 +138,32 @@ describe('runScanBatch (the Scan & draft button)', () => {
     expect(retry).toMatchObject({ processed: 1, failed: 0, done: true });
     expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(2);
   });
+
+  it('an older message in a thread that was already handled gets no draft on a later call', async () => {
+    services.config.allowance.enforce = true;
+    fake.deliver({ id: 'a', threadId: 'T' });
+    fake.deliver({ id: 'b', threadId: 'T' }); // the newest in the thread
+
+    await scan({ batchSize: 1 }); // drafts b; a would have been left for the next call
+    const second = await scan({ batchSize: 1 });
+
+    expect(second).toMatchObject({ processed: 0, done: true });
+    expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(1);
+    expect(ai.triageEmail).toHaveBeenCalledTimes(1);
+    expect((await store.getClientMeta(USER)).emailsUsed).toBe(1);
+  });
+
+  it('messages that cannot be leased are skipped, not counted as scanned, and do not hide older mail', async () => {
+    deliverN(3); // m1..m3 are the older, processable ones
+    for (let i = 1; i <= 12; i++) {
+      fake.deliver({ id: `u${i}` });
+      await store.acquireMessageLock(USER, `u${i}`); // leased elsewhere, so this call cannot take it
+    }
+
+    const result = await scan();
+
+    expect(result).toMatchObject({ processed: 3, failed: 0, done: true });
+    expect(result.skipped).toBe(12);
+    expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(3);
+  });
 });

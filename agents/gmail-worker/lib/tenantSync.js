@@ -104,10 +104,17 @@ const RECENT_SCAN_MAX_PAGES = 10;
  */
 async function scanRecent(gmail, processed, wanted) {
   const ids = [];
+  const threads = new Set();
   let pageToken;
   for (let page = 0; page < RECENT_SCAN_MAX_PAGES && ids.length < wanted; page++) {
     const res = await gmail.users.messages.list({ userId: 'me', q: RECENT_SCAN_QUERY, maxResults: RECENT_SCAN_PAGE_SIZE, pageToken });
-    for (const m of res.data.messages || []) if (!processed.has(m.id)) ids.push(m.id);
+    for (const m of res.data.messages || []) {
+      // Only the newest listed message of a thread (processed or not): an older one
+      // must not get its own draft once the newest has been handled.
+      if (threads.has(m.threadId)) continue;
+      threads.add(m.threadId);
+      if (!processed.has(m.id)) ids.push(m.id);
+    }
     pageToken = res.data.nextPageToken;
     if (!pageToken) break;
   }
@@ -254,6 +261,10 @@ async function syncClaimedTenant(userId, deps, started) {
         settled = false;
         allowanceExhausted = true;
         break;
+      }
+      if (outcome?.status === 'not_acquired') {
+        counts.skipped++; // not leasable (leased elsewhere, or out of retries): not progress, not a scanned email
+        continue;
       }
       counts.processed++;
       threadsHandled.add(emailData.threadId);

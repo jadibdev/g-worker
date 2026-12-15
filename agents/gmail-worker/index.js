@@ -145,7 +145,7 @@ export async function processEmail(emailData, client, deps = {}) {
   const alreadyProcessed = activities.some(a => a.emailId === emailData.id) || processedList.includes(emailData.id);
   if (alreadyProcessed) {
     console.log(`â­ï¸ Ignored (Activity already exists for thread: ${emailData.threadId})`);
-    return;
+    return { status: 'not_acquired' };
   }
 
   // Lease lock (old spec §5.4). A boolean from older test mocks is normalized.
@@ -165,7 +165,7 @@ export async function processEmail(emailData, client, deps = {}) {
   }
   if (!lock.acquired) {
     console.log(`⏭️ Ignored (Already processed or leased: ${emailData.id})`);
-    return;
+    return { status: 'not_acquired' }; // leased elsewhere, done, or out of retries: no work done here
   }
 
   // Add to memory array to prevent processing again in the same loop
