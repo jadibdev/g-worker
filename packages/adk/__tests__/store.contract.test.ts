@@ -648,6 +648,7 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
 
     it('gives the slot back for a message whose last attempt crashed (lease expired at the retry limit)', async () => {
       await work('m1');
+      await store.finalizeMessageLock(user, 'm1', 'failed', 'boom');
       await failTimes('m1', 2); // retry_count 2; still holds the slot
       expect(await store.reserveWorkSlot(user, 'm1')).toBe(true); // already held, no double count
       await store.acquireMessageLock(user, 'm1', 1); // retry 3, a 1 ms lease that nothing finalizes
