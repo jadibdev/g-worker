@@ -209,6 +209,8 @@ export interface Store {
   /** In the order of `fileIds`; unknown ids are skipped. */
   getFilesFromRegistry(userId: string, fileIds: string[]): Promise<CabinetFileMeta[]>;
   hardDeleteFileFromRegistry(userId: string, fileId: string): Promise<void>;
+  /** Every file the account ever registered, including ones removed from the active Cabinet. For deleting an account's data. */
+  listAllFilesInRegistry(userId: string): Promise<CabinetFileMeta[]>;
 
   // --- sync ---
   /**

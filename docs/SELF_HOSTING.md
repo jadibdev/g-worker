@@ -53,6 +53,8 @@ ALLOWED_EMAILS=you@gmail.com
 ALLOWED_EMAILS=you@gmail.com,colleague@example.com
 ```
 
+The hosted trial sets `OPEN_SIGNUP=1` instead: any Google account that completes sign-in gets an account, and `ALLOWED_EMAILS` is ignored. It refuses to start unless `ENFORCE_EMAIL_ALLOWANCE=1` is also set, so every account is capped. Don't set it on your own instance.
+
 Sessions are HMAC-signed cookies (`SESSION_SECRET`) that carry an expiry. Gmail refresh tokens are encrypted at rest with AES-256-GCM under `TOKEN_ENCRYPTION_KEY` and are never sent to the browser. Keep both secrets out of version control; changing `TOKEN_ENCRYPTION_KEY` makes stored tokens unreadable, so every account has to sign in again.
 
 ## 3. Models (bring your own key)

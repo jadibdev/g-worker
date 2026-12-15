@@ -96,9 +96,9 @@ export async function GET(request: NextRequest) {
     const profile = await profileRes.json();
     const email: string | undefined = profile?.emailAddress;
 
-    // Only the accounts in ALLOWED_EMAILS may connect. Nothing is stored for anyone else,
-    // and the grant they just gave is revoked.
-    if (!email || !isEmailAllowed(config.allowedEmails, email)) {
+    // Only the accounts in ALLOWED_EMAILS may connect, unless OPEN_SIGNUP (hosted) admits any
+    // Google account. Nothing is stored for anyone refused, and the grant they just gave is revoked.
+    if (!email || (!config.openSignup && !isEmailAllowed(config.allowedEmails, email))) {
       console.warn(`[Auth] Refused sign-in for ${email ? 'an account not in ALLOWED_EMAILS' : 'an account with no Gmail address'}.`);
       await authClient.revokeToken(tokens.refresh_token || tokens.access_token);
       return errorPage(

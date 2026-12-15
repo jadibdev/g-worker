@@ -167,4 +167,6 @@ export interface DashboardDataSource {
 
   /** Restores the initial data. Only sources that own their data (the demo) have it. */
   reset?(): Promise<void>;
+  /** Deletes the account's data and revokes the Google grant; `confirmation` is the word DELETE. Server source only. */
+  deleteMyData?(confirmation: string): Promise<void>;
 }

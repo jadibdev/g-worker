@@ -62,7 +62,8 @@ const envSchema = z.object({
     .regex(/^[0-9a-fA-F]{64}$/, { error: 'must be 32 bytes as 64 hex characters' }),
   GOOGLE_CLIENT_ID: requiredString,
   GOOGLE_CLIENT_SECRET: requiredString,
-  ALLOWED_EMAILS: emailList,
+  // Required unless OPEN_SIGNUP is on (checked in crossFieldIssues, so the message stays the same).
+  ALLOWED_EMAILS: emailList.optional(),
 
   // --- Model (BYOK) ---
   AI_PROVIDER: z
@@ -96,6 +97,11 @@ const envSchema = z.object({
   WEBHOOK_AUDIENCE: optionalString,
 
   // --- Hosted trial ---
+  /** Off by default (self-hosted). On: any Google account that completes OAuth gets an account, and ALLOWED_EMAILS is not used. Needs ENFORCE_EMAIL_ALLOWANCE. */
+  OPEN_SIGNUP: z
+    .enum(['1', '0', 'true', 'false'], { error: 'must be 1, 0, true or false' })
+    .default('0')
+    .transform((v) => v === '1' || v === 'true'),
   /** Off by default (self-hosted). On: each account gets `clients.email_allowance` emails that end in a draft or an Amber card, and at most `clients.triage_limit` triaged emails. */
   ENFORCE_EMAIL_ALLOWANCE: z
     .enum(['1', '0', 'true', 'false'], { error: 'must be 1, 0, true or false' })
@@ -121,8 +127,10 @@ export interface AppConfig {
   sessionSecret: string;
   /** 32 bytes as 64 hex characters; encrypts OAuth refresh tokens at rest. */
   tokenEncryptionKey: string;
-  /** Lowercased; the only accounts the OAuth callback accepts. Never empty. */
+  /** Lowercased; the only accounts the OAuth callback accepts. Never empty, unless `openSignup` is on (then unused and possibly empty). */
   allowedEmails: string[];
+  /** Hosted: any Google account may sign in. Always together with `allowance.enforce`. */
+  openSignup: boolean;
   /** `redirectUri` is `${appUrl}/api/auth/callback`. */
   google: { clientId: string; clientSecret: string; redirectUri: string };
   ai: {
@@ -161,6 +169,14 @@ function normalize(env: Record<string, string | undefined>): Record<string, stri
 /** Rules that span several variables. Run on the raw env so they report alongside field errors. */
 function crossFieldIssues(env: Record<string, string | undefined>): string[] {
   const issues: string[] = [];
+  const on = (v: string | undefined) => v === '1' || v === 'true';
+  if (!on(env.OPEN_SIGNUP) && !env.ALLOWED_EMAILS) {
+    issues.push('ALLOWED_EMAILS: is required: the comma-separated emails allowed to connect to this instance');
+  }
+  // Anyone may sign in, so every account must be capped: otherwise the model key is unbounded.
+  if (on(env.OPEN_SIGNUP) && !on(env.ENFORCE_EMAIL_ALLOWANCE)) {
+    issues.push('ENFORCE_EMAIL_ALLOWANCE: must be on when OPEN_SIGNUP is on (open sign-up without limits would spend your model key without bound)');
+  }
   // Local OpenAI-compatible servers (Ollama etc.) usually run without a key.
   if (!env.AI_API_KEY && env.AI_PROVIDER !== 'openai-compatible') {
     issues.push('AI_API_KEY: is required (except when AI_PROVIDER=openai-compatible)');
@@ -195,7 +211,8 @@ function toConfig(env: Env): AppConfig {
     databaseUrl: env.DATABASE_URL,
     sessionSecret: env.SESSION_SECRET,
     tokenEncryptionKey: env.TOKEN_ENCRYPTION_KEY,
-    allowedEmails: env.ALLOWED_EMAILS,
+    allowedEmails: env.ALLOWED_EMAILS ?? [],
+    openSignup: env.OPEN_SIGNUP,
     google: {
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,

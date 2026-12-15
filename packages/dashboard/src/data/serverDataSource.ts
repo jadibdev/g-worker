@@ -86,6 +86,11 @@ export class ServerDataSource implements DashboardDataSource {
     return call(() => actions.disconnectClient());
   }
 
+  /** No notification: the caller redirects, as for `disconnect`. */
+  deleteMyData(confirmation: string) {
+    return call(() => actions.deleteMyData(confirmation));
+  }
+
   submitContext(activityId: ActivityId, answer: string, fileIds: string[] = []) {
     return this.#mutate(() => actions.submitContextRule(activityId, answer, fileIds));
   }

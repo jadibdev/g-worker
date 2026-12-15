@@ -168,6 +168,33 @@ describe('loadConfig', () => {
     });
   });
 
+  describe('open sign-up (hosted)', () => {
+    const { ALLOWED_EMAILS: _a, ...noList } = ossEnv;
+    const hosted = { ...noList, OPEN_SIGNUP: '1', ENFORCE_EMAIL_ALLOWANCE: '1' };
+
+    it('is off by default, and then ALLOWED_EMAILS is still required', () => {
+      expect(loadConfig(ossEnv).openSignup).toBe(false);
+      expect(captureError(noList).issues).toEqual([
+        'ALLOWED_EMAILS: is required: the comma-separated emails allowed to connect to this instance',
+      ]);
+    });
+
+    it('needs no ALLOWED_EMAILS when on, and reports it', () => {
+      expect(loadConfig(hosted)).toMatchObject({ openSignup: true, allowedEmails: [] });
+      expect(loadConfig({ ...hosted, OPEN_SIGNUP: 'true' }).openSignup).toBe(true);
+    });
+
+    it('refuses to start without the allowance, so every account is capped', () => {
+      expect(captureError({ ...hosted, ENFORCE_EMAIL_ALLOWANCE: '0' }).issues).toEqual([
+        'ENFORCE_EMAIL_ALLOWANCE: must be on when OPEN_SIGNUP is on (open sign-up without limits would spend your model key without bound)',
+      ]);
+    });
+
+    it('rejects other values', () => {
+      expect(captureError({ ...ossEnv, OPEN_SIGNUP: 'yes' }).issues).toEqual(['OPEN_SIGNUP: must be 1, 0, true or false']);
+    });
+  });
+
   describe('missing required variables', () => {
     it('requires APP_URL, SESSION_SECRET and ALLOWED_EMAILS', () => {
       const { APP_URL: _u, SESSION_SECRET: _s, ALLOWED_EMAILS: _a, ...env } = baseEnv;

@@ -523,6 +523,11 @@ export class PgStore implements TransitionalStore {
     return fileIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
   }
 
+  async listAllFilesInRegistry(userId: string): Promise<CabinetFileMeta[]> {
+    const rows = await this.#db.select().from(t.cabinetFiles).where(eq(t.cabinetFiles.userId, userId));
+    return rows.map((r) => fromRow(r) as CabinetFileMeta);
+  }
+
   async hardDeleteFileFromRegistry(userId: string, fileId: string): Promise<void> {
     await this.#db
       .delete(t.cabinetFiles)

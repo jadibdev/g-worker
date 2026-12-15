@@ -16,7 +16,12 @@ const mocks = vi.hoisted(() => ({
   mockGetClient: vi.fn().mockResolvedValue({ id: 'user_123', status: 'approved', cabinet: [] }),
   mockAddFileToRegistry: vi.fn().mockResolvedValue(true),
   mockGetFilesFromRegistry: vi.fn().mockResolvedValue([]),
-  mockChargeRedraft: vi.fn().mockResolvedValue(true)
+  mockChargeRedraft: vi.fn().mockResolvedValue(true),
+  mockGetClientFull: vi.fn(),
+  mockListAllFiles: vi.fn().mockResolvedValue([]),
+  mockDeleteClient: vi.fn().mockResolvedValue(undefined),
+  mockRevokeToken: vi.fn().mockResolvedValue(undefined),
+  mockCookieDelete: vi.fn()
 }));
 
 // 1. Mock Next.js headers/cache
@@ -27,7 +32,7 @@ vi.mock('next/headers', () => ({
       return null;
     }),
     set: vi.fn(),
-    delete: vi.fn()
+    delete: mocks.mockCookieDelete
   })
 }));
 
@@ -66,7 +71,10 @@ vi.mock('@/lib/services', () => ({
       getClient: mocks.mockGetClient,
       addFileToRegistry: mocks.mockAddFileToRegistry,
       getFilesFromRegistry: mocks.mockGetFilesFromRegistry,
-      chargeRedraft: mocks.mockChargeRedraft
+      chargeRedraft: mocks.mockChargeRedraft,
+      getClientFull: mocks.mockGetClientFull,
+      listAllFilesInRegistry: mocks.mockListAllFiles,
+      deleteClient: mocks.mockDeleteClient
     },
     cabinet: {
       downloadFile: mocks.mockDownloadFile,
@@ -82,7 +90,8 @@ vi.mock('@g-worker/adk', () => {
   return {
     GoogleOAuthClient: vi.fn().mockImplementation(function () { return {
       setRefreshToken: vi.fn(),
-      getClient: vi.fn().mockReturnValue({})
+      getClient: vi.fn().mockReturnValue({}),
+      revokeToken: mocks.mockRevokeToken
     }; }),
     ContextGuard: vi.fn().mockImplementation(function () { return {
       processResponse: vi.fn().mockResolvedValue({
@@ -113,7 +122,8 @@ import {
   submitContextRule, 
   submitCorrectionRule, 
   getClientData,
-  getMetadata
+  getMetadata,
+  deleteMyData
 } from '../src/app/actions';
 import { uploadToCabinet } from '../src/app/cabinetActions';
 import { services } from '@/lib/services';
@@ -354,6 +364,60 @@ describe('Dashboard Server Actions', () => {
 
       expect(mocks.mockChargeRedraft).not.toHaveBeenCalled();
       expect(CorrectionProcessor).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('deleteMyData', () => {
+    const account = { id: 'user_123', refreshToken: 'rt-secret' };
+    const files = [
+      { id: 'f1', name: 'Rates.pdf', storageName: 'rates.pdf' },
+      { id: 'f2', name: 'Old.pdf', storageName: 'old.pdf' } // removed from the active Cabinet, still stored
+    ];
+
+    it('does nothing without the word DELETE', async () => {
+      mocks.mockGetClientFull.mockResolvedValue(account);
+
+      await expect(deleteMyData('delete')).rejects.toThrow(/DELETE/);
+
+      expect(mocks.mockRevokeToken).not.toHaveBeenCalled();
+      expect(mocks.mockDeleteFile).not.toHaveBeenCalled();
+      expect(mocks.mockDeleteClient).not.toHaveBeenCalled();
+    });
+
+    it('revokes the grant, deletes every stored file, deletes the account and signs out', async () => {
+      mocks.mockGetClientFull.mockResolvedValue(account);
+      mocks.mockListAllFiles.mockResolvedValue(files);
+      mocks.mockDeleteFile.mockResolvedValue({ success: true });
+
+      await deleteMyData('DELETE');
+
+      expect(mocks.mockRevokeToken).toHaveBeenCalledWith('rt-secret');
+      expect(mocks.mockDeleteFile.mock.calls).toEqual([['user_123', 'rates.pdf'], ['user_123', 'old.pdf']]);
+      expect(mocks.mockDeleteClient).toHaveBeenCalledWith('user_123');
+      expect(mocks.mockCookieDelete).toHaveBeenCalledWith('__session');
+      // The account row goes last, so a failure earlier leaves it to retry.
+      expect(mocks.mockDeleteFile.mock.invocationCallOrder.at(-1)!).toBeLessThan(mocks.mockDeleteClient.mock.invocationCallOrder[0]);
+    });
+
+    it('keeps the account when a file cannot be deleted, so the user can try again', async () => {
+      mocks.mockGetClientFull.mockResolvedValue(account);
+      mocks.mockListAllFiles.mockResolvedValue(files);
+      mocks.mockDeleteFile.mockResolvedValueOnce({ error: 'storage down' });
+
+      await expect(deleteMyData('DELETE')).rejects.toThrow(/Rates\.pdf/);
+
+      expect(mocks.mockDeleteClient).not.toHaveBeenCalled();
+      expect(mocks.mockCookieDelete).not.toHaveBeenCalled();
+    });
+
+    it('skips the revoke for an account with no Gmail connection', async () => {
+      mocks.mockGetClientFull.mockResolvedValue({ id: 'user_123', refreshToken: null });
+      mocks.mockListAllFiles.mockResolvedValue([]);
+
+      await deleteMyData('DELETE');
+
+      expect(mocks.mockRevokeToken).not.toHaveBeenCalled();
+      expect(mocks.mockDeleteClient).toHaveBeenCalledWith('user_123');
     });
   });
 

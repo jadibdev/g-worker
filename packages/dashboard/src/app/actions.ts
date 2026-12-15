@@ -12,6 +12,9 @@ import { sanitizeClientForBrowser } from '../lib/sanitizeClient';
 
 const { store, cabinet } = services;
 
+/** What the user must type to confirm `deleteMyData`. */
+const DELETE_CONFIRMATION = 'DELETE';
+
 /** Hosted: files an Amber answer may send through the model (a scanned PDF costs one OCR call each). */
 const MAX_ACTION_FILES = 3;
 
@@ -104,6 +107,41 @@ export async function disconnectClient() {
   const cookieStore = await cookies();
   cookieStore.delete('__session');
   
+  revalidatePath('/');
+  revalidatePath('/settings');
+}
+
+/**
+ * "Delete my data": revokes the Google grant, deletes every Cabinet file's
+ * bytes, then deletes the account row (which takes its activity, draft
+ * metadata, message leases, contacts, Cabinet registry, business context and
+ * encrypted Gmail tokens with it), and signs the user out. The caller must
+ * pass the word DELETE, the server-side half of the confirmation step.
+ * A failure before the row is deleted leaves the account in place, so the
+ * user can try again; revoking an already revoked grant is harmless.
+ */
+export async function deleteMyData(confirmation: string) {
+  assertNotDemo('this server action');
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  if (confirmation !== DELETE_CONFIRMATION) throw new Error(`Type ${DELETE_CONFIRMATION} to confirm.`);
+
+  const client = await store.getClientFull(userId) as any;
+  if (client) {
+    if (client.refreshToken) {
+      const authClient = new GoogleOAuthClient(services.config?.google);
+      await authClient.revokeToken(client.refreshToken); // logs and carries on if Google refuses
+    }
+    for (const file of await store.listAllFilesInRegistry(userId)) {
+      if (!file.storageName) continue;
+      const result = await cabinet.deleteFile(userId, file.storageName);
+      if ((result as any)?.error) throw new Error(`Could not delete ${file.name}: ${(result as any).error}`);
+    }
+    await store.deleteClient(userId);
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.delete('__session');
   revalidatePath('/');
   revalidatePath('/settings');
 }

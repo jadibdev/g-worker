@@ -186,9 +186,12 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
     it('deleteClient removes the client and everything under it', async () => {
       await approved('a@x.com');
       await store.addActivity('a@x.com', { id: 'act1', description: 'x' });
+      await store.addPendingDraft('a@x.com', { draftId: 'd1', subject: 's' } as never);
+      await store.addFileToRegistry('a@x.com', { id: 'f1', name: 'a.pdf', storageName: 'a.pdf' } as never);
       await store.acquireMessageLock('a@x.com', 'm1');
       await store.deleteClient('a@x.com');
       expect(await store.getClientFull('a@x.com')).toBeNull();
+      expect(await store.listAllFilesInRegistry('a@x.com')).toEqual([]);
 
       await store.saveClient('a@x.com', { email: 'a@x.com' });
       const fresh = await store.getClientFull('a@x.com');
@@ -358,6 +361,19 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
   });
 
   describe('cabinet registry', () => {
+    it('listAllFilesInRegistry returns every file of the account, including ones off the active Cabinet', async () => {
+      await approved('a@x.com');
+      await approved('b@x.com');
+      await store.addFileToRegistry('a@x.com', { id: 'f1', name: 'one.pdf', storageName: 'one.pdf' } as never);
+      await store.addFileToRegistry('a@x.com', { id: 'f2', name: 'two.pdf', storageName: 'two.pdf' } as never);
+      await store.addFileToRegistry('b@x.com', { id: 'f3', name: 'other.pdf', storageName: 'other.pdf' } as never);
+      await store.saveClient('a@x.com', { cabinet: ['f1'] }); // f2 was removed from the active Cabinet
+
+      const all = await store.listAllFilesInRegistry('a@x.com');
+
+      expect(all.map((f) => f.id).sort()).toEqual(['f1', 'f2']);
+    });
+
     beforeEach(() => store.saveClient('a@x.com', { email: 'a@x.com' }));
 
     const file = (id: string, name = `${id}.pdf`) => ({

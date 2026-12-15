@@ -25,6 +25,22 @@ export default function Settings() {
   const draftsCreated = client?.draftsCreated || 0;
   const [showBadgeModal, setShowBadgeModal] = useState(false);
 
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteWord, setDeleteWord] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteMyData = async () => {
+    setDeleting(true);
+    try {
+      await source.deleteMyData?.(deleteWord);
+      window.location.replace('/');
+    } catch (err) {
+      console.error("Delete my data failed:", err);
+      alert("Could not delete your data. Nothing was lost; please try again.");
+      setDeleting(false);
+    }
+  };
+
   const handleSignOut = async () => {
     try {
       await source.disconnect();
@@ -128,6 +144,43 @@ export default function Settings() {
                     Disconnecting removes G-worker access to your Gmail. Your learned context and existing drafts are preserved.
                   </p>
                 </div>
+            </SettingsCard>
+          )}
+
+          {/* Delete my data: only where the data source can do it (not the demo). */}
+          {client && !isDemoMode() && source.deleteMyData && (
+            <SettingsCard title="YOUR DATA">
+              <div className={styles.disconnectWrapper}>
+                {!confirmingDelete ? (
+                  <>
+                    <button className={styles.disconnectBtn} onClick={() => setConfirmingDelete(true)}>Delete my data</button>
+                    <p className={styles.disconnectText}>
+                      Permanently removes your activity, draft records, Cabinet files, business context and stored Gmail access, and revokes G-worker's Google access. Your data is kept until you do this.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className={styles.disconnectText}>
+                      This can't be undone. Gmail drafts already in your Gmail account stay there. Type DELETE to confirm.
+                    </p>
+                    <input
+                      aria-label="Type DELETE to confirm"
+                      value={deleteWord}
+                      onChange={(e) => setDeleteWord(e.target.value)}
+                      disabled={deleting}
+                      autoComplete="off"
+                    />
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button className={styles.disconnectBtn} onClick={handleDeleteMyData} disabled={deleting || deleteWord !== 'DELETE'}>
+                        {deleting ? 'Deleting…' : 'Delete everything'}
+                      </button>
+                      <button className={styles.disconnectBtn} onClick={() => { setConfirmingDelete(false); setDeleteWord(''); }} disabled={deleting}>
+                        Cancel
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </SettingsCard>
           )}
         </div>

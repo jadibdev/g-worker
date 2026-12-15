@@ -236,6 +236,46 @@ describe('GET /api/auth/callback: ALLOWED_EMAILS', () => {
   });
 });
 
+describe('GET /api/auth/callback: OPEN_SIGNUP (hosted)', () => {
+  it('creates an account for any Google account that completes sign-in', async () => {
+    mocks.config = { ...baseConfig(), allowedEmails: [], openSignup: true };
+    signedInAs('Stranger@Example.com');
+    const state = await issuedState();
+
+    const res = await callback(callbackRequest({ state, cookie: state }));
+
+    expect(res.status).toBe(307);
+    expect(mocks.saveClient).toHaveBeenCalledWith(
+      'stranger@example.com',
+      expect.objectContaining({ refreshToken: 'rt', status: 'approved' }),
+    );
+    expect(verifySession(res.cookies.get('__session')!.value)).toBe('stranger@example.com');
+    expect(mocks.revokeToken).not.toHaveBeenCalled();
+  });
+
+  it('still refuses an account with no Gmail address', async () => {
+    mocks.config = { ...baseConfig(), allowedEmails: [], openSignup: true };
+    mocks.profile.mockResolvedValue({ error: { code: 401 } });
+    const state = await issuedState();
+
+    const res = await callback(callbackRequest({ state, cookie: state }));
+
+    expect(res.status).toBe(403);
+    expect(mocks.saveClient).not.toHaveBeenCalled();
+  });
+
+  it('keeps refusing strangers when the flag is off (self-hosted)', async () => {
+    mocks.config = { ...baseConfig(), openSignup: false };
+    signedInAs('stranger@example.com');
+    const state = await issuedState();
+
+    const res = await callback(callbackRequest({ state, cookie: state }));
+
+    expect(res.status).toBe(403);
+    expect(mocks.saveClient).not.toHaveBeenCalled();
+  });
+});
+
 describe('GET /api/auth/callback: onboarding scan (F4)', () => {
   it('asks the worker for the scan instead of running it in the web tier', async () => {
     const state = await issuedState();

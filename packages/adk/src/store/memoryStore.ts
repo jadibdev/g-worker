@@ -417,6 +417,11 @@ export class MemoryStore implements TransitionalStore {
     });
   }
 
+  async listAllFilesInRegistry(userId: string): Promise<CabinetFileMeta[]> {
+    const files = this.#tenant(userId)?.cabinetFiles;
+    return files ? [...files.values()].map((row) => fromRow(clone(row)) as CabinetFileMeta) : [];
+  }
+
   async hardDeleteFileFromRegistry(userId: string, fileId: string): Promise<void> {
     this.#tenant(userId)?.cabinetFiles.delete(fileId);
   }
