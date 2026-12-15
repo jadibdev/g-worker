@@ -21,7 +21,7 @@ export function createFakeGmail({ pageSize = 100 } = {}) {
 
   const notFound = (what) => Object.assign(new Error(`${what} not found`), { code: 404 });
 
-  function deliver({ id, threadId = `thread_${id}`, from = 'Lead <lead@example.com>', subject = `Subject ${id}`, labelIds = ['INBOX', 'UNREAD'] }) {
+  function deliver({ id, threadId = `thread_${id}`, from = 'Lead <lead@example.com>', subject = `Subject ${id}`, labelIds = ['INBOX', 'UNREAD', 'CATEGORY_PRIMARY'] }) {
     state.historyId += 1;
     const message = {
       id,
@@ -50,10 +50,14 @@ export function createFakeGmail({ pageSize = 100 } = {}) {
       }),
     },
     messages: {
-      list: vi.fn(async () => {
-        const unread = [...state.messages.values()].filter(
+      list: vi.fn(async ({ q = '', maxResults } = {}) => {
+        let unread = [...state.messages.values()].filter(
           (m) => m.labelIds.includes('INBOX') && m.labelIds.includes('UNREAD') && !m.labelIds.includes('SENT') && !m.labelIds.includes('DRAFT'),
         );
+        if (q.includes('category:primary')) {
+          // Like Gmail: only the Primary tab, newest first, at most maxResults.
+          unread = unread.filter((m) => m.labelIds.includes('CATEGORY_PRIMARY')).reverse().slice(0, maxResults);
+        }
         return { data: { messages: unread.map((m) => ({ id: m.id, threadId: m.threadId })) } };
       }),
       get: vi.fn(async ({ id }) => {

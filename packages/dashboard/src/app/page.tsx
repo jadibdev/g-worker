@@ -17,6 +17,7 @@ import { isDemoMode } from '../lib/demoMode';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import InternBadgeModal from '../components/InternBadgeModal';
+import ScanButton from '../components/ScanButton';
 import { emailsLeftOf } from '../lib/allowance';
 import { useDashboardData } from '../data/DashboardDataProvider';
 import type { BusinessContext, DashboardActivity } from '../data/types';
@@ -123,6 +124,7 @@ export default function Home() {
           {isAuthenticated && (
             <section className={styles.feedSection}>
               <h4 className={styles.feedTitle}>G-worker Activity</h4>
+              <ScanButton disabled={emailsLeft === 0} />
               {emailsLeft !== null && (
                 <p className={styles.subtext} data-testid="allowance">
                   {emailsLeft} of {clientData.emailAllowance} emails left

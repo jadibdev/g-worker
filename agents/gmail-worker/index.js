@@ -853,7 +853,10 @@ export async function shutdownWorker(signal = 'shutdown') {
   console.log('[Shutdown] Done.');
 }
 
-if (process.env.NODE_ENV !== 'test') {
+// Not when another module imports this one (the dashboard's Scan & draft route).
+const isEntryPoint = Boolean(process.argv[1]) && path.resolve(process.argv[1]) === __filename;
+
+if (process.env.NODE_ENV !== 'test' && isEntryPoint) {
   services.getServices(); // Fail fast on invalid config (throws a ConfigError listing every problem).
 
   const sync = syncConfig();

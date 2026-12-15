@@ -1,0 +1,126 @@
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+
+process.env.NODE_ENV = 'test';
+
+import { runScanBatch } from '../lib/scanBatch.js';
+import { PRIMARY_SCAN_QUERY } from '../lib/tenantSync.js';
+import { MemoryStore } from '@g-worker/adk/services';
+import { createFakeGmail, createFakeAI, approvedClient } from './helpers/fakeGmail.js';
+
+const USER = 'owner@example.com';
+const quiet = { log() {}, warn() {}, error() {} };
+
+describe('runScanBatch (the Scan & draft button)', () => {
+  let store;
+  let fake;
+  let ai;
+  let services;
+
+  beforeEach(async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    store = new MemoryStore();
+    await store.saveClient(USER, approvedClient());
+    fake = createFakeGmail();
+    ai = createFakeAI();
+    services = {
+      store,
+      cabinet: {},
+      ai,
+      config: { google: {}, ai: { models: { fast: 'f', smart: 's' } }, allowance: { enforce: false } },
+    };
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const scan = (options = {}) => runScanBatch(USER, services, { gmailFor: () => fake.gmail, log: quiet, ...options });
+  const deliverN = (n) => Array.from({ length: n }, (_, i) => fake.deliver({ id: `m${i + 1}` }));
+  const triaged = () => ai.triageEmail.mock.calls.map(([prompt]) => /Subject (m\d+)/.exec(prompt)?.[1]);
+
+  it('takes only Primary-tab mail, newest first', async () => {
+    fake.deliver({ id: 'old' });
+    fake.deliver({ id: 'promo', labelIds: ['INBOX', 'UNREAD', 'CATEGORY_PROMOTIONS'] });
+    fake.deliver({ id: 'm3' });
+
+    const result = await scan();
+
+    expect(fake.gmail.users.messages.list).toHaveBeenCalledWith(expect.objectContaining({ q: PRIMARY_SCAN_QUERY }));
+    expect(PRIMARY_SCAN_QUERY).toContain('category:primary');
+    expect(result).toMatchObject({ status: 'synced', mode: 'primary', processed: 2, done: true });
+    expect(fake.gmail.users.messages.get.mock.calls.map(([a]) => a.id)).toEqual(['m3', 'old']);
+  });
+
+  it('handles one small batch per call and finishes over several calls without drafting twice', async () => {
+    deliverN(5);
+
+    const first = await scan({ batchSize: 2 });
+    expect(first).toMatchObject({ processed: 2, deferred: 3, done: false });
+    const second = await scan({ batchSize: 2 });
+    expect(second).toMatchObject({ processed: 2, deferred: 1, done: false });
+    const third = await scan({ batchSize: 2 });
+    expect(third).toMatchObject({ processed: 1, deferred: 0, done: true });
+
+    expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(5);
+    expect(triaged()).toEqual(['m5', 'm4', 'm3', 'm2', 'm1']); // newest first, each once
+  });
+
+  it('never moves the background sync position', async () => {
+    await store.updateWatchStatus(USER, '42', undefined);
+    deliverN(2);
+
+    await scan();
+
+    expect((await store.getClientMeta(USER)).historyId).toBe('42');
+  });
+
+  it('stops at the allowance, with no more model calls, and reports done', async () => {
+    services.config.allowance.enforce = true;
+    await store.saveClient(USER, { emailAllowance: 3 });
+    deliverN(6);
+
+    const first = await scan({ batchSize: 2 });
+    const second = await scan({ batchSize: 2 });
+    expect(first.done).toBe(false);
+    expect(second).toMatchObject({ processed: 1, allowanceExhausted: true, done: true });
+    ai.triageEmail.mockClear();
+
+    const third = await scan({ batchSize: 2 });
+
+    expect(third).toMatchObject({ status: 'synced', processed: 0, allowanceExhausted: true, done: true });
+    expect(ai.triageEmail).not.toHaveBeenCalled();
+    expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(3);
+    expect((await store.getClientMeta(USER)).emailsUsed).toBe(3);
+  });
+
+  it('a double click drafts each email once: the second call is told it is busy', async () => {
+    deliverN(3);
+    let release;
+    const gate = new Promise((r) => (release = r));
+    ai.triageEmail.mockImplementationOnce(async () => {
+      await gate;
+      return { category: 'LEAD', isActionable: true, priority: 'HIGH', senderIntent: 'quote' };
+    });
+
+    const firstClick = scan();
+    await vi.waitFor(() => expect(ai.triageEmail).toHaveBeenCalledTimes(1));
+    const secondClick = await scan();
+    release();
+    const first = await firstClick;
+
+    expect(secondClick).toMatchObject({ status: 'busy', done: true });
+    expect(first).toMatchObject({ status: 'synced', processed: 3 });
+    expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports a failed email without marking the scan done, so the page can retry', async () => {
+    deliverN(2);
+    ai.triageEmail.mockRejectedValueOnce(new Error('model timeout'));
+
+    const result = await scan();
+
+    expect(result).toMatchObject({ processed: 1, failed: 1, done: false });
+    const retry = await scan();
+    expect(retry).toMatchObject({ processed: 1, failed: 0, done: true });
+    expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(2);
+  });
+});

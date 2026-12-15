@@ -4,6 +4,7 @@ import { StaleAppError } from './types';
 import type {
   ActivityId,
   BusinessContext,
+  ScanBatchResult,
   CabinetItem,
   CabinetResult,
   CabinetUpload,
@@ -99,6 +100,15 @@ export class ServerDataSource implements DashboardDataSource {
 
   approveAndSendDraft(activityId: ActivityId, updatedBody?: string) {
     return this.#mutate(() => actions.approveAndSendDraft(activityId, updatedBody));
+  }
+
+  scanAndDraft(): Promise<ScanBatchResult> {
+    return this.#mutate(async () => {
+      const res = await fetch('/api/scan', { method: 'POST' });
+      const body = (await res.json().catch(() => null)) as ScanBatchResult | null;
+      if (!body) throw new Error(`Scan & draft failed (${res.status}).`);
+      return body;
+    });
   }
 
   uploadToCabinet({ file, description, type }: CabinetUpload) {

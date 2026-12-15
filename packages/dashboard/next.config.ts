@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   env: { NEXT_PUBLIC_DEMO_MODE: demoMode ? '1' : '0' },
   // @g-worker/adk ships TypeScript source (no build step); Next compiles it.
-  transpilePackages: ['@g-worker/adk'],
+  transpilePackages: ['@g-worker/adk', 'gmail-worker'],
   experimental: {
     serverActions: {
       bodySizeLimit: '5mb'

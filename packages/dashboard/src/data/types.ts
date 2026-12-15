@@ -91,6 +91,22 @@ export interface CabinetItem {
   description?: string;
 }
 
+/** What one Scan & draft call did (`POST /api/scan`). */
+export interface ScanBatchResult {
+  /** `synced` ran a batch; the others did nothing: another call holds the account, the account can't be scanned, or the call failed. */
+  status: 'synced' | 'busy' | 'skipped' | 'error';
+  /** Emails handled in this call. */
+  processed: number;
+  failed: number;
+  /** Emails left for another call. */
+  deferred: number;
+  /** Another call has nothing to do. */
+  done: boolean;
+  allowanceExhausted: boolean;
+  /** Why the call did nothing (`skipped`, `error`). */
+  reason?: string;
+}
+
 /** `ok: false`: the data is temporarily unreadable, so the UI keeps what it has. */
 export type ClientRead = { ok: true; client: DashboardClient | null } | { ok: false };
 
@@ -145,6 +161,9 @@ export interface DashboardDataSource {
 
   uploadToCabinet(upload: CabinetUpload): Promise<CabinetResult>;
   removeFromCabinet(fileId: string): Promise<CabinetResult>;
+
+  /** One batch of Scan & draft. Sources without a mailbox (the demo) leave it out, which hides the button. */
+  scanAndDraft?(): Promise<ScanBatchResult>;
 
   /** Restores the initial data. Only sources that own their data (the demo) have it. */
   reset?(): Promise<void>;
