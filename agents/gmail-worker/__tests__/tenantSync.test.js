@@ -231,8 +231,8 @@ describe('syncTenant (spec §6.2)', () => {
 
     it('emails that need no reply, and self-sent mail, use no slot', async () => {
       await store.saveClient(USER, { emailAllowance: 1 });
+      fake.deliver({ id: 'self', from: 'Me <owner@example.com>' }); // handled first: at the limit every new email is refused up front
       deliverN(3);
-      fake.deliver({ id: 'self', from: 'Me <owner@example.com>' });
       triageSays({ m1: { isActionable: false }, m2: { isActionable: false } }); // the fake lists oldest first
 
       const result = await sync({ enforceAllowance: true });
