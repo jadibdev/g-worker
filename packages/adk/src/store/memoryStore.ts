@@ -279,6 +279,7 @@ export class MemoryStore implements TransitionalStore {
       lock.retryCount += 1;
       return { acquired: true, existingDraftId: lock.gmailDraftId, retryCount: lock.retryCount };
     }
+    this.#releaseDeadSlot(userId, messageId);
     return { acquired: false, existingDraftId: lock.gmailDraftId, retryCount: lock.retryCount };
   }
 
@@ -302,6 +303,7 @@ export class MemoryStore implements TransitionalStore {
     lock.lastError = outcome === 'failed' ? (error ?? null) : null;
     if (outcome === 'released') lock.retryCount = Math.max(lock.retryCount - 1, 0);
     lock.leaseExpiresAt = Date.now();
+    if (outcome === 'failed') this.#releaseDeadSlot(userId, messageId);
   }
 
   // --- hosted allowance ---
@@ -328,6 +330,35 @@ export class MemoryStore implements TransitionalStore {
 
   async reserveWorkSlot(userId: string, messageId: string): Promise<boolean> {
     return this.#chargeOnce('slot', userId, messageId);
+  }
+
+  async chargeRedraft(userId: string): Promise<boolean> {
+    const tenant = this.#requireTenant(userId);
+    const used = Number(tenant.row.redraftsUsed ?? 0);
+    if (used >= Number(tenant.row.redraftLimit ?? 10)) return false;
+    tenant.row.redraftsUsed = used + 1;
+    tenant.row.updatedAt = new Date();
+    return true;
+  }
+
+  async claimOnboardingInference(userId: string): Promise<boolean> {
+    const tenant = this.#requireTenant(userId);
+    if (tenant.row.inferenceClaimed) return false;
+    tenant.row.inferenceClaimed = true;
+    tenant.row.updatedAt = new Date();
+    return true;
+  }
+
+  /** As PgStore: a message that has used up its retries and is not running gives its slot back. */
+  #releaseDeadSlot(userId: string, messageId: string): void {
+    const tenant = this.#tenant(userId);
+    const lock = tenant?.locks.get(messageId);
+    if (!tenant || !lock?.slotHeld || lock.retryCount < MAX_MESSAGE_RETRIES) return;
+    if (lock.status === 'failed' || lock.leaseExpiresAt < Date.now()) {
+      lock.slotHeld = false;
+      tenant.row.emailsUsed = Math.max(Number(tenant.row.emailsUsed ?? 0) - 1, 0);
+      tenant.row.updatedAt = new Date();
+    }
   }
 
   async releaseWorkSlot(userId: string, messageId: string): Promise<void> {

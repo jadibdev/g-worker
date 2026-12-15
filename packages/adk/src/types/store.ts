@@ -180,8 +180,24 @@ export interface Store {
    * The slot stays held for a draft or an Amber card.
    */
   reserveWorkSlot(userId: string, messageId: string): Promise<boolean>;
-  /** Gives the message's slot back (no draft, no Amber card, or the attempt failed). Does nothing if it holds none. */
+  /**
+   * Gives the message's slot back (no draft, no Amber card, or the attempt failed).
+   * Does nothing if it holds none. A message that has used up its retries
+   * (`finalizeMessageLock(..., 'failed')` at the limit, or a lease that expired
+   * there) gives its slot back too: it can never produce work again.
+   */
   releaseWorkSlot(userId: string, messageId: string): Promise<void>;
+  /**
+   * Counts one user-started model action outside the email pipeline (an
+   * Amber answer or a correction) against the account's `redraftLimit`,
+   * atomically. False when none is left: make no model call.
+   */
+  chargeRedraft(userId: string): Promise<boolean>;
+  /**
+   * Claims the account's one onboarding business-context inference. True the
+   * first time only (atomic); false afterwards: make no model call.
+   */
+  claimOnboardingInference(userId: string): Promise<boolean>;
 
   // --- drafts ---
   addPendingDraft(userId: string, draft: PendingDraft): Promise<void>;

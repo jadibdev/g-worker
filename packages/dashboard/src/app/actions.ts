@@ -11,6 +11,19 @@ import { sanitizeClientForBrowser } from '../lib/sanitizeClient';
 
 const { store, cabinet } = services;
 
+/** Hosted: files an Amber answer may send through the model (a scanned PDF costs one OCR call each). */
+const MAX_ACTION_FILES = 3;
+
+/**
+ * Whether a user-started model action may run. Self-hosted (allowance off):
+ * always. Hosted: one unit of the account's `redraftLimit`, taken atomically
+ * before any model call.
+ */
+async function takeModelAction(userId: string): Promise<boolean> {
+  if (!services.config?.allowance?.enforce) return true;
+  return store.chargeRedraft(userId);
+}
+
 
 export async function getClientData(): Promise<any> {
   assertNotDemo('this server action');
@@ -118,9 +131,22 @@ export async function submitContextRule(activityId: string | number, ruleText: s
   const client = await store.getClientWithActivities(userId) as any;
   if (!client) throw new Error("Client not found");
   
+  const activities = client.activities || [];
+  const activity = activities.find((a: any) => a.id === activityId);
+
+  // Hosted: one unit of the re-draft budget covers this action's model calls
+  // (the rule generalization, the validation and re-draft, OCR of up to
+  // MAX_ACTION_FILES files). Out of budget: no model call; a re-draft can't
+  // run, so refuse before changing anything.
+  const usesModel = Boolean(ruleText.trim()) || activity?.type === 'context_needed';
+  const modelAllowed = !usesModel || (await takeModelAction(userId));
+  if (!modelAllowed && activity?.type === 'context_needed') {
+    throw new Error('This account has used all of its re-drafts.');
+  }
+
   // 1. Generalize the new rule using Gemini (Skip if empty)
   let finalRule = ruleText;
-  if (ruleText.trim()) {
+  if (ruleText.trim() && modelAllowed) {
     try {
       const processor = new CorrectionProcessor(services.ai);
       finalRule = await processor.generalize(ruleText, {
@@ -132,9 +158,6 @@ export async function submitContextRule(activityId: string | number, ruleText: s
     }
   }
 
-  const activities = client.activities || [];
-  const activity = activities.find((a: any) => a.id === activityId);
-
   // 3. Validate context completeness and intent (Transient vs Rule)
   if (activity && activity.type === 'context_needed') {
     try {
@@ -145,7 +168,12 @@ export async function submitContextRule(activityId: string | number, ruleText: s
       const guard = new ContextGuard(gemini, store, cabinet);
 
       // 3. Validate context completeness and intent (Transient vs Rule)
-      const validation = await guard.processResponse(client, activity, ruleText, fileIds);
+      const validation = await guard.processResponse(
+        client,
+        activity,
+        ruleText,
+        services.config?.allowance?.enforce ? fileIds.slice(0, MAX_ACTION_FILES) : fileIds,
+      );
       const analysis = validation.analysis;
 
       // 4. Save as a PERMANENT rule only if the AI says it's not a one-time override
@@ -352,16 +380,19 @@ export async function submitCorrectionRule(activityId: string | number, ruleText
   const activities = client.activities || [];
   const activity = activities.find((a: any) => a.id === activityId);
   
-  // 2. Generalize the rule using Gemini
+  // 2. Generalize the rule using Gemini. Hosted and out of re-drafts: save the
+  // user's own words, no model call.
   let finalRule = ruleText;
-  try {
-    const processor = new CorrectionProcessor(services.ai);
-    finalRule = await processor.generalize(ruleText, {
-      category: activity?.category,
-      description: activity?.description
-    });
-  } catch (err) {
-    console.error("[submitCorrectionRule] Generalization failed, saving raw text:", err);
+  if (await takeModelAction(userId)) {
+    try {
+      const processor = new CorrectionProcessor(services.ai);
+      finalRule = await processor.generalize(ruleText, {
+        category: activity?.category,
+        description: activity?.description
+      });
+    } catch (err) {
+      console.error("[submitCorrectionRule] Generalization failed, saving raw text:", err);
+    }
   }
 
   // 3. Save the new rule

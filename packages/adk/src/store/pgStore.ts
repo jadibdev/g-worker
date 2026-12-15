@@ -335,6 +335,42 @@ export class PgStore implements TransitionalStore {
     return this.#chargeOnce('slot', userId, messageId);
   }
 
+  async chargeRedraft(userId: string): Promise<boolean> {
+    const rows = await this.#sql`
+      UPDATE clients SET redrafts_used = redrafts_used + 1, updated_at = now()
+      WHERE id = ${userId} AND redrafts_used < redraft_limit
+      RETURNING 1`;
+    return rows.length > 0;
+  }
+
+  async claimOnboardingInference(userId: string): Promise<boolean> {
+    const rows = await this.#sql`
+      UPDATE clients SET inference_claimed = true, updated_at = now()
+      WHERE id = ${userId} AND NOT inference_claimed
+      RETURNING 1`;
+    return rows.length > 0;
+  }
+
+  /**
+   * Gives back the slot of a message that has used up its retries and is not
+   * running: it can never reach a draft again, so its slot would stay held for
+   * good (a crash, or a failed release). Does nothing otherwise.
+   */
+  async #releaseDeadSlot(userId: string, messageId: string): Promise<void> {
+    await this.#sql.begin(async (tx) => {
+      const q = tx as unknown as Sql;
+      const freed = await q`
+        UPDATE processed_messages SET slot_held = false
+        WHERE user_id = ${userId} AND message_id = ${messageId} AND slot_held
+          AND retry_count >= ${MAX_MESSAGE_RETRIES}
+          AND (status = 'failed' OR lease_expires_at < now())
+        RETURNING 1`;
+      if (freed.length > 0) {
+        await q`UPDATE clients SET emails_used = greatest(emails_used - 1, 0), updated_at = now() WHERE id = ${userId}`;
+      }
+    });
+  }
+
   async releaseWorkSlot(userId: string, messageId: string): Promise<void> {
     await this.#sql.begin(async (tx) => {
       const q = tx as unknown as Sql;
@@ -382,6 +418,7 @@ export class PgStore implements TransitionalStore {
         SELECT retry_count, gmail_draft_id FROM processed_messages
         WHERE user_id = ${userId} AND message_id = ${messageId}`;
       if (existing) {
+        if (Number(existing.retry_count) >= MAX_MESSAGE_RETRIES) await this.#releaseDeadSlot(userId, messageId);
         return {
           acquired: false,
           existingDraftId: existing.gmail_draft_id ?? null,
@@ -420,6 +457,7 @@ export class PgStore implements TransitionalStore {
         leaseExpiresAt: sql`now()`,
       })
       .where(and(eq(t.processedMessages.userId, userId), eq(t.processedMessages.messageId, messageId)));
+    if (outcome === 'failed') await this.#releaseDeadSlot(userId, messageId);
   }
 
   // --- drafts ---

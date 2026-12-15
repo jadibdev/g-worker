@@ -65,6 +65,12 @@ export const clients = pgTable(
     triageLimit: integer('triage_limit').notNull().default(50),
     /** Emails triaged so far, counted once each against `triageLimit`. */
     emailsTriaged: integer('emails_triaged').notNull().default(0),
+    /** Model actions the user starts outside the email pipeline (an Amber answer, a correction): most in total. Enforced only with the allowance. */
+    redraftLimit: integer('redraft_limit').notNull().default(10),
+    /** Those actions so far, one each against `redraftLimit`. */
+    redraftsUsed: integer('redrafts_used').notNull().default(0),
+    /** The onboarding business-context inference runs once per account; set when it starts. Enforced only with the allowance. */
+    inferenceClaimed: boolean('inference_claimed').notNull().default(false),
     scanStatus: text('scan_status'),
     scanProgress: integer('scan_progress'),
     scanLockedAt: tstz('scan_locked_at'),

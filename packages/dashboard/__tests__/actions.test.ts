@@ -1,4 +1,4 @@
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 // Use vi.hoisted to ensure these mocks are initialized before hoisted vi.mock calls
 const mocks = vi.hoisted(() => ({
@@ -15,7 +15,8 @@ const mocks = vi.hoisted(() => ({
   mockDeleteFile: vi.fn().mockResolvedValue(true),
   mockGetClient: vi.fn().mockResolvedValue({ id: 'user_123', status: 'approved', cabinet: [] }),
   mockAddFileToRegistry: vi.fn().mockResolvedValue(true),
-  mockGetFilesFromRegistry: vi.fn().mockResolvedValue([])
+  mockGetFilesFromRegistry: vi.fn().mockResolvedValue([]),
+  mockChargeRedraft: vi.fn().mockResolvedValue(true)
 }));
 
 // 1. Mock Next.js headers/cache
@@ -64,7 +65,8 @@ vi.mock('@/lib/services', () => ({
       incrementAnalytics: mocks.mockIncrementAnalytics,
       getClient: mocks.mockGetClient,
       addFileToRegistry: mocks.mockAddFileToRegistry,
-      getFilesFromRegistry: mocks.mockGetFilesFromRegistry
+      getFilesFromRegistry: mocks.mockGetFilesFromRegistry,
+      chargeRedraft: mocks.mockChargeRedraft
     },
     cabinet: {
       downloadFile: mocks.mockDownloadFile,
@@ -115,6 +117,7 @@ import {
 } from '../src/app/actions';
 import { uploadToCabinet } from '../src/app/cabinetActions';
 import { services } from '@/lib/services';
+import { ContextGuard, CorrectionProcessor } from '@g-worker/adk';
 
 describe('Dashboard Server Actions', () => {
   describe('browser boundary: getClientData / getMetadata', () => {
@@ -237,6 +240,65 @@ describe('Dashboard Server Actions', () => {
           expect.objectContaining({ rule: 'Generalized rule text.', source: 'correction_loop' })
         ])
       }));
+    });
+  });
+
+  describe('hosted: model calls draw on the re-draft budget', () => {
+    const mocked = services as unknown as { config?: unknown };
+    const amber = {
+      id: 'user_123',
+      refreshToken: 'refresh_token_abc',
+      learnedRules: [],
+      cabinet: [],
+      activities: [{ id: 123, type: 'context_needed', sender: 'a <a@x.com>', subject: 's', threadId: 't', requirements: ['Resume'] }]
+    };
+    const hosted = () => { mocked.config = { allowance: { enforce: true } }; };
+    afterEach(() => { delete mocked.config; });
+
+    it('an Amber answer takes one unit before any model call', async () => {
+      hosted();
+      mocks.mockGetClientWithActivities.mockResolvedValue(amber);
+
+      await submitContextRule(123, 'Please attach my resume');
+
+      expect(mocks.mockChargeRedraft).toHaveBeenCalledTimes(1);
+      expect(mocks.mockChargeRedraft).toHaveBeenCalledWith('user_123');
+      expect(ContextGuard).toHaveBeenCalledTimes(1);
+    });
+
+    it('an Amber answer past the budget makes no model call and changes nothing', async () => {
+      hosted();
+      mocks.mockGetClientWithActivities.mockResolvedValue(amber);
+      mocks.mockChargeRedraft.mockResolvedValueOnce(false);
+
+      await expect(submitContextRule(123, 'Please attach my resume')).rejects.toThrow(/re-drafts/);
+
+      expect(CorrectionProcessor).not.toHaveBeenCalled();
+      expect(ContextGuard).not.toHaveBeenCalled();
+      expect(mocks.mockSaveClient).not.toHaveBeenCalled();
+      expect(mocks.mockDraftsCreate).not.toHaveBeenCalled();
+    });
+
+    it('a correction past the budget saves the raw text and makes no model call', async () => {
+      hosted();
+      mocks.mockGetClientWithActivities.mockResolvedValue({ id: 'user_123', learnedRules: [], activities: [] });
+      mocks.mockChargeRedraft.mockResolvedValueOnce(false);
+
+      await submitCorrectionRule(789, 'Always sign off with Cheers');
+
+      expect(CorrectionProcessor).not.toHaveBeenCalled();
+      expect(mocks.mockSaveClient).toHaveBeenCalledWith('user_123', expect.objectContaining({
+        learnedRules: [expect.objectContaining({ rule: 'Always sign off with Cheers' })]
+      }));
+    });
+
+    it('self-hosted (allowance off): the budget is never touched', async () => {
+      mocks.mockGetClientWithActivities.mockResolvedValue({ id: 'user_123', learnedRules: [], activities: [] });
+
+      await submitCorrectionRule(789, 'Always sign off with Cheers');
+
+      expect(mocks.mockChargeRedraft).not.toHaveBeenCalled();
+      expect(CorrectionProcessor).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -2,7 +2,12 @@ import { gmail } from '@googleapis/gmail';
 import * as GmailUtils from '../utils/gmailUtils.js';
 
 export class InboxScanner {
-  constructor(authClient, geminiClient, store, userId) {
+  /**
+   * @param {{ enforceAllowance?: boolean }} [options] With `enforceAllowance` (hosted),
+   *   the business-context inference, the one model call here, runs once per account.
+   */
+  constructor(authClient, geminiClient, store, userId, { enforceAllowance = false } = {}) {
+    this.enforceAllowance = enforceAllowance;
     this.authClient = authClient;
     this.geminiClient = geminiClient;
     this.store = store;
@@ -42,6 +47,13 @@ export class InboxScanner {
       if (hasManualContext) {
         console.log(`[InboxScanner] Preserving manual context for ${this.userId}. Skipping inference overwrite.`);
         await this.store.saveClient(this.userId, { 
+          scanProgress: 100,
+          scanStatus: "complete",
+          scanCompletedAt: new Date().toISOString()
+        });
+      } else if (this.enforceAllowance && !(await this.store.claimOnboardingInference(this.userId))) {
+        console.log(`[InboxScanner] Inference already used for ${this.userId}. Keeping the stored context.`);
+        await this.store.saveClient(this.userId, {
           scanProgress: 100,
           scanStatus: "complete",
           scanCompletedAt: new Date().toISOString()

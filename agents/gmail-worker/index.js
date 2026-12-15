@@ -304,7 +304,10 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
   const contextStart = performance.now();
 
   let totalExtractedLength = 0;
+  // Hosted: only the first MAX_OCR_ATTACHMENTS attachments may reach the OCR model call.
+  let attachmentIndex = 0;
   for (const att of inboundAttachments) {
+    const ocrAllowed = !deps.enforceAllowance || attachmentIndex++ < MAX_OCR_ATTACHMENTS;
     if (att.size > 5 * 1024 * 1024) {
       att.extractedText = `[Attached: ${att.filename} - too large to process]`;
       att.extractionFailed = true;
@@ -318,7 +321,7 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
       if (c && typeof c.uploadInboundAttachment === 'function') {
         await c.uploadInboundAttachment(userId, emailData.id, att.filename, buffer, att.mimeType);
       }
-      const text = await parseFn(buffer, att.mimeType, { ai: gem });
+      const text = await parseFn(buffer, att.mimeType, { ai: ocrAllowed ? gem : undefined });
       if (!text || text.trim() === '') {
         att.extractionFailed = true;
       } else if (totalExtractedLength >= 8000) {
@@ -626,7 +629,9 @@ export const workerHooks = {
     const { InboxScanner } = await import('@g-worker/adk');
     const authClient = new GoogleOAuthClient();
     authClient.setRefreshToken(client.refreshToken);
-    await new InboxScanner(authClient, services.ai, services.store, client.id).runFullScan();
+    await new InboxScanner(authClient, services.ai, services.store, client.id, {
+      enforceAllowance: services.config.allowance.enforce,
+    }).runFullScan();
   },
   /** OIDC token verifier for the webhook; `undefined` means google-auth-library's. */
   pushVerifier: undefined,
@@ -728,6 +733,9 @@ function verifyWorkerApiKey(req) {
 }
 
 const MAX_BODY_BYTES = 64 * 1024;
+
+/** Hosted: attachments per email that may reach the OCR model call (a scanned PDF costs one call each). */
+const MAX_OCR_ATTACHMENTS = 3;
 
 function readBody(req) {
   return new Promise((resolve, reject) => {

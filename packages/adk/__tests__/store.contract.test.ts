@@ -618,8 +618,76 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
 
     it('saveClient cannot overwrite the counters', async () => {
       await work('m1');
-      await store.saveClient(user, { emailsUsed: 0, emailsTriaged: 0 } as never);
+      await store.saveClient(user, { emailsUsed: 0, emailsTriaged: 0, redraftsUsed: 0, inferenceClaimed: false } as never);
       expect(await meta()).toMatchObject({ emailsUsed: 1, emailsTriaged: 1 });
+    });
+
+    /** Leases and fails a message `n` times, so its retries are used up. */
+    const failTimes = async (id: string, n: number) => {
+      for (let i = 0; i < n; i++) {
+        expect((await store.acquireMessageLock(user, id)).acquired).toBe(true);
+        await store.finalizeMessageLock(user, id, 'failed', 'boom');
+      }
+    };
+
+    it('gives the slot back when a message is dead-lettered after its last retry', async () => {
+      await work('m1'); // attempt 0 holds the slot
+      await store.finalizeMessageLock(user, 'm1', 'failed', 'boom');
+      expect((await meta()).emailsUsed).toBe(1); // retries left: the slot stays held
+      await store.acquireMessageLock(user, 'm1');
+      await store.finalizeMessageLock(user, 'm1', 'failed', 'boom');
+      await store.acquireMessageLock(user, 'm1');
+      await store.finalizeMessageLock(user, 'm1', 'failed', 'boom');
+      expect((await meta()).emailsUsed).toBe(1); // retry_count is 2 of 3: still not dead
+      await store.acquireMessageLock(user, 'm1'); // third retry
+      await store.finalizeMessageLock(user, 'm1', 'failed', 'boom');
+      expect((await meta()).emailsUsed).toBe(0);
+      expect((await store.acquireMessageLock(user, 'm1')).acquired).toBe(false); // dead
+      expect((await meta()).emailsUsed).toBe(0); // and nothing is released twice
+    });
+
+    it('gives the slot back for a message whose last attempt crashed (lease expired at the retry limit)', async () => {
+      await work('m1');
+      await failTimes('m1', 2); // retry_count 2; still holds the slot
+      expect(await store.reserveWorkSlot(user, 'm1')).toBe(true); // already held, no double count
+      await store.acquireMessageLock(user, 'm1', 1); // retry 3, a 1 ms lease that nothing finalizes
+      await new Promise((r) => setTimeout(r, 20));
+      expect((await meta()).emailsUsed).toBe(1);
+      expect((await store.acquireMessageLock(user, 'm1')).acquired).toBe(false);
+      expect((await meta()).emailsUsed).toBe(0);
+    });
+  });
+
+  describe('model calls outside the email pipeline (hosted)', () => {
+    const user = 'a@x.com';
+    beforeEach(() => store.saveClient(user, { email: user, redraftLimit: 2 }));
+    const meta = async () => (await store.getClientMeta(user))!;
+
+    it('defaults to 10 re-drafts and an unclaimed inference', async () => {
+      await store.saveClient('b@x.com', { email: 'b@x.com' });
+      expect(await store.getClientMeta('b@x.com')).toMatchObject({ redraftLimit: 10, redraftsUsed: 0, inferenceClaimed: false });
+    });
+
+    it('charges a re-draft up to the limit, then refuses and counts nothing', async () => {
+      expect(await store.chargeRedraft(user)).toBe(true);
+      expect(await store.chargeRedraft(user)).toBe(true);
+      expect(await store.chargeRedraft(user)).toBe(false);
+      expect((await meta()).redraftsUsed).toBe(2);
+      await store.saveClient(user, { redraftLimit: 3 });
+      expect(await store.chargeRedraft(user)).toBe(true);
+    });
+
+    it('never goes over the re-draft limit under concurrency', async () => {
+      const results = await Promise.all(Array.from({ length: 8 }, () => store.chargeRedraft(user)));
+      expect(results.filter(Boolean)).toHaveLength(2);
+      expect((await meta()).redraftsUsed).toBe(2);
+    });
+
+    it('lets the onboarding inference be claimed once, even concurrently', async () => {
+      const results = await Promise.all(Array.from({ length: 5 }, () => store.claimOnboardingInference(user)));
+      expect(results.filter(Boolean)).toHaveLength(1);
+      expect(await store.claimOnboardingInference(user)).toBe(false);
+      expect((await meta()).inferenceClaimed).toBe(true);
     });
   });
 

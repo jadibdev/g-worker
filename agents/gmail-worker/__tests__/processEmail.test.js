@@ -465,6 +465,40 @@ describe('gmail-worker - processEmail integration tests', () => {
       expect(promptText).toContain('B'.repeat(3000));
     });
 
+    it('hosted: only the first 3 attachments may reach the OCR model call; self-hosted: all of them', async () => {
+      const parts = [1, 2, 3, 4, 5].map((n) => ({
+        filename: `scan${n}.pdf`,
+        mimeType: 'application/pdf',
+        body: { attachmentId: `att_${n}`, size: 1024 }
+      }));
+      const makeEmail = (id) => ({
+        id,
+        threadId: `thread_${id}`,
+        snippet: 'Five scanned PDFs',
+        payload: { headers: [{ name: 'Subject', value: 'Scans' }, { name: 'From', value: 'Stranger <stranger@example.com>' }], parts }
+      });
+      const client = { id: 'client_xyz', email: 'client@example.com', refreshToken: 'token123', status: 'approved', workerActive: true, draftsCreated: 0, processedMessageIds: [], categories: { lead: true } };
+      mockGemini.triageEmail = vi.fn().mockResolvedValue({ category: 'LEAD', isActionable: true, priority: 'HIGH', senderIntent: 'x' });
+      Object.assign(mockStore, {
+        chargeTriage: vi.fn().mockResolvedValue(true),
+        reserveWorkSlot: vi.fn().mockResolvedValue(true),
+        releaseWorkSlot: vi.fn().mockResolvedValue(undefined)
+      });
+      const run = async (id, enforceAllowance) => {
+        const parse = vi.fn().mockResolvedValue('text');
+        await processEmail(makeEmail(id), { ...client, processedMessageIds: [] }, {
+          ...mockDeps,
+          enforceAllowance,
+          downloadAttachment: vi.fn().mockResolvedValue(Buffer.from('x')),
+          parseAttachment: parse
+        });
+        return parse.mock.calls.map((call) => Boolean(call[2].ai));
+      };
+
+      expect(await run('msg_hosted', true)).toEqual([true, true, true, false, false]);
+      expect(await run('msg_self', false)).toEqual([true, true, true, true, true]);
+    });
+
     it('does NOT trigger attachment downloads or parsing when email is triaged out as non-actionable', async () => {
       const emailData = {
         id: 'msg_spam_att',

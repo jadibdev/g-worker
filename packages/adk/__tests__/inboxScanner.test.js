@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { InboxScanner } from '../src/context/inboxScanner.js';
 
 describe('InboxScanner - buildContactMap', () => {
@@ -159,5 +159,46 @@ describe('InboxScanner - buildContactMap', () => {
     expect(contactMap['stranger@unknown.com']).toBeDefined();
     expect(contactMap['stranger@unknown.com'].inferredRelationship).toBe('unknown');
     expect(contactMap['stranger@unknown.com'].messageCount).toBe(1);
+  });
+});
+
+describe('InboxScanner - business-context inference (hosted: once per account)', () => {
+  /** A scanner whose Gmail reads are stubbed, so only the inference step runs. */
+  const scannerFor = (store, ai, options) => {
+    const scanner = new InboxScanner({ getClient: () => ({}) }, ai, store, 'user_123', options);
+    scanner.gmail = { users: { getProfile: vi.fn().mockResolvedValue({ data: { emailAddress: 'me@x.com' } }) } };
+    scanner.fetchMessageHeaders = vi.fn().mockResolvedValue([]);
+    scanner.fetchSampleMessages = vi.fn().mockResolvedValue(['hello']);
+    return scanner;
+  };
+  const makeStore = () => {
+    let claimed = false;
+    return {
+      saveClient: vi.fn().mockResolvedValue(undefined),
+      getClient: vi.fn().mockResolvedValue({ businessContext: null }),
+      claimOnboardingInference: vi.fn().mockImplementation(async () => (claimed ? false : (claimed = true))),
+    };
+  };
+
+  it('runs the inference the first time and not on a second scan of the same account', async () => {
+    const store = makeStore();
+    const ai = { inferBusinessContext: vi.fn().mockResolvedValue({ businessDescription: 'd', role: 'r', confidenceScore: 'HIGH' }) };
+
+    await scannerFor(store, ai, { enforceAllowance: true }).runFullScan();
+    await scannerFor(store, ai, { enforceAllowance: true }).runFullScan();
+
+    expect(ai.inferBusinessContext).toHaveBeenCalledTimes(1);
+    expect(store.saveClient).toHaveBeenLastCalledWith('user_123', expect.objectContaining({ scanStatus: 'complete' }));
+  });
+
+  it('self-hosted: every scan infers, and the claim is never asked', async () => {
+    const store = makeStore();
+    const ai = { inferBusinessContext: vi.fn().mockResolvedValue({ businessDescription: 'd', role: 'r', confidenceScore: 'HIGH' }) };
+
+    await scannerFor(store, ai).runFullScan();
+    await scannerFor(store, ai).runFullScan();
+
+    expect(ai.inferBusinessContext).toHaveBeenCalledTimes(2);
+    expect(store.claimOnboardingInference).not.toHaveBeenCalled();
   });
 });

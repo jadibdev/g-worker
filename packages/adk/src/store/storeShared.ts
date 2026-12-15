@@ -42,6 +42,8 @@ export const CLIENT_READ_ONLY_KEYS = new Set([
   // Counters the allowance maintains atomically; a stale whole-object save must not reset them.
   'emailsUsed',
   'emailsTriaged',
+  'redraftsUsed',
+  'inferenceClaimed',
 ]);
 
 /**
