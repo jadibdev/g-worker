@@ -45,12 +45,6 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
 
-      - name: TEMPORARY drizzle snapshot drift check (remove after one green run)
-        run: |
-          npm run db:generate -w @g-worker/adk -- --name drift_check
-          git status --porcelain packages/adk/src/db/migrations
-          cat packages/adk/src/db/migrations/*drift_check*.sql 2>/dev/null || true
-          test -z "$(git status --porcelain packages/adk/src/db/migrations)"
       - name: Typecheck adk
         run: npm run typecheck -w @g-worker/adk
       - name: Typecheck dashboard
