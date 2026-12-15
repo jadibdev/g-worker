@@ -7,6 +7,7 @@ import { gmail as gmailClient } from '@googleapis/gmail';
 import { getUserId } from '@/lib/session';
 import { services } from '@/lib/services';
 import { assertNotDemo } from '@/lib/demoMode';
+import { takeModelAction } from '@/lib/modelBudget';
 import { sanitizeClientForBrowser } from '../lib/sanitizeClient';
 
 const { store, cabinet } = services;
@@ -14,15 +15,6 @@ const { store, cabinet } = services;
 /** Hosted: files an Amber answer may send through the model (a scanned PDF costs one OCR call each). */
 const MAX_ACTION_FILES = 3;
 
-/**
- * Whether a user-started model action may run. Self-hosted (allowance off):
- * always. Hosted: one unit of the account's `redraftLimit`, taken atomically
- * before any model call.
- */
-async function takeModelAction(userId: string): Promise<boolean> {
-  if (!services.config?.allowance?.enforce) return true;
-  return store.chargeRedraft(userId);
-}
 
 
 export async function getClientData(): Promise<any> {

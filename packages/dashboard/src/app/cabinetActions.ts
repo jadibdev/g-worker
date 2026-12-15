@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { getUserId } from '@/lib/session';
 import { services } from '@/lib/services';
 import { assertNotDemo } from '@/lib/demoMode';
+import { withOcrBudget } from '@/lib/modelBudget';
 
 const { store, cabinet } = services;
 
@@ -38,7 +39,7 @@ export async function uploadToCabinet(formData: FormData) {
     // Extract text for AI context if it's a readable format
     let contentExcerpt = "";
     try {
-      contentExcerpt = await parseAttachment(buffer, file.type, { ai: services.ai });
+      contentExcerpt = await parseAttachment(buffer, file.type, { ai: withOcrBudget(services.ai, userId) });
     } catch (err) {
       console.warn(`[uploadToCabinet] Text extraction skipped or failed for ${file.name}:`, err);
       contentExcerpt = `[File attached: ${file.name}, but content could not be read directly.]`;

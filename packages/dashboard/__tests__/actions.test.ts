@@ -117,7 +117,7 @@ import {
 } from '../src/app/actions';
 import { uploadToCabinet } from '../src/app/cabinetActions';
 import { services } from '@/lib/services';
-import { ContextGuard, CorrectionProcessor } from '@g-worker/adk';
+import { ContextGuard, CorrectionProcessor, parseAttachment } from '@g-worker/adk';
 
 describe('Dashboard Server Actions', () => {
   describe('browser boundary: getClientData / getMetadata', () => {
@@ -290,6 +290,61 @@ describe('Dashboard Server Actions', () => {
       expect(mocks.mockSaveClient).toHaveBeenCalledWith('user_123', expect.objectContaining({
         learnedRules: [expect.objectContaining({ rule: 'Always sign off with Cheers' })]
       }));
+    });
+
+    describe('uploadToCabinet OCR', () => {
+      const upload = () => {
+        const formData = new FormData();
+        formData.append('file', new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' }));
+        return uploadToCabinet(formData);
+      };
+      /** The `ai` that uploadToCabinet hands to parseAttachment. */
+      const parsedWith = async () => {
+        mocks.mockGetClient.mockResolvedValue({ id: 'user_123', cabinet: [] });
+        mocks.mockGetFilesFromRegistry.mockResolvedValue([]);
+        mocks.mockUploadFile.mockResolvedValue({ success: true });
+        mocks.mockAddFileToRegistry.mockResolvedValue(true);
+        vi.mocked(parseAttachment).mockClear();
+        await upload();
+        return (vi.mocked(parseAttachment).mock.calls[0] as any)[2].ai;
+      };
+      const underlying = { ocrDocument: vi.fn().mockResolvedValue('scanned text') };
+      const withAi = <T,>(run: () => Promise<T>) => {
+        const mockedServices = services as unknown as { ai: unknown };
+        const before = mockedServices.ai;
+        mockedServices.ai = underlying;
+        return run().finally(() => { mockedServices.ai = before; });
+      };
+
+      it('hosted: each OCR call takes a unit, and is not made once none is left', async () => {
+        hosted();
+        await withAi(async () => {
+          const ai = await parsedWith();
+          mocks.mockChargeRedraft.mockClear();
+          underlying.ocrDocument.mockClear();
+
+          expect(await ai.ocrDocument('b64', 'application/pdf')).toBe('scanned text');
+          expect(mocks.mockChargeRedraft).toHaveBeenCalledTimes(1);
+
+          mocks.mockChargeRedraft.mockResolvedValueOnce(false);
+          expect(await ai.ocrDocument('b64', 'application/pdf')).toBe('');
+          expect(underlying.ocrDocument).toHaveBeenCalledTimes(1); // only the first
+        });
+      });
+
+      it('hosted: a text PDF never reaches OCR, so it costs nothing', async () => {
+        hosted();
+        await withAi(async () => {
+          await parsedWith();
+          expect(mocks.mockChargeRedraft).not.toHaveBeenCalled();
+        });
+      });
+
+      it('self-hosted: the client is passed through untouched', async () => {
+        await withAi(async () => {
+          expect(await parsedWith()).toBe(underlying);
+        });
+      });
     });
 
     it('self-hosted (allowance off): the budget is never touched', async () => {
