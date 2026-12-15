@@ -86,11 +86,13 @@ async function scanUnreadInbox(gmail, limit) {
 }
 
 /**
- * The "Scan & draft" listing: inbox mail from the last 14 days, read or unread,
- * without Promotions and Social. Excluding categories (rather than requiring
+ * The "Scan & draft" listing: inbox and sent mail from the last 14 days, read or
+ * unread, without Promotions and Social. Sent mail is listed only so the user's
+ * own reply wins its thread: a thread whose newest message is the user's is
+ * skipped whole (no triage, no slot, no draft) by the sent-mail check. Excluding categories (rather than requiring
  * `category:primary`) works whether the account's inbox tabs are on or off.
  */
-export const RECENT_SCAN_QUERY = 'in:inbox newer_than:14d -category:promotions -category:social';
+export const RECENT_SCAN_QUERY = '{in:inbox in:sent} newer_than:14d -category:promotions -category:social';
 /** Unprocessed messages one button call considers, newest first. */
 export const RECENT_SCAN_WANTED = 50;
 const RECENT_SCAN_PAGE_SIZE = 100;

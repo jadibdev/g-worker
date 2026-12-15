@@ -55,7 +55,7 @@ export function createFakeGmail({ pageSize = 100 } = {}) {
           // The Scan & draft listing: inbox mail, read or unread, minus the excluded categories,
           // newest first, paged by maxResults/pageToken (an offset). `newer_than` is not simulated.
           const all = [...state.messages.values()]
-            .filter((m) => m.labelIds.includes('INBOX') && !m.labelIds.includes('DRAFT'))
+            .filter((m) => (m.labelIds.includes('INBOX') || (q.includes('in:sent') && m.labelIds.includes('SENT'))) && !m.labelIds.includes('DRAFT'))
             .filter((m) => !(q.includes('-category:promotions') && m.labelIds.includes('CATEGORY_PROMOTIONS')))
             .filter((m) => !(q.includes('-category:social') && m.labelIds.includes('CATEGORY_SOCIAL')))
             .reverse();

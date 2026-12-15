@@ -46,7 +46,7 @@ describe('runScanBatch (the Scan & draft button)', () => {
     const result = await scan();
 
     expect(fake.gmail.users.messages.list).toHaveBeenCalledWith(expect.objectContaining({ q: RECENT_SCAN_QUERY }));
-    expect(RECENT_SCAN_QUERY).toBe('in:inbox newer_than:14d -category:promotions -category:social');
+    expect(RECENT_SCAN_QUERY).toBe('{in:inbox in:sent} newer_than:14d -category:promotions -category:social');
     expect(result).toMatchObject({ status: 'synced', mode: 'recent', processed: 2, done: true });
     expect(fake.gmail.users.messages.get.mock.calls.map(([a]) => a.id)).toEqual(['m4', 'old']);
   });
@@ -165,5 +165,19 @@ describe('runScanBatch (the Scan & draft button)', () => {
     expect(result).toMatchObject({ processed: 3, failed: 0, done: true });
     expect(result.skipped).toBe(12);
     expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(3);
+  });
+
+  it('a thread whose newest message is the user\'s own reply is skipped whole: no triage, no slot, no draft', async () => {
+    services.config.allowance.enforce = true;
+    fake.deliver({ id: 'in1', threadId: 'T' });
+    fake.deliver({ id: 'out1', threadId: 'T', from: 'Me <owner@example.com>', labelIds: ['SENT'] });
+
+    const first = await scan({ batchSize: 1 });
+    const second = await scan({ batchSize: 1 });
+
+    for (const result of [first, second]) expect(result).toMatchObject({ processed: 0, failed: 0, done: true });
+    expect(ai.triageEmail).not.toHaveBeenCalled();
+    expect(fake.gmail.users.drafts.create).not.toHaveBeenCalled();
+    expect((await store.getClientMeta(USER)).emailsUsed).toBe(0);
   });
 });
