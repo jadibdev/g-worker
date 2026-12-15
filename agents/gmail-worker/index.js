@@ -856,6 +856,12 @@ export async function shutdownWorker(signal = 'shutdown') {
 // Not when another module imports this one (the dashboard's Scan & draft route).
 const isEntryPoint = Boolean(process.argv[1]) && path.resolve(process.argv[1]) === __filename;
 
+if (process.env.NODE_ENV !== 'test' && !isEntryPoint) {
+  // Imported by another module (the dashboard's Scan & draft route): nothing starts. Said once, so a
+  // worker launched in an unusual way (a symlinked path, a wrapper) doesn't exit without a word.
+  console.log('[Worker] index.js was imported, not run as the entry point: the server and sync loop are not started.');
+}
+
 if (process.env.NODE_ENV !== 'test' && isEntryPoint) {
   services.getServices(); // Fail fast on invalid config (throws a ConfigError listing every problem).
 

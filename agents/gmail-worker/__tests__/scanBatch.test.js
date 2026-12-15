@@ -3,7 +3,7 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 process.env.NODE_ENV = 'test';
 
 import { runScanBatch } from '../lib/scanBatch.js';
-import { PRIMARY_SCAN_QUERY } from '../lib/tenantSync.js';
+import { RECENT_SCAN_QUERY } from '../lib/tenantSync.js';
 import { MemoryStore } from '@g-worker/adk/services';
 import { createFakeGmail, createFakeAI, approvedClient } from './helpers/fakeGmail.js';
 
@@ -37,17 +37,32 @@ describe('runScanBatch (the Scan & draft button)', () => {
   const deliverN = (n) => Array.from({ length: n }, (_, i) => fake.deliver({ id: `m${i + 1}` }));
   const triaged = () => ai.triageEmail.mock.calls.map(([prompt]) => /Subject (m\d+)/.exec(prompt)?.[1]);
 
-  it('takes only Primary-tab mail, newest first', async () => {
-    fake.deliver({ id: 'old' });
+  it('takes recent inbox mail, read or unread, without Promotions and Social, newest first', async () => {
+    fake.deliver({ id: 'old', labelIds: ['INBOX'] }); // already read, no category tabs at all
     fake.deliver({ id: 'promo', labelIds: ['INBOX', 'UNREAD', 'CATEGORY_PROMOTIONS'] });
-    fake.deliver({ id: 'm3' });
+    fake.deliver({ id: 'social', labelIds: ['INBOX', 'UNREAD', 'CATEGORY_SOCIAL'] });
+    fake.deliver({ id: 'm4', labelIds: ['INBOX', 'UNREAD', 'CATEGORY_PRIMARY'] });
 
     const result = await scan();
 
-    expect(fake.gmail.users.messages.list).toHaveBeenCalledWith(expect.objectContaining({ q: PRIMARY_SCAN_QUERY }));
-    expect(PRIMARY_SCAN_QUERY).toContain('category:primary');
-    expect(result).toMatchObject({ status: 'synced', mode: 'primary', processed: 2, done: true });
-    expect(fake.gmail.users.messages.get.mock.calls.map(([a]) => a.id)).toEqual(['m3', 'old']);
+    expect(fake.gmail.users.messages.list).toHaveBeenCalledWith(expect.objectContaining({ q: RECENT_SCAN_QUERY }));
+    expect(RECENT_SCAN_QUERY).toBe('in:inbox newer_than:14d -category:promotions -category:social');
+    expect(result).toMatchObject({ status: 'synced', mode: 'recent', processed: 2, done: true });
+    expect(fake.gmail.users.messages.get.mock.calls.map(([a]) => a.id)).toEqual(['m4', 'old']);
+  });
+
+  it('does not rely on the unread flag: a processed email is never fetched again, even if it is still unread', async () => {
+    deliverN(3);
+    await scan({ batchSize: 2 });
+    // Gmail says m3 and m2 are unread again (the user marked them unread); the lease rows say they are done.
+    for (const id of ['m3', 'm2']) fake.state.messages.get(id).labelIds.push('UNREAD');
+    fake.gmail.users.messages.get.mockClear();
+
+    const result = await scan({ batchSize: 2 });
+
+    expect(fake.gmail.users.messages.get.mock.calls.map(([a]) => a.id)).toEqual(['m1']);
+    expect(result).toMatchObject({ processed: 1, done: true });
+    expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(3);
   });
 
   it('handles one small batch per call and finishes over several calls without drafting twice', async () => {

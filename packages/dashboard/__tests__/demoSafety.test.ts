@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
     serviceReads: [] as string[],
     oauthClients: 0,
     gmailClients: 0,
+    scanBatches: 0,
   };
 });
 
@@ -86,11 +87,19 @@ vi.mock('@googleapis/gmail', () => ({
   }),
 }));
 
+vi.mock('gmail-worker/lib/scanBatch.js', () => ({
+  runScanBatch: vi.fn(async () => {
+    mocks.scanBatches += 1;
+    return { status: 'synced', processed: 0, failed: 0, deferred: 0, done: true, allowanceExhausted: false };
+  }),
+}));
+
 import * as actions from '../src/app/actions';
 import * as cabinetActions from '../src/app/cabinetActions';
 import { GET as startLogin } from '../src/app/api/auth/google/route';
 import { GET as callback } from '../src/app/api/auth/callback/route';
 import { GET as health } from '../src/app/api/health/route';
+import { POST as scan } from '../src/app/api/scan/route';
 import { DemoModeError } from '../src/lib/demoMode';
 
 /** Every export of both 'use server' modules: a new action is covered without editing this file. */
@@ -126,11 +135,13 @@ function expectNothingReached() {
   expect(mocks.serviceReads).toEqual([]);
   expect(mocks.oauthClients).toBe(0);
   expect(mocks.gmailClients).toBe(0);
+  expect(mocks.scanBatches).toBe(0);
 }
 
 beforeEach(() => {
   for (const name of Object.keys(mocks.fns)) delete mocks.fns[name];
   mocks.serviceReads.length = 0;
+  mocks.scanBatches = 0;
   mocks.oauthClients = 0;
   mocks.gmailClients = 0;
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -206,6 +217,18 @@ describe('demo mode: route handlers', () => {
     const res = await startLogin();
     expect(res.status).toBe(307);
     expect(mocks.oauthClients).toBe(1);
+  });
+
+  it('POST /api/scan answers 403 in demo mode and never reaches the mailbox, and runs a batch otherwise', async () => {
+    vi.stubEnv('DEMO_MODE', '1');
+    const res = await scan();
+    expect(res.status).toBe(403);
+    expect(await res.text()).toMatch(/^Demo mode: Scan & draft is disabled/);
+    expectNothingReached();
+
+    vi.stubEnv('DEMO_MODE', '');
+    expect((await scan()).status).toBe(200);
+    expect(mocks.scanBatches).toBe(1);
   });
 
   it('GET /api/health answers ok without building the services in demo mode, and builds them otherwise', async () => {

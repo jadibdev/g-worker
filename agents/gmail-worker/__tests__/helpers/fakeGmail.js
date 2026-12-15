@@ -21,7 +21,7 @@ export function createFakeGmail({ pageSize = 100 } = {}) {
 
   const notFound = (what) => Object.assign(new Error(`${what} not found`), { code: 404 });
 
-  function deliver({ id, threadId = `thread_${id}`, from = 'Lead <lead@example.com>', subject = `Subject ${id}`, labelIds = ['INBOX', 'UNREAD', 'CATEGORY_PRIMARY'] }) {
+  function deliver({ id, threadId = `thread_${id}`, from = 'Lead <lead@example.com>', subject = `Subject ${id}`, labelIds = ['INBOX', 'UNREAD'] }) {
     state.historyId += 1;
     const message = {
       id,
@@ -50,14 +50,23 @@ export function createFakeGmail({ pageSize = 100 } = {}) {
       }),
     },
     messages: {
-      list: vi.fn(async ({ q = '', maxResults } = {}) => {
-        let unread = [...state.messages.values()].filter(
+      list: vi.fn(async ({ q = '', maxResults, pageToken } = {}) => {
+        if (q.includes('newer_than')) {
+          // The Scan & draft listing: inbox mail, read or unread, minus the excluded categories,
+          // newest first, paged by maxResults/pageToken (an offset). `newer_than` is not simulated.
+          const all = [...state.messages.values()]
+            .filter((m) => m.labelIds.includes('INBOX') && !m.labelIds.includes('DRAFT'))
+            .filter((m) => !(q.includes('-category:promotions') && m.labelIds.includes('CATEGORY_PROMOTIONS')))
+            .filter((m) => !(q.includes('-category:social') && m.labelIds.includes('CATEGORY_SOCIAL')))
+            .reverse();
+          const offset = pageToken ? Number(pageToken) : 0;
+          const page = all.slice(offset, offset + (maxResults ?? 100));
+          const next = offset + page.length < all.length ? String(offset + page.length) : undefined;
+          return { data: { messages: page.map((m) => ({ id: m.id, threadId: m.threadId })), nextPageToken: next } };
+        }
+        const unread = [...state.messages.values()].filter(
           (m) => m.labelIds.includes('INBOX') && m.labelIds.includes('UNREAD') && !m.labelIds.includes('SENT') && !m.labelIds.includes('DRAFT'),
         );
-        if (q.includes('category:primary')) {
-          // Like Gmail: only the Primary tab, newest first, at most maxResults.
-          unread = unread.filter((m) => m.labelIds.includes('CATEGORY_PRIMARY')).reverse().slice(0, maxResults);
-        }
         return { data: { messages: unread.map((m) => ({ id: m.id, threadId: m.threadId })) } };
       }),
       get: vi.fn(async ({ id }) => {

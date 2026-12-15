@@ -52,6 +52,18 @@ describe('POST /api/scan', () => {
     expect(JSON.stringify(await res.json())).not.toContain('secret details');
   });
 
+  it('refuses in demo mode before reading the session or touching the mailbox', async () => {
+    vi.stubEnv('DEMO_MODE', '1');
+    try {
+      const res = await POST();
+      expect(res.status).toBe(403);
+      expect(mocks.getUserId).not.toHaveBeenCalled();
+      expect(mocks.runScanBatch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('stays inside the Vercel Hobby limit of 300 s', () => {
     expect(maxDuration).toBeLessThanOrEqual(300);
   });

@@ -1,8 +1,8 @@
 /**
  * One "Scan & draft" call for one account (the dashboard button): the same
- * per-account sync the worker runs (`syncTenant`), listing the newest unread
- * Primary-tab mail and handling a small batch of it, so a single call stays
- * well inside a serverless function's time limit. The page calls again until
+ * per-account sync the worker runs (`syncTenant`), listing recent inbox mail
+ * (the last 14 days, newest first, not yet processed) and handling a small
+ * batch of it, so a single call stays well inside a serverless function's time limit. The page calls again until
  * `done` or the allowance is used up.
  *
  * It takes the dashboard's own services instead of the worker's, so no second
@@ -43,7 +43,7 @@ export async function runScanBatch(userId, services, options = {}) {
     checkClient,
     messageDeps: () => ({ cabinet, gemini: ai, models: config.ai.models }),
     enforceAllowance: Boolean(config.allowance?.enforce),
-    primaryScan: { batchSize: options.batchSize ?? SCAN_BATCH_SIZE },
+    recentScan: { batchSize: options.batchSize ?? SCAN_BATCH_SIZE },
     budgetMs: options.budgetMs ?? SCAN_BUDGET_MS,
     leaseSeconds: options.leaseSeconds ?? SCAN_LEASE_SECONDS,
     ...(options.log ? { log: options.log } : {}),

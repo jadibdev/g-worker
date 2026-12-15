@@ -85,20 +85,34 @@ async function scanUnreadInbox(gmail, limit) {
   return { ids, historyId: profile.data.historyId };
 }
 
-/** Gmail's Primary tab, unread, newest first. The button's scan never touches promotions or social mail. */
-export const PRIMARY_SCAN_QUERY = 'is:unread category:primary label:INBOX -label:SENT -label:DRAFT';
-/** How many of the newest matching messages one button call looks at. */
-export const PRIMARY_SCAN_WINDOW = 50;
+/**
+ * The "Scan & draft" listing: inbox mail from the last 14 days, read or unread,
+ * without Promotions and Social. Excluding categories (rather than requiring
+ * `category:primary`) works whether the account's inbox tabs are on or off.
+ */
+export const RECENT_SCAN_QUERY = 'in:inbox newer_than:14d -category:promotions -category:social';
+/** Unprocessed messages one button call considers, newest first. */
+export const RECENT_SCAN_WANTED = 50;
+const RECENT_SCAN_PAGE_SIZE = 100;
+/** Most list pages one call reads, however many messages are already processed. */
+const RECENT_SCAN_MAX_PAGES = 10;
 
 /**
- * The "Scan & draft" listing: the newest unread Primary-tab messages. It stores
- * no `historyId`, so it never interferes with the background sync's position.
- * Messages that finish processing lose UNREAD, so the next call lists the next ones.
+ * Newest first, skipping messages already processed, so the scan doesn't depend
+ * on the UNREAD flag to move on. It stores no `historyId`, so it never
+ * interferes with the background sync's position.
  */
-async function scanPrimary(gmail, limit) {
-  const res = await gmail.users.messages.list({ userId: 'me', q: PRIMARY_SCAN_QUERY, maxResults: limit });
-  // messages.list is newest first; return oldest first like the other listings.
-  return { ids: (res.data.messages || []).map((m) => m.id).reverse(), historyId: undefined };
+async function scanRecent(gmail, processed, wanted) {
+  const ids = [];
+  let pageToken;
+  for (let page = 0; page < RECENT_SCAN_MAX_PAGES && ids.length < wanted; page++) {
+    const res = await gmail.users.messages.list({ userId: 'me', q: RECENT_SCAN_QUERY, maxResults: RECENT_SCAN_PAGE_SIZE, pageToken });
+    for (const m of res.data.messages || []) if (!processed.has(m.id)) ids.push(m.id);
+    pageToken = res.data.nextPageToken;
+    if (!pageToken) break;
+  }
+  // Newest first from Gmail; return oldest first like the other listings.
+  return { ids: ids.slice(0, wanted).reverse(), historyId: undefined };
 }
 
 /**
@@ -110,7 +124,7 @@ async function scanPrimary(gmail, limit) {
  * @param {(gmail, store, userId, client) => Promise<void>} deps.reconcileDrafts
  * @param {(client: object) => { ok: boolean, reason?: string }} deps.checkClient  per-tenant gate (the worker toggle)
  * @param {(gmail: object) => object} [deps.messageDeps]     extra deps passed to processEmail
- * @param {{ batchSize?: number, window?: number }} [deps.primaryScan]  list the newest unread Primary-tab mail instead of following history, and handle at most `batchSize` emails
+ * @param {{ batchSize?: number, wanted?: number }} [deps.recentScan]  list the last 14 days of inbox mail (newest first, not yet processed) instead of following history, and handle at most `batchSize` emails
  * @param {boolean} [deps.enforceAllowance]  hosted: stop once the account's email allowance is used
  * @param {() => boolean} [deps.shouldStop]                   true once shutdown has begun
  * @param {(client: object, gmail: object) => void} [deps.onClientLoaded]  e.g. stuck-scan recovery
@@ -148,7 +162,7 @@ async function syncClaimedTenant(userId, deps, started) {
     shouldStop = () => false,
     onClientLoaded,
     enforceAllowance = false,
-    primaryScan,
+    recentScan,
     now = Date.now,
     log = console,
   } = deps;
@@ -172,11 +186,12 @@ async function syncClaimedTenant(userId, deps, started) {
   };
   onClientLoaded?.(client, gmail);
 
+  const alreadyProcessed = new Set(client.processedMessageIds || []);
   let listing = null;
   let mode = 'history';
-  if (primaryScan) {
-    mode = 'primary';
-    listing = await scanPrimary(gmail, primaryScan.window ?? PRIMARY_SCAN_WINDOW);
+  if (recentScan) {
+    mode = 'recent';
+    listing = await scanRecent(gmail, alreadyProcessed, recentScan.wanted ?? RECENT_SCAN_WANTED);
   } else if (client.historyId) {
     try {
       listing = await listHistory(gmail, client.historyId);
@@ -193,8 +208,7 @@ async function syncClaimedTenant(userId, deps, started) {
   // Newest first: when a thread has several new messages, the latest one gets
   // the draft and the older ones in that thread are skipped this pass.
   const ids = [...listing.ids].reverse();
-  const batchSize = primaryScan?.batchSize ?? Infinity;
-  const alreadyProcessed = new Set(client.processedMessageIds || []);
+  const batchSize = recentScan?.batchSize ?? Infinity;
   const threadsHandled = new Set();
   const counts = { processed: 0, skipped: 0, failed: 0, deferred: 0 };
   let settled = true;
