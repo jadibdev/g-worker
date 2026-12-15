@@ -154,13 +154,6 @@ async function syncClaimedTenant(userId, deps, started) {
   };
   onClientLoaded?.(client, gmail);
 
-  // Allowance already used up: no Gmail listing and no AI call. Drafts already
-  // written still get reconciled (a sent draft is just recorded).
-  if (enforceAllowance && Number(client.emailsUsed ?? 0) >= Number(client.emailAllowance ?? 0)) {
-    await reconcileQuietly();
-    return { userId, status: 'allowance_exhausted' };
-  }
-
   let listing = null;
   let mode = 'history';
   if (client.historyId) {

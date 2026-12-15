@@ -223,21 +223,21 @@ describe('syncTenant (spec §6.2)', () => {
       expect(await used()).toBe(2);
     });
 
-    it('at the limit before the pass starts: no Gmail listing and no AI call, but drafts are still reconciled', async () => {
-      await store.saveClient(USER, { emailAllowance: 1 });
-      deliverN(2);
+    it('at the limit: new email gets no model call, drafts are still reconciled, and a counted email that failed can be retried', async () => {
+      await store.saveClient(USER, { emailAllowance: 2 });
+      deliverN(3); // m3 is newest
+      ai.triageEmail.mockRejectedValueOnce(new Error('model timeout')); // m3 fails after being counted
       await sync({ enforceAllowance: true });
-      fake.gmail.users.messages.list.mockClear();
-      fake.gmail.users.messages.get.mockClear();
+      expect(await used()).toBe(2); // m3 and m2 counted; m1 is deferred
       ai.triageEmail.mockClear();
       const reconcileDrafts = vi.fn(async () => {});
 
       const result = await sync({ enforceAllowance: true, reconcileDrafts });
 
-      expect(result).toEqual({ userId: USER, status: 'allowance_exhausted' });
-      expect(fake.gmail.users.messages.list).not.toHaveBeenCalled();
-      expect(fake.gmail.users.messages.get).not.toHaveBeenCalled();
-      expect(ai.triageEmail).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ status: 'synced', processed: 1, allowanceExhausted: true });
+      expect(ai.triageEmail).toHaveBeenCalledTimes(1); // the retry of m3 only; m1 is refused before any AI call
+      expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(2); // m2 and the retried m3
+      expect(await used()).toBe(2);
       expect(reconcileDrafts).toHaveBeenCalledTimes(1);
     });
 
@@ -252,19 +252,6 @@ describe('syncTenant (spec §6.2)', () => {
       expect(result).toMatchObject({ processed: 2, allowanceExhausted: false });
       expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(3);
       expect(await used()).toBe(3);
-    });
-
-    it('a failed email that is retried is not counted again', async () => {
-      await store.saveClient(USER, { emailAllowance: 2 });
-      deliverN(2);
-      ai.triageEmail.mockRejectedValueOnce(new Error('model timeout'));
-
-      await sync({ enforceAllowance: true });
-      expect(await used()).toBe(2);
-      await sync({ enforceAllowance: true }); // the failed one is retried
-
-      expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(2);
-      expect(await used()).toBe(2);
     });
 
     it('does nothing about the allowance when it is not enforced (self-hosted)', async () => {
