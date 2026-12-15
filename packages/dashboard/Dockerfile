@@ -5,7 +5,7 @@
 #   docker build -f packages/dashboard/Dockerfile -t gworker-web .
 #
 # Next's `output: 'standalone'` traces the server's runtime files, and
-# @g-worker/adk is compiled into the bundle (transpilePackages), so the
+# @g-worker/adk and gmail-worker are compiled into the bundle (transpilePackages), so the
 # runtime stage carries no workspace sources and no dev dependencies.
 
 ARG NODE_IMAGE=node:22.23-alpine3.24
@@ -16,13 +16,18 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/adk/package.json packages/adk/
 COPY packages/dashboard/package.json packages/dashboard/
+COPY agents/gmail-worker/package.json agents/gmail-worker/
+# gmail-worker: the Scan & draft route runs the worker's per-account sync in-process.
+# The root package supplies `dotenv`, which the worker's index.js imports.
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --workspace dashboard --workspace @g-worker/adk --no-audit --no-fund
+    npm ci --workspace dashboard --workspace @g-worker/adk --workspace gmail-worker --include-workspace-root \
+      --no-audit --no-fund
 
 # --- build --------------------------------------------------------------------
 FROM deps AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY packages/adk packages/adk
+COPY agents/gmail-worker agents/gmail-worker
 COPY packages/dashboard packages/dashboard
 # `next build` needs no runtime env: services are built lazily on first request.
 RUN npm run build --workspace dashboard

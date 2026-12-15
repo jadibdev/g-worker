@@ -38,7 +38,7 @@ const { store, cabinet, ai: gemini } = services;
 /**
  * Reconciles pending drafts by checking if they were sent or deleted.
  */
-async function reconcileDrafts(gmail, store, userId, client) {
+export async function reconcileDrafts(gmail, store, userId, client) {
   const pending = client.pendingDrafts || [];
   if (pending.length === 0) return;
 
