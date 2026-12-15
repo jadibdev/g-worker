@@ -71,7 +71,7 @@ export interface DashboardClient {
   businessContext?: BusinessContext;
   tone?: string;
   emailsAnalyzed?: number;
-  /** Hosted trial: emails this account may have processed, and how many it has used. */
+  /** Hosted trial: drafts and Amber cards this account may have, and how many it has used. */
   emailAllowance?: number;
   emailsUsed?: number;
   /** True only where the server enforces the allowance (hosted); self-hosted leaves it off. */

@@ -207,44 +207,97 @@ describe('syncTenant (spec §6.2)', () => {
     expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(3);
   });
 
-  describe('email allowance (hosted)', () => {
-    const used = async () => (await store.getClientMeta(USER)).emailsUsed;
+  describe('email allowance (hosted): only a draft or an Amber card uses a slot', () => {
+    const meta = async () => store.getClientMeta(USER);
+    const used = async () => (await meta()).emailsUsed;
     const deliverN = (n) => Array.from({ length: n }, (_, i) => fake.deliver({ id: `m${i + 1}` }));
+    const triageSays = (byId) =>
+      ai.triageEmail.mockImplementation(async (prompt) => {
+        const id = /Subject (m\d+)/.exec(prompt)?.[1];
+        return { category: 'LEAD', isActionable: true, priority: 'HIGH', senderIntent: 'quote', ...(byId[id] ?? {}) };
+      });
 
-    it('stops at the allowance: no more email processed, no more AI calls, history stays put', async () => {
+    it('stops at the allowance: no more email processed, no more model calls, history stays put', async () => {
       await store.saveClient(USER, { emailAllowance: 2 });
       deliverN(4);
 
       const result = await sync({ enforceAllowance: true });
 
       expect(result).toMatchObject({ status: 'synced', processed: 2, deferred: 2, allowanceExhausted: true, historyAdvanced: false });
-      expect(ai.triageEmail).toHaveBeenCalledTimes(2);
+      expect(ai.triageEmail).toHaveBeenCalledTimes(2); // the third is refused before its triage call
       expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(2);
       expect(await used()).toBe(2);
     });
 
-    it('at the limit: new email gets no model call, drafts are still reconciled, and a counted email that failed can be retried', async () => {
-      await store.saveClient(USER, { emailAllowance: 2 });
-      deliverN(3); // m3 is newest
-      ai.triageEmail.mockRejectedValueOnce(new Error('model timeout')); // m3 fails after being counted
-      await sync({ enforceAllowance: true });
-      expect(await used()).toBe(2); // m3 and m2 counted; m1 is deferred
-      ai.triageEmail.mockClear();
-      const reconcileDrafts = vi.fn(async () => {});
+    it('emails that need no reply, and self-sent mail, use no slot', async () => {
+      await store.saveClient(USER, { emailAllowance: 1 });
+      deliverN(3);
+      fake.deliver({ id: 'self', from: 'Me <owner@example.com>' });
+      triageSays({ m3: { isActionable: false }, m2: { isActionable: false } });
 
-      const result = await sync({ enforceAllowance: true, reconcileDrafts });
+      const result = await sync({ enforceAllowance: true });
 
-      expect(result).toMatchObject({ status: 'synced', processed: 1, allowanceExhausted: true });
-      expect(ai.triageEmail).toHaveBeenCalledTimes(1); // the retry of m3 only; m1 is refused before any AI call
-      expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(2); // m2 and the retried m3
-      expect(await used()).toBe(2);
-      expect(reconcileDrafts).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ processed: 4, allowanceExhausted: false });
+      expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(1); // m1 only
+      expect(ai.draftEmailWithContext).toHaveBeenCalledTimes(1);
+      expect(await meta()).toMatchObject({ emailsUsed: 1, emailsTriaged: 3 }); // self-sent never reached triage
     });
 
-    it('resumes with the deferred email once the allowance is raised, counting each email once', async () => {
+    it('an Amber card uses a slot', async () => {
+      ai.draftEmailWithContext.mockResolvedValue({
+        category: 'LEAD', isActionable: true, priority: 'HIGH', confidenceLevel: 'LOW', requirementsMet: false,
+        draftResponse: '', missingContext: 'Need your rates.', attachment_uuids: [], isTransient: false,
+      });
+      deliverN(1);
+
+      await sync({ enforceAllowance: true });
+
+      expect(fake.gmail.users.drafts.create).not.toHaveBeenCalled();
+      expect(await used()).toBe(1);
+    });
+
+    it('a newsletter that triage called actionable gets its slot back', async () => {
+      deliverN(1);
+      triageSays({ m1: { category: 'NEWSLETTER' } });
+
+      await sync({ enforceAllowance: true });
+
+      expect(fake.gmail.users.drafts.create).not.toHaveBeenCalled();
+      expect(await used()).toBe(0);
+    });
+
+    it('a failed attempt gives its slot back; the retry takes it again, once', async () => {
+      await store.saveClient(USER, { emailAllowance: 1 });
+      deliverN(1);
+      ai.draftEmailWithContext.mockRejectedValueOnce(new Error('model timeout'));
+
+      const first = await sync({ enforceAllowance: true });
+      expect(first).toMatchObject({ failed: 1, processed: 0 });
+      expect(await used()).toBe(0);
+
+      const second = await sync({ enforceAllowance: true });
+      expect(second).toMatchObject({ processed: 1, failed: 0 });
+      expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(1);
+      expect(await meta()).toMatchObject({ emailsUsed: 1, emailsTriaged: 1 }); // triage counted once across both attempts
+    });
+
+    it('the triage backstop stops triage even when no slot is used', async () => {
+      await store.saveClient(USER, { triageLimit: 2 });
+      deliverN(4);
+      triageSays({ m1: { isActionable: false }, m2: { isActionable: false }, m3: { isActionable: false }, m4: { isActionable: false } });
+
+      const result = await sync({ enforceAllowance: true });
+
+      expect(result).toMatchObject({ processed: 2, deferred: 2, allowanceExhausted: true });
+      expect(ai.triageEmail).toHaveBeenCalledTimes(2);
+      expect(await meta()).toMatchObject({ emailsTriaged: 2, emailsUsed: 0 });
+    });
+
+    it('resumes with the waiting emails once the allowance is raised, without a lost retry', async () => {
       await store.saveClient(USER, { emailAllowance: 1 });
       deliverN(3);
       await sync({ enforceAllowance: true });
+      await sync({ enforceAllowance: true }); // refused again: still waiting
       await store.saveClient(USER, { emailAllowance: 3 });
 
       const result = await sync({ enforceAllowance: true });
@@ -254,14 +307,29 @@ describe('syncTenant (spec §6.2)', () => {
       expect(await used()).toBe(3);
     });
 
-    it('does nothing about the allowance when it is not enforced (self-hosted)', async () => {
+    it('two concurrent passes cannot take more slots than the allowance', async () => {
       await store.saveClient(USER, { emailAllowance: 1 });
+      deliverN(2);
+      const client = await store.getClientFull(USER);
+      const emails = await Promise.all(['m1', 'm2'].map(async (id) => (await fake.gmail.users.messages.get({ userId: 'me', id })).data));
+      const run = (email) =>
+        processEmail(email, { ...client }, { gmail: fake.gmail, store, gemini: ai, cabinet: {}, models: {}, enforceAllowance: true });
+
+      const results = await Promise.all(emails.map(run));
+
+      expect(results.map((r) => r?.status).sort()).toEqual(['allowance_exhausted', 'completed']);
+      expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(1);
+      expect(await used()).toBe(1);
+    });
+
+    it('does nothing about the allowance when it is not enforced (self-hosted)', async () => {
+      await store.saveClient(USER, { emailAllowance: 1, triageLimit: 1 });
       deliverN(3);
 
       const result = await sync();
 
       expect(result).toMatchObject({ processed: 3, allowanceExhausted: false });
-      expect(await used()).toBe(0);
+      expect(await meta()).toMatchObject({ emailsUsed: 0, emailsTriaged: 0 });
     });
   });
 });

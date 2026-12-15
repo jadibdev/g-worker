@@ -42,7 +42,8 @@ interface LockRow {
   retryCount: number;
   gmailDraftId: string | null;
   lastError: string | null;
-  allowanceCounted?: boolean;
+  triageCounted?: boolean;
+  slotHeld?: boolean;
 }
 
 interface Tenant {
@@ -140,6 +141,8 @@ export class MemoryStore implements TransitionalStore {
           emailsAnalyzed: 0,
           emailAllowance: 15,
           emailsUsed: 0,
+          triageLimit: 50,
+          emailsTriaged: 0,
           createdAt: now,
           extra: {},
         },
@@ -239,27 +242,20 @@ export class MemoryStore implements TransitionalStore {
     messageId: string,
     options: number | MessageLockOptions = {},
   ): Promise<MessageLock> {
-    const { leaseMs = DEFAULT_MESSAGE_LEASE_MS, chargeAllowance = false }: MessageLockOptions =
+    const { leaseMs = DEFAULT_MESSAGE_LEASE_MS, enforceAllowance = false }: MessageLockOptions =
       typeof options === 'number' ? { leaseMs: options } : options;
     // Synchronous from here on, so it is atomic within this process.
     const tenant = this.#requireTenant(userId);
     const now = Date.now();
     const lock = tenant.locks.get(messageId);
 
-    // Same rule as PgStore: a message not yet counted needs allowance left, or
-    // nothing changes at all.
-    if (chargeAllowance && !lock?.allowanceCounted) {
-      const takeable =
-        !lock ||
-        (lock.retryCount < MAX_MESSAGE_RETRIES &&
-          (lock.status === 'failed' || (lock.status === 'processing' && lock.leaseExpiresAt < now)));
-      if (takeable) {
-        if (Number(tenant.row.emailsUsed ?? 0) >= Number(tenant.row.emailAllowance ?? 15)) {
-          return { acquired: false, existingDraftId: null, retryCount: 0, allowanceExhausted: true };
-        }
-        tenant.row.emailsUsed = Number(tenant.row.emailsUsed ?? 0) + 1;
-        tenant.row.updatedAt = new Date();
-        if (lock) lock.allowanceCounted = true;
+    // Same early check as PgStore: no model call is worth starting when the
+    // reservation would refuse it.
+    if (enforceAllowance) {
+      const slotsUsedUp = Number(tenant.row.emailsUsed ?? 0) >= Number(tenant.row.emailAllowance ?? 15);
+      const triageUsedUp = Number(tenant.row.emailsTriaged ?? 0) >= Number(tenant.row.triageLimit ?? 50);
+      if ((slotsUsedUp && !lock?.slotHeld) || (triageUsedUp && !lock?.triageCounted)) {
+        return { acquired: false, existingDraftId: null, retryCount: 0, allowanceExhausted: true };
       }
     }
 
@@ -270,7 +266,6 @@ export class MemoryStore implements TransitionalStore {
         retryCount: 0,
         gmailDraftId: null,
         lastError: null,
-        allowanceCounted: chargeAllowance,
       });
       return { acquired: true, existingDraftId: null, retryCount: 0 };
     }
@@ -298,14 +293,50 @@ export class MemoryStore implements TransitionalStore {
     outcome: MessageLockOutcome = 'completed',
     error?: string,
   ): Promise<void> {
-    if (outcome !== 'completed' && outcome !== 'failed') {
+    if (outcome !== 'completed' && outcome !== 'failed' && outcome !== 'released') {
       throw new Error(`finalizeMessageLock: invalid outcome ${String(outcome)}`);
     }
     const lock = this.#tenant(userId)?.locks.get(messageId);
     if (!lock) return;
-    lock.status = outcome;
+    lock.status = outcome === 'completed' ? 'completed' : 'failed';
     lock.lastError = outcome === 'failed' ? (error ?? null) : null;
+    if (outcome === 'released') lock.retryCount = Math.max(lock.retryCount - 1, 0);
     lock.leaseExpiresAt = Date.now();
+  }
+
+  // --- hosted allowance ---
+
+  /** Counts or reserves once per message; false when the account's limit refuses. Atomic: synchronous. */
+  #chargeOnce(kind: 'triage' | 'slot', userId: string, messageId: string): boolean {
+    const tenant = this.#requireTenant(userId);
+    const lock = tenant.locks.get(messageId);
+    if (!lock) throw new Error(`MemoryStore: no lock for message ${messageId}`);
+    const flag = kind === 'triage' ? 'triageCounted' : 'slotHeld';
+    if (lock[flag]) return true;
+    const counter = kind === 'triage' ? 'emailsTriaged' : 'emailsUsed';
+    const limit = kind === 'triage' ? Number(tenant.row.triageLimit ?? 50) : Number(tenant.row.emailAllowance ?? 15);
+    if (Number(tenant.row[counter] ?? 0) >= limit) return false;
+    tenant.row[counter] = Number(tenant.row[counter] ?? 0) + 1;
+    tenant.row.updatedAt = new Date();
+    lock[flag] = true;
+    return true;
+  }
+
+  async chargeTriage(userId: string, messageId: string): Promise<boolean> {
+    return this.#chargeOnce('triage', userId, messageId);
+  }
+
+  async reserveWorkSlot(userId: string, messageId: string): Promise<boolean> {
+    return this.#chargeOnce('slot', userId, messageId);
+  }
+
+  async releaseWorkSlot(userId: string, messageId: string): Promise<void> {
+    const tenant = this.#tenant(userId);
+    const lock = tenant?.locks.get(messageId);
+    if (!tenant || !lock?.slotHeld) return;
+    lock.slotHeld = false;
+    tenant.row.emailsUsed = Math.max(Number(tenant.row.emailsUsed ?? 0) - 1, 0);
+    tenant.row.updatedAt = new Date();
   }
 
   // --- drafts ---

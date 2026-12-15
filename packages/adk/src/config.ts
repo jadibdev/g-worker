@@ -96,7 +96,7 @@ const envSchema = z.object({
   WEBHOOK_AUDIENCE: optionalString,
 
   // --- Hosted trial ---
-  /** Off by default (self-hosted). On: each account may process `clients.email_allowance` emails in total. */
+  /** Off by default (self-hosted). On: each account gets `clients.email_allowance` emails that end in a draft or an Amber card, and at most `clients.triage_limit` triaged emails. */
   ENFORCE_EMAIL_ALLOWANCE: z
     .enum(['1', '0', 'true', 'false'], { error: 'must be 1, 0, true or false' })
     .default('0')
@@ -144,7 +144,7 @@ export interface AppConfig {
     webhookAudience?: string;
   };
   worker: { apiKey?: string; url?: string };
-  /** `enforce`: stop processing new email for an account once its allowance is used. */
+  /** `enforce`: stop processing new email for an account once its allowance or triage backstop is used. */
   allowance: { enforce: boolean };
 }
 

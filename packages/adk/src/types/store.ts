@@ -92,8 +92,8 @@ export interface MessageLock {
   existingDraftId: string | null;
   retryCount: number;
   /**
-   * Only with `{ chargeAllowance: true }`: the account has used its whole
-   * allowance, so nothing was leased or counted (`acquired` is false).
+   * Only with `{ enforceAllowance: true }`: the account's work allowance or
+   * triage backstop is used up, so nothing was leased (`acquired` is false).
    */
   allowanceExhausted?: boolean;
 }
@@ -102,15 +102,21 @@ export interface MessageLockOptions {
   /** Lease length in ms (default 5 minutes). */
   leaseMs?: number;
   /**
-   * Count this message against the account's allowance, in the same atomic step
-   * as taking the lease. A message is counted once: a reclaimed message that
-   * was already counted costs nothing. When the allowance is used up the lease
-   * is not taken and `allowanceExhausted` is true.
+   * Hosted allowance: refuse the lease, before any model call, when the account
+   * has no work slot left (unless this message already holds one) or has used
+   * its triage backstop (unless this message was already counted).
+   * `allowanceExhausted` is true then. The counting itself is `chargeTriage`
+   * and `reserveWorkSlot`, called as the pipeline reaches each model call.
    */
-  chargeAllowance?: boolean;
+  enforceAllowance?: boolean;
 }
 
-export type MessageLockOutcome = 'completed' | 'failed';
+/**
+ * `released`: the attempt was refused by the allowance after taking the lease.
+ * Like `failed`, but it gives back the retry the attempt used, so a message
+ * that waits for allowance never runs out of retries.
+ */
+export type MessageLockOutcome = 'completed' | 'failed' | 'released';
 
 /** Counters kept on the client row. Anything else is rejected. */
 export type AnalyticsField = 'draftsCreated' | 'draftsSent' | 'emailsAnalyzed';
@@ -158,6 +164,24 @@ export interface Store {
     outcome?: MessageLockOutcome,
     error?: string,
   ): Promise<void>;
+
+  // --- hosted allowance (only called when `ENFORCE_EMAIL_ALLOWANCE` is on) ---
+  /**
+   * Counts the message against the triage backstop, once per message, just
+   * before its triage call. False (nothing counted) when the account has
+   * triaged `triageLimit` emails: make no model call.
+   */
+  chargeTriage(userId: string, messageId: string): Promise<boolean>;
+  /**
+   * Reserves one of the account's `emailAllowance` work slots for the message,
+   * once per message and atomically, so concurrent callers can't take more
+   * than the allowance. Call it after triage says the email needs a reply and
+   * before the draft model call. False when none is left: make no model call.
+   * The slot stays held for a draft or an Amber card.
+   */
+  reserveWorkSlot(userId: string, messageId: string): Promise<boolean>;
+  /** Gives the message's slot back (no draft, no Amber card, or the attempt failed). Does nothing if it holds none. */
+  releaseWorkSlot(userId: string, messageId: string): Promise<void>;
 
   // --- drafts ---
   addPendingDraft(userId: string, draft: PendingDraft): Promise<void>;

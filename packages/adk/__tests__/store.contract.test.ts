@@ -510,66 +510,116 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
     });
   });
 
-  describe('email allowance (chargeAllowance)', () => {
+  describe('email allowance (hosted)', () => {
     const user = 'a@x.com';
-    const charge = { chargeAllowance: true };
-    beforeEach(() => store.saveClient(user, { email: user, emailAllowance: 2 }));
-    const used = async () => (await store.getClientMeta(user))!.emailsUsed;
+    const enforce = { enforceAllowance: true };
+    beforeEach(() => store.saveClient(user, { email: user, emailAllowance: 2, triageLimit: 3 }));
+    const meta = async () => (await store.getClientMeta(user))!;
+    /** Leases a message and runs it to the point it holds a slot. */
+    const work = async (id: string) => {
+      expect((await store.acquireMessageLock(user, id, enforce)).acquired).toBe(true);
+      expect(await store.chargeTriage(user, id)).toBe(true);
+      return store.reserveWorkSlot(user, id);
+    };
 
-    it('defaults to 15 and counts nothing unless asked', async () => {
+    it('defaults to 15 slots and a triage backstop of 50, with nothing counted', async () => {
       await store.saveClient('b@x.com', { email: 'b@x.com' });
-      expect((await store.getClientMeta('b@x.com'))!.emailAllowance).toBe(15);
-      await store.acquireMessageLock('b@x.com', 'm1');
-      expect((await store.getClientMeta('b@x.com'))!.emailsUsed).toBe(0);
+      expect(await store.getClientMeta('b@x.com')).toMatchObject({ emailAllowance: 15, triageLimit: 50, emailsUsed: 0, emailsTriaged: 0 });
     });
 
-    it('counts each message once and refuses the one past the allowance', async () => {
-      expect((await store.acquireMessageLock(user, 'm1', charge)).acquired).toBe(true);
-      expect((await store.acquireMessageLock(user, 'm2', charge)).acquired).toBe(true);
-      expect(await used()).toBe(2);
-      expect(await store.acquireMessageLock(user, 'm3', charge)).toMatchObject({ acquired: false, allowanceExhausted: true });
-      expect(await used()).toBe(2);
+    it('counts a message once in each counter, however often it is asked', async () => {
+      await store.acquireMessageLock(user, 'm1', enforce);
+      expect(await store.chargeTriage(user, 'm1')).toBe(true);
+      expect(await store.chargeTriage(user, 'm1')).toBe(true);
+      expect(await store.reserveWorkSlot(user, 'm1')).toBe(true);
+      expect(await store.reserveWorkSlot(user, 'm1')).toBe(true);
+      expect(await meta()).toMatchObject({ emailsTriaged: 1, emailsUsed: 1 });
     });
 
-    it('leaves no lease behind when refused, so the message is still new later', async () => {
-      await store.acquireMessageLock(user, 'm1', charge);
-      await store.acquireMessageLock(user, 'm2', charge);
-      await store.acquireMessageLock(user, 'm3', charge);
-      await store.saveClient(user, { emailAllowance: 3 });
-      expect(await store.acquireMessageLock(user, 'm3', charge)).toEqual({ acquired: true, existingDraftId: null, retryCount: 0 });
-      expect(await used()).toBe(3);
-    });
-
-    it('does not count a retry of a message that was already counted', async () => {
-      await store.acquireMessageLock(user, 'm1', charge);
-      await store.acquireMessageLock(user, 'm2', charge);
-      await store.finalizeMessageLock(user, 'm1', 'failed', 'x');
-      expect(await store.acquireMessageLock(user, 'm1', charge)).toMatchObject({ acquired: true, retryCount: 1 });
-      expect(await used()).toBe(2);
-    });
-
-    it('a refused reclaim leaves the failed message untouched (no retry used up)', async () => {
-      await store.acquireMessageLock(user, 'm1', charge);
-      await store.acquireMessageLock(user, 'm2', charge);
-      // m3 got its lease before the allowance was enforced, then failed: it was never counted.
+    it('refuses the slot past the allowance and counts nothing for the refused message', async () => {
+      expect(await work('m1')).toBe(true);
+      expect(await work('m2')).toBe(true);
       await store.acquireMessageLock(user, 'm3');
-      await store.finalizeMessageLock(user, 'm3', 'failed', 'x');
-      expect(await store.acquireMessageLock(user, 'm3', charge)).toMatchObject({ allowanceExhausted: true });
-      await store.saveClient(user, { emailAllowance: 5 });
-      expect(await store.acquireMessageLock(user, 'm3', charge)).toMatchObject({ acquired: true, retryCount: 1 });
+      expect(await store.reserveWorkSlot(user, 'm3')).toBe(false);
+      expect((await meta()).emailsUsed).toBe(2);
+      await store.saveClient(user, { emailAllowance: 3 });
+      expect(await store.reserveWorkSlot(user, 'm3')).toBe(true); // the refusal left no flag behind
+      expect((await meta()).emailsUsed).toBe(3);
     });
 
-    it('counts exactly the allowance under concurrency', async () => {
-      const results = await Promise.all(Array.from({ length: 8 }, (_, i) => store.acquireMessageLock(user, `r${i}`, charge)));
-      expect(results.filter((r) => r.acquired)).toHaveLength(2);
-      expect(results.filter((r) => r.allowanceExhausted)).toHaveLength(6);
-      expect(await used()).toBe(2);
+    it('refuses triage past the backstop', async () => {
+      for (const id of ['m1', 'm2', 'm3']) {
+        await store.acquireMessageLock(user, id);
+        expect(await store.chargeTriage(user, id)).toBe(true);
+      }
+      await store.acquireMessageLock(user, 'm4');
+      expect(await store.chargeTriage(user, 'm4')).toBe(false);
+      expect((await meta()).emailsTriaged).toBe(3);
     });
 
-    it('a message that is already leased is not counted twice', async () => {
-      await store.acquireMessageLock(user, 'm1', charge);
-      expect(await store.acquireMessageLock(user, 'm1', charge)).toMatchObject({ acquired: false });
-      expect(await used()).toBe(1);
+    it('releasing a slot gives it back, once', async () => {
+      await work('m1');
+      await store.releaseWorkSlot(user, 'm1');
+      await store.releaseWorkSlot(user, 'm1');
+      expect((await meta()).emailsUsed).toBe(0);
+      expect(await store.reserveWorkSlot(user, 'm1')).toBe(true);
+      expect((await meta()).emailsUsed).toBe(1);
+    });
+
+    it('never goes over the allowance or the backstop under concurrency', async () => {
+      await store.saveClient(user, { triageLimit: 5 });
+      const ids = Array.from({ length: 8 }, (_, i) => `r${i}`);
+      for (const id of ids) await store.acquireMessageLock(user, id);
+      const triage = await Promise.all(ids.map((id) => store.chargeTriage(user, id)));
+      expect(triage.filter(Boolean)).toHaveLength(5);
+      const slots = await Promise.all(ids.map((id) => store.reserveWorkSlot(user, id)));
+      expect(slots.filter(Boolean)).toHaveLength(2);
+      expect(await meta()).toMatchObject({ emailsTriaged: 5, emailsUsed: 2 });
+    });
+
+    it('refuses the lease up front once no slot is left, so no model call starts', async () => {
+      await work('m1');
+      await work('m2');
+      expect(await store.acquireMessageLock(user, 'm3', enforce)).toEqual({
+        acquired: false,
+        existingDraftId: null,
+        retryCount: 0,
+        allowanceExhausted: true,
+      });
+      // Nothing was leased: without enforcement the message is still brand new.
+      expect(await store.acquireMessageLock(user, 'm3')).toEqual({ acquired: true, existingDraftId: null, retryCount: 0 });
+    });
+
+    it('refuses the lease up front once the backstop is used, except for a message already counted in it', async () => {
+      for (const id of ['m1', 'm2', 'm3']) {
+        await store.acquireMessageLock(user, id);
+        await store.chargeTriage(user, id);
+      }
+      await store.finalizeMessageLock(user, 'm1', 'failed', 'x');
+      expect(await store.acquireMessageLock(user, 'm1', enforce)).toMatchObject({ acquired: true, retryCount: 1 });
+      expect(await store.acquireMessageLock(user, 'm9', enforce)).toMatchObject({ acquired: false, allowanceExhausted: true });
+    });
+
+    it('a message that holds a slot can resume at the limit (a crashed attempt)', async () => {
+      await work('m1');
+      await work('m2');
+      await store.finalizeMessageLock(user, 'm1', 'failed', 'crash'); // the slot is still held
+      expect(await store.acquireMessageLock(user, 'm1', enforce)).toMatchObject({ acquired: true, retryCount: 1 });
+      expect((await meta()).emailsUsed).toBe(2);
+    });
+
+    it('`released` gives back the retry the attempt used, so waiting never runs a message out of retries', async () => {
+      for (let i = 0; i < 6; i++) {
+        expect(await store.acquireMessageLock(user, 'm1')).toMatchObject({ acquired: true });
+        await store.finalizeMessageLock(user, 'm1', 'released');
+      }
+      expect(await store.acquireMessageLock(user, 'm1')).toMatchObject({ acquired: true, retryCount: 1 });
+    });
+
+    it('saveClient cannot overwrite the counters', async () => {
+      await work('m1');
+      await store.saveClient(user, { emailsUsed: 0, emailsTriaged: 0 } as never);
+      expect(await meta()).toMatchObject({ emailsUsed: 1, emailsTriaged: 1 });
     });
   });
 

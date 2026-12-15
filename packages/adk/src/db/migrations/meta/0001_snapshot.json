@@ -1,5 +1,5 @@
 {
-  "id": "7a7cada8-e853-422d-8389-03d0fc494d69",
+  "id": "8610d8f3-5041-4364-924e-a5a474e0d563",
   "prevId": "0682e0c9-aea5-4e57-882d-c89b8bf1f698",
   "version": "7",
   "dialect": "postgresql",
@@ -503,6 +503,20 @@
           "notNull": true,
           "default": 0
         },
+        "triage_limit": {
+          "name": "triage_limit",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 50
+        },
+        "emails_triaged": {
+          "name": "emails_triaged",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "scan_status": {
           "name": "scan_status",
           "type": "text",
@@ -809,8 +823,15 @@
           "primaryKey": false,
           "notNull": false
         },
-        "allowance_counted": {
-          "name": "allowance_counted",
+        "triage_counted": {
+          "name": "triage_counted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "slot_held": {
+          "name": "slot_held",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

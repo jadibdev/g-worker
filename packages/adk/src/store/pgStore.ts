@@ -42,7 +42,8 @@ import {
 /** Postgres.js client or transaction: both run tagged-template queries. */
 type Sql = DbHandle['sql'];
 
-class AllowanceExhausted extends Error {}
+/** Thrown inside a transaction to roll it back when the account's limit refuses. */
+class LimitReached extends Error {}
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Exec = Db | Tx;
@@ -257,43 +258,98 @@ export class PgStore implements TransitionalStore {
     messageId: string,
     options: number | MessageLockOptions = {},
   ): Promise<MessageLock> {
-    const { leaseMs = DEFAULT_MESSAGE_LEASE_MS, chargeAllowance = false }: MessageLockOptions =
+    const { leaseMs = DEFAULT_MESSAGE_LEASE_MS, enforceAllowance = false }: MessageLockOptions =
       typeof options === 'number' ? { leaseMs: options } : options;
-    if (!chargeAllowance) return this.#takeLease(this.#sql, userId, messageId, leaseMs);
+    if (enforceAllowance && (await this.#allowanceUsedUp(userId, messageId))) {
+      return { acquired: false, existingDraftId: null, retryCount: 0, allowanceExhausted: true };
+    }
+    return this.#takeLease(userId, messageId, leaseMs);
+  }
 
-    // Lease and charge commit together: when the allowance is used up, the
-    // lease (a fresh row, or a reclaim that bumped retry_count) is rolled back,
-    // so the message stays exactly as it was and costs nothing.
+  /**
+   * An early check that costs no model call: no work slot left (and this
+   * message holds none), or the triage backstop is used (and this message is
+   * not yet counted in it). Not the guard: `reserveWorkSlot` and `chargeTriage`
+   * are, atomically. This only stops a pass before it spends a triage call
+   * that the reservation would refuse anyway. An unknown client is not used up
+   * (the lease insert then fails on the foreign key, as without an allowance).
+   */
+  async #allowanceUsedUp(userId: string, messageId: string): Promise<boolean> {
+    const [row] = await this.#sql`
+      SELECT c.emails_used >= c.email_allowance AS slots_used_up,
+             c.emails_triaged >= c.triage_limit AS triage_used_up,
+             coalesce(p.slot_held, false) AS slot_held,
+             coalesce(p.triage_counted, false) AS triage_counted
+      FROM clients c
+      LEFT JOIN processed_messages p ON p.user_id = c.id AND p.message_id = ${messageId}
+      WHERE c.id = ${userId}`;
+    if (!row) return false;
+    return (row.slots_used_up && !row.slot_held) || (row.triage_used_up && !row.triage_counted);
+  }
+
+  /**
+   * Flips the message's flag and, in the same transaction, moves the client's
+   * counter by one if its limit allows. The counter UPDATE takes the client
+   * row lock and re-checks the limit under it, so two concurrent callers
+   * can't both take the last unit. When the limit refuses, the flag flips back.
+   */
+  async #chargeOnce(kind: 'triage' | 'slot', userId: string, messageId: string): Promise<boolean> {
     try {
       return await this.#sql.begin(async (tx) => {
-        const lock = await this.#takeLease(tx as unknown as Sql, userId, messageId, leaseMs);
-        if (lock.acquired && !(await this.#chargeAllowance(tx as unknown as Sql, userId, messageId))) throw new AllowanceExhausted();
-        return lock;
+        const q = tx as unknown as Sql;
+        const flipped =
+          kind === 'triage'
+            ? await q`
+                UPDATE processed_messages SET triage_counted = true
+                WHERE user_id = ${userId} AND message_id = ${messageId} AND NOT triage_counted
+                RETURNING 1`
+            : await q`
+                UPDATE processed_messages SET slot_held = true
+                WHERE user_id = ${userId} AND message_id = ${messageId} AND NOT slot_held
+                RETURNING 1`;
+        if (flipped.length === 0) return true; // already counted (or held) by an earlier attempt
+        const charged =
+          kind === 'triage'
+            ? await q`
+                UPDATE clients SET emails_triaged = emails_triaged + 1, updated_at = now()
+                WHERE id = ${userId} AND emails_triaged < triage_limit
+                RETURNING 1`
+            : await q`
+                UPDATE clients SET emails_used = emails_used + 1, updated_at = now()
+                WHERE id = ${userId} AND emails_used < email_allowance
+                RETURNING 1`;
+        if (charged.length === 0) throw new LimitReached();
+        return true;
       });
     } catch (err) {
-      if (err instanceof AllowanceExhausted) {
-        return { acquired: false, existingDraftId: null, retryCount: 0, allowanceExhausted: true };
-      }
+      if (err instanceof LimitReached) return false; // the transaction rolled the flag back
       throw err;
     }
   }
 
-  /** Counts the message once. False when it is new to the count and the account has no allowance left. */
-  async #chargeAllowance(q: Sql, userId: string, messageId: string): Promise<boolean> {
-    const first = await q`
-      UPDATE processed_messages SET allowance_counted = true
-      WHERE user_id = ${userId} AND message_id = ${messageId} AND NOT allowance_counted
-      RETURNING 1`;
-    if (first.length === 0) return true; // counted by an earlier attempt
-    // The UPDATE takes the client row lock; the WHERE is re-checked under it.
-    const charged = await q`
-      UPDATE clients SET emails_used = emails_used + 1, updated_at = now()
-      WHERE id = ${userId} AND emails_used < email_allowance
-      RETURNING 1`;
-    return charged.length > 0;
+  async chargeTriage(userId: string, messageId: string): Promise<boolean> {
+    return this.#chargeOnce('triage', userId, messageId);
   }
 
-  async #takeLease(q: Sql, userId: string, messageId: string, leaseMs: number): Promise<MessageLock> {
+  async reserveWorkSlot(userId: string, messageId: string): Promise<boolean> {
+    return this.#chargeOnce('slot', userId, messageId);
+  }
+
+  async releaseWorkSlot(userId: string, messageId: string): Promise<void> {
+    await this.#sql.begin(async (tx) => {
+      const q = tx as unknown as Sql;
+      const freed = await q`
+        UPDATE processed_messages SET slot_held = false
+        WHERE user_id = ${userId} AND message_id = ${messageId} AND slot_held
+        RETURNING 1`;
+      if (freed.length > 0) {
+        await q`UPDATE clients SET emails_used = greatest(emails_used - 1, 0), updated_at = now() WHERE id = ${userId}`;
+      }
+    });
+  }
+
+  async #takeLease(userId: string, messageId: string, leaseMs: number): Promise<MessageLock> {
+    const q = this.#sql;
     // Each statement below is atomic on its own. Between them another worker
     // may win; the WHERE clauses re-check under the row lock, so at most one
     // caller gets `acquired: true` for a given state of the row.
@@ -350,14 +406,16 @@ export class PgStore implements TransitionalStore {
     outcome: MessageLockOutcome = 'completed',
     error?: string,
   ): Promise<void> {
-    if (outcome !== 'completed' && outcome !== 'failed') {
+    if (outcome !== 'completed' && outcome !== 'failed' && outcome !== 'released') {
       throw new Error(`finalizeMessageLock: invalid outcome ${String(outcome)}`);
     }
     await this.#db
       .update(t.processedMessages)
       .set({
-        status: outcome,
+        status: outcome === 'completed' ? 'completed' : 'failed',
         lastError: outcome === 'failed' ? (error ?? null) : null,
+        // `released` hands back the retry this attempt used (the next claim adds it again).
+        ...(outcome === 'released' ? { retryCount: sql`greatest(${t.processedMessages.retryCount} - 1, 0)` } : {}),
         processedAt: sql`now()`,
         leaseExpiresAt: sql`now()`,
       })

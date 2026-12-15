@@ -59,8 +59,12 @@ export const clients = pgTable(
     emailsAnalyzed: integer('emails_analyzed').notNull().default(0),
     /** Emails this account may have processed in total. Enforced only when `ENFORCE_EMAIL_ALLOWANCE` is on. */
     emailAllowance: integer('email_allowance').notNull().default(15),
-    /** Emails counted against `emailAllowance`: one per message, the first time it is processed. */
+    /** Emails that ended in real work (a draft or an Amber card), counted once each against `emailAllowance`. */
     emailsUsed: integer('emails_used').notNull().default(0),
+    /** Backstop on model cost: most emails triaged in total, whatever the result. Enforced only with the allowance. */
+    triageLimit: integer('triage_limit').notNull().default(50),
+    /** Emails triaged so far, counted once each against `triageLimit`. */
+    emailsTriaged: integer('emails_triaged').notNull().default(0),
     scanStatus: text('scan_status'),
     scanProgress: integer('scan_progress'),
     scanLockedAt: tstz('scan_locked_at'),
@@ -144,8 +148,10 @@ export const processedMessages = pgTable(
     /** Recorded as soon as Gmail returns the draft (`recordMessageDraftCreated`). */
     gmailDraftId: text('gmail_draft_id'),
     lastError: text('last_error'),
-    /** True once this message has been counted against the account's allowance. */
-    allowanceCounted: boolean('allowance_counted').notNull().default(false),
+    /** True once this message has been counted against the account's triage backstop. */
+    triageCounted: boolean('triage_counted').notNull().default(false),
+    /** True while this message holds one of the account's work slots (`emails_used`). */
+    slotHeld: boolean('slot_held').notNull().default(false),
     processedAt: tstz('processed_at').notNull().defaultNow(),
   },
   (t) => [

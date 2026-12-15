@@ -149,16 +149,17 @@ export async function processEmail(emailData, client, deps = {}) {
   }
 
   // Lease lock (old spec §5.4). A boolean from older test mocks is normalized.
-  // With the hosted allowance on, taking the lease also counts the email
-  // against the account (once per message, in the same atomic step).
+  // With the hosted allowance on, the lease is refused up front (no model call)
+  // when the account has no work slot or triage budget left. The counting
+  // happens later, as the pipeline reaches each model call.
   const rawLock = s.acquireMessageLock
     ? await (deps.enforceAllowance
-        ? s.acquireMessageLock(userId, emailData.id, { chargeAllowance: true })
+        ? s.acquireMessageLock(userId, emailData.id, { enforceAllowance: true })
         : s.acquireMessageLock(userId, emailData.id))
     : { acquired: true, existingDraftId: null, retryCount: 0 };
   const lock = typeof rawLock === 'boolean' ? { acquired: rawLock, existingDraftId: null, retryCount: 0 } : rawLock;
   if (lock.allowanceExhausted) {
-    // Nothing was leased or counted, and no AI call was made.
+    // Nothing was leased, and no model call was made.
     console.log(`⏹️ Stopped (email allowance used up for ${userId})`);
     return { status: 'allowance_exhausted' };
   }
@@ -185,10 +186,25 @@ export async function processEmail(emailData, client, deps = {}) {
   try {
     result = await handleLockedEmail(emailData, client, deps, s, g, lock);
   } catch (err) {
+    // A failed attempt gives its work slot back; the retry reserves it again.
+    if (deps.enforceAllowance) {
+      await s.releaseWorkSlot(userId, emailData.id).catch((releaseErr) =>
+        console.error(`[Allowance] Failed to release the slot of ${emailData.id}:`, releaseErr.message),
+      );
+    }
     await finalizeLock(s, userId, emailData.id, 'failed', err?.message || String(err)).catch((finalizeErr) =>
       console.error(`[Lock] Failed to mark ${emailData.id} as failed:`, finalizeErr.message),
     );
     throw err;
+  }
+
+  if (result?.action === 'allowance_exhausted') {
+    // Refused mid-pipeline (triage backstop or work slots used up). The message
+    // goes back to waiting, with its retry given back, and the pass stops.
+    client.processedMessageIds = client.processedMessageIds.filter((id) => id !== emailData.id);
+    await finalizeLock(s, userId, emailData.id, 'released');
+    console.log(`⏹️ Stopped (email allowance used up for ${userId})`);
+    return { status: 'allowance_exhausted' };
   }
 
   try {
@@ -263,6 +279,11 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
     { sender: from, subject, body: bodyText, hasAttachments: inboundAttachments.length > 0 },
     client
   );
+  // Hosted allowance: triage is counted once per message against the account's
+  // backstop; at the backstop there is no model call.
+  if (deps.enforceAllowance && !(await s.chargeTriage(userId, emailData.id))) {
+    return { action: 'allowance_exhausted', trace: null };
+  }
   const { result: triage, ms: triageMs } = await TraceRecorder.time(() => gem.triageEmail(triagePrompt));
   recorder.triage(triageMs, triage);
 
@@ -270,6 +291,14 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
      console.log(`[Triage] Ignored non-actionable email. Intent: ${triage.senderIntent}`);
      recorder.decision('ignore', 'Triage marked the email as not actionable.');
      return { action: 'ignore', trace: recorder.toJSON() };
+  }
+
+  // Hosted allowance: only an email that ends in a draft or an Amber card uses
+  // one of the account's slots. The slot is reserved here, atomically, before
+  // any draft-side model call (attachment OCR, drafter, judge), so concurrent
+  // passes can't overshoot; it is given back below if no draft or card results.
+  if (deps.enforceAllowance && !(await s.reserveWorkSlot(userId, emailData.id))) {
+    return { action: 'allowance_exhausted', trace: null };
   }
 
   const contextStart = performance.now();
@@ -537,7 +566,8 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
     return { action: 'amber', trace: recorder.toJSON() };
   }
 
-  // IGNORE
+  // IGNORE (after triage said the email is actionable: spam or newsletter): not real work, so no slot.
+  if (deps.enforceAllowance) await s.releaseWorkSlot(userId, emailData.id);
   recorder.decision('ignore', decisionReason);
   console.log(`â­ï¸ Ignored (Non-Actionable/Notification)`);
   return { action: 'ignore', trace: recorder.toJSON() };

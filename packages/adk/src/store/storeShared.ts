@@ -32,7 +32,17 @@ export function assertAnalyticsField(field: string): asserts field is AnalyticsF
  * store, so they are never written. (`refreshToken` and the sub-collections
  * are handled separately.)
  */
-export const CLIENT_READ_ONLY_KEYS = new Set(['id', 'hasRefreshToken', 'createdAt', 'updatedAt', 'isWorkerLive', '_dbError']);
+export const CLIENT_READ_ONLY_KEYS = new Set([
+  'id',
+  'hasRefreshToken',
+  'createdAt',
+  'updatedAt',
+  'isWorkerLive',
+  '_dbError',
+  // Counters the allowance maintains atomically; a stale whole-object save must not reset them.
+  'emailsUsed',
+  'emailsTriaged',
+]);
 
 /**
  * Parses a timestamp input: a Date, an ISO string, or epoch milliseconds as a
