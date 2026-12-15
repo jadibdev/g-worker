@@ -149,10 +149,19 @@ export async function processEmail(emailData, client, deps = {}) {
   }
 
   // Lease lock (old spec §5.4). A boolean from older test mocks is normalized.
+  // With the hosted allowance on, taking the lease also counts the email
+  // against the account (once per message, in the same atomic step).
   const rawLock = s.acquireMessageLock
-    ? await s.acquireMessageLock(userId, emailData.id)
+    ? await (deps.enforceAllowance
+        ? s.acquireMessageLock(userId, emailData.id, { chargeAllowance: true })
+        : s.acquireMessageLock(userId, emailData.id))
     : { acquired: true, existingDraftId: null, retryCount: 0 };
   const lock = typeof rawLock === 'boolean' ? { acquired: rawLock, existingDraftId: null, retryCount: 0 } : rawLock;
+  if (lock.allowanceExhausted) {
+    // Nothing was leased or counted, and no AI call was made.
+    console.log(`⏹️ Stopped (email allowance used up for ${userId})`);
+    return { status: 'allowance_exhausted' };
+  }
   if (!lock.acquired) {
     console.log(`⏭️ Ignored (Already processed or leased: ${emailData.id})`);
     return;
@@ -607,9 +616,19 @@ function startInboxScan(client) {
   return { started: true, promise };
 }
 
+/** Whether this instance limits each account to its email allowance (hosted trial). Off for self-hosters. */
+function allowanceEnforced() {
+  try {
+    return Boolean(services.config.allowance?.enforce);
+  } catch {
+    return false; // no config (a test that injects only fakes)
+  }
+}
+
 /** One sync pass for one tenant, wired to the worker's services. */
 export function runTenantSync(userId, { shouldStop } = {}) {
   return syncTenant(userId, {
+    enforceAllowance: allowanceEnforced(),
     store,
     gmailFor: (client) => workerHooks.gmailFor(client),
     processEmail,

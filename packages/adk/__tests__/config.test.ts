@@ -153,6 +153,21 @@ describe('loadConfig', () => {
     });
   });
 
+  describe('email allowance', () => {
+    it('is not enforced unless ENFORCE_EMAIL_ALLOWANCE is on (self-hosted default)', () => {
+      expect(loadConfig(ossEnv).allowance.enforce).toBe(false);
+      expect(loadConfig({ ...ossEnv, ENFORCE_EMAIL_ALLOWANCE: '0' }).allowance.enforce).toBe(false);
+      expect(loadConfig({ ...ossEnv, ENFORCE_EMAIL_ALLOWANCE: '1' }).allowance.enforce).toBe(true);
+      expect(loadConfig({ ...ossEnv, ENFORCE_EMAIL_ALLOWANCE: 'true' }).allowance.enforce).toBe(true);
+    });
+
+    it('rejects other values', () => {
+      expect(captureError({ ...ossEnv, ENFORCE_EMAIL_ALLOWANCE: 'yes' }).issues).toEqual([
+        'ENFORCE_EMAIL_ALLOWANCE: must be 1, 0, true or false',
+      ]);
+    });
+  });
+
   describe('missing required variables', () => {
     it('requires APP_URL, SESSION_SECRET and ALLOWED_EMAILS', () => {
       const { APP_URL: _u, SESSION_SECRET: _s, ALLOWED_EMAILS: _a, ...env } = baseEnv;

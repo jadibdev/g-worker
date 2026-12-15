@@ -57,6 +57,10 @@ export const clients = pgTable(
     draftsCreated: integer('drafts_created').notNull().default(0),
     draftsSent: integer('drafts_sent').notNull().default(0),
     emailsAnalyzed: integer('emails_analyzed').notNull().default(0),
+    /** Emails this account may have processed in total. Enforced only when `ENFORCE_EMAIL_ALLOWANCE` is on. */
+    emailAllowance: integer('email_allowance').notNull().default(15),
+    /** Emails counted against `emailAllowance`: one per message, the first time it is processed. */
+    emailsUsed: integer('emails_used').notNull().default(0),
     scanStatus: text('scan_status'),
     scanProgress: integer('scan_progress'),
     scanLockedAt: tstz('scan_locked_at'),
@@ -140,6 +144,8 @@ export const processedMessages = pgTable(
     /** Recorded as soon as Gmail returns the draft (`recordMessageDraftCreated`). */
     gmailDraftId: text('gmail_draft_id'),
     lastError: text('last_error'),
+    /** True once this message has been counted against the account's allowance. */
+    allowanceCounted: boolean('allowance_counted').notNull().default(false),
     processedAt: tstz('processed_at').notNull().defaultNow(),
   },
   (t) => [

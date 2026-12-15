@@ -94,6 +94,7 @@ async function scanUnreadInbox(gmail, limit) {
  * @param {(gmail, store, userId, client) => Promise<void>} deps.reconcileDrafts
  * @param {(client: object) => { ok: boolean, reason?: string }} deps.checkClient  per-tenant gate (the worker toggle)
  * @param {(gmail: object) => object} [deps.messageDeps]     extra deps passed to processEmail
+ * @param {boolean} [deps.enforceAllowance]  hosted: stop once the account's email allowance is used
  * @param {() => boolean} [deps.shouldStop]                   true once shutdown has begun
  * @param {(client: object, gmail: object) => void} [deps.onClientLoaded]  e.g. stuck-scan recovery
  * @param {() => number} [deps.now]
@@ -129,6 +130,7 @@ async function syncClaimedTenant(userId, deps, started) {
     messageDeps = () => ({}),
     shouldStop = () => false,
     onClientLoaded,
+    enforceAllowance = false,
     now = Date.now,
     log = console,
   } = deps;
@@ -143,7 +145,21 @@ async function syncClaimedTenant(userId, deps, started) {
 
   await store.updateHeartbeat(userId);
   const gmail = gmailFor(client);
+  const reconcileQuietly = async () => {
+    try {
+      await reconcileDrafts(gmail, store, userId, client);
+    } catch (err) {
+      log.error(`[Sync] Draft reconciliation failed for ${userId}: ${err.message}`);
+    }
+  };
   onClientLoaded?.(client, gmail);
+
+  // Allowance already used up: no Gmail listing and no AI call. Drafts already
+  // written still get reconciled (a sent draft is just recorded).
+  if (enforceAllowance && Number(client.emailsUsed ?? 0) >= Number(client.emailAllowance ?? 0)) {
+    await reconcileQuietly();
+    return { userId, status: 'allowance_exhausted' };
+  }
 
   let listing = null;
   let mode = 'history';
@@ -167,6 +183,7 @@ async function syncClaimedTenant(userId, deps, started) {
   const threadsHandled = new Set();
   const counts = { processed: 0, skipped: 0, failed: 0, deferred: 0 };
   let settled = true;
+  let allowanceExhausted = false;
 
   for (let i = 0; i < ids.length; i++) {
     const id = ids[i];
@@ -201,7 +218,14 @@ async function syncClaimedTenant(userId, deps, started) {
     }
 
     try {
-      await processEmail(emailData, client, { ...messageDeps(gmail), gmail, store });
+      const outcome = await processEmail(emailData, client, { ...messageDeps(gmail), gmail, store, enforceAllowance });
+      if (outcome?.status === 'allowance_exhausted') {
+        // The rest stay unprocessed (and historyId stays put) until the allowance is raised.
+        counts.deferred = ids.length - i;
+        settled = false;
+        allowanceExhausted = true;
+        break;
+      }
       counts.processed++;
       threadsHandled.add(emailData.threadId);
     } catch (err) {
@@ -218,11 +242,7 @@ async function syncClaimedTenant(userId, deps, started) {
     historyAdvanced = true;
   }
 
-  try {
-    await reconcileDrafts(gmail, store, userId, client);
-  } catch (err) {
-    log.error(`[Sync] Draft reconciliation failed for ${userId}: ${err.message}`);
-  }
+  await reconcileQuietly();
 
-  return { userId, status: 'synced', mode, candidates: ids.length, ...counts, historyAdvanced };
+  return { userId, status: 'synced', mode, candidates: ids.length, ...counts, historyAdvanced, allowanceExhausted };
 }

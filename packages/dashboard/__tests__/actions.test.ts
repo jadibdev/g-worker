@@ -114,6 +114,7 @@ import {
   getMetadata
 } from '../src/app/actions';
 import { uploadToCabinet } from '../src/app/cabinetActions';
+import { services } from '@/lib/services';
 
 describe('Dashboard Server Actions', () => {
   describe('browser boundary: getClientData / getMetadata', () => {
@@ -133,6 +134,21 @@ describe('Dashboard Server Actions', () => {
       expect(data).not.toHaveProperty('refreshToken');
       expect(JSON.stringify(data)).not.toContain('secret-refresh-token');
       expect(data).toMatchObject({ id: 'user_123', hasRefreshToken: true, isWorkerLive: true });
+    });
+
+    it('getClientData tells the page whether the email allowance is enforced', async () => {
+      const mocked = services as unknown as { config?: unknown };
+      try {
+        mocked.config = { allowance: { enforce: true } };
+        mocks.mockGetClientWithActivities.mockResolvedValueOnce({ ...serverClient, emailAllowance: 15, emailsUsed: 3 });
+        expect(await getClientData()).toMatchObject({ allowanceEnforced: true, emailAllowance: 15, emailsUsed: 3 });
+
+        mocked.config = { allowance: { enforce: false } };
+        mocks.mockGetClientWithActivities.mockResolvedValueOnce({ ...serverClient });
+        expect(await getClientData()).toMatchObject({ allowanceEnforced: false });
+      } finally {
+        delete mocked.config;
+      }
     });
 
     it('getMetadata never returns the refresh token', async () => {

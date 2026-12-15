@@ -21,6 +21,7 @@ import type {
   ClientRow,
   ClientWithActivities,
   MessageLock,
+  MessageLockOptions,
   MessageLockOutcome,
   PendingDraft,
   TransitionalStore,
@@ -37,6 +38,11 @@ import {
   toColumns,
   type Row,
 } from './storeShared.ts';
+
+/** Postgres.js client or transaction: both run tagged-template queries. */
+type Sql = DbHandle['sql'];
+
+class AllowanceExhausted extends Error {}
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Exec = Db | Tx;
@@ -249,13 +255,50 @@ export class PgStore implements TransitionalStore {
   async acquireMessageLock(
     userId: string,
     messageId: string,
-    leaseMs: number = DEFAULT_MESSAGE_LEASE_MS,
+    options: number | MessageLockOptions = {},
   ): Promise<MessageLock> {
+    const { leaseMs = DEFAULT_MESSAGE_LEASE_MS, chargeAllowance = false }: MessageLockOptions =
+      typeof options === 'number' ? { leaseMs: options } : options;
+    if (!chargeAllowance) return this.#takeLease(this.#sql, userId, messageId, leaseMs);
+
+    // Lease and charge commit together: when the allowance is used up, the
+    // lease (a fresh row, or a reclaim that bumped retry_count) is rolled back,
+    // so the message stays exactly as it was and costs nothing.
+    try {
+      return await this.#sql.begin(async (tx) => {
+        const lock = await this.#takeLease(tx as unknown as Sql, userId, messageId, leaseMs);
+        if (lock.acquired && !(await this.#chargeAllowance(tx as unknown as Sql, userId, messageId))) throw new AllowanceExhausted();
+        return lock;
+      });
+    } catch (err) {
+      if (err instanceof AllowanceExhausted) {
+        return { acquired: false, existingDraftId: null, retryCount: 0, allowanceExhausted: true };
+      }
+      throw err;
+    }
+  }
+
+  /** Counts the message once. False when it is new to the count and the account has no allowance left. */
+  async #chargeAllowance(q: Sql, userId: string, messageId: string): Promise<boolean> {
+    const first = await q`
+      UPDATE processed_messages SET allowance_counted = true
+      WHERE user_id = ${userId} AND message_id = ${messageId} AND NOT allowance_counted
+      RETURNING 1`;
+    if (first.length === 0) return true; // counted by an earlier attempt
+    // The UPDATE takes the client row lock; the WHERE is re-checked under it.
+    const charged = await q`
+      UPDATE clients SET emails_used = emails_used + 1, updated_at = now()
+      WHERE id = ${userId} AND emails_used < email_allowance
+      RETURNING 1`;
+    return charged.length > 0;
+  }
+
+  async #takeLease(q: Sql, userId: string, messageId: string, leaseMs: number): Promise<MessageLock> {
     // Each statement below is atomic on its own. Between them another worker
     // may win; the WHERE clauses re-check under the row lock, so at most one
     // caller gets `acquired: true` for a given state of the row.
     for (let attempt = 0; attempt < 3; attempt++) {
-      const inserted = await this.#sql`
+      const inserted = await q`
         INSERT INTO processed_messages (user_id, message_id, status, locked_at, lease_expires_at, retry_count)
         VALUES (${userId}, ${messageId}, 'processing', now(),
                 now() + ${leaseMs}::double precision * interval '1 millisecond', 0)
@@ -263,7 +306,7 @@ export class PgStore implements TransitionalStore {
         RETURNING retry_count`;
       if (inserted.length > 0) return { acquired: true, existingDraftId: null, retryCount: 0 };
 
-      const reclaimed = await this.#sql`
+      const reclaimed = await q`
         UPDATE processed_messages
         SET status = 'processing',
             locked_at = now(),
@@ -279,7 +322,7 @@ export class PgStore implements TransitionalStore {
         return { acquired: true, existingDraftId: won.gmail_draft_id ?? null, retryCount: Number(won.retry_count) };
       }
 
-      const [existing] = await this.#sql`
+      const [existing] = await q`
         SELECT retry_count, gmail_draft_id FROM processed_messages
         WHERE user_id = ${userId} AND message_id = ${messageId}`;
       if (existing) {

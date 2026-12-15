@@ -44,6 +44,8 @@ export async function getClientData(): Promise<any> {
     }
   }
 
+  if (client) client.allowanceEnforced = Boolean(services.config?.allowance?.enforce);
+
   // Never send the refresh token to the browser.
   return sanitizeClientForBrowser(client);
 }

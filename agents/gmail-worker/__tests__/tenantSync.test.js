@@ -206,6 +206,77 @@ describe('syncTenant (spec §6.2)', () => {
     await sync();
     expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(3);
   });
+
+  describe('email allowance (hosted)', () => {
+    const used = async () => (await store.getClientMeta(USER)).emailsUsed;
+    const deliverN = (n) => Array.from({ length: n }, (_, i) => fake.deliver({ id: `m${i + 1}` }));
+
+    it('stops at the allowance: no more email processed, no more AI calls, history stays put', async () => {
+      await store.saveClient(USER, { emailAllowance: 2 });
+      deliverN(4);
+
+      const result = await sync({ enforceAllowance: true });
+
+      expect(result).toMatchObject({ status: 'synced', processed: 2, deferred: 2, allowanceExhausted: true, historyAdvanced: false });
+      expect(ai.triageEmail).toHaveBeenCalledTimes(2);
+      expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(2);
+      expect(await used()).toBe(2);
+    });
+
+    it('at the limit before the pass starts: no Gmail listing and no AI call, but drafts are still reconciled', async () => {
+      await store.saveClient(USER, { emailAllowance: 1 });
+      deliverN(2);
+      await sync({ enforceAllowance: true });
+      fake.gmail.users.messages.list.mockClear();
+      fake.gmail.users.messages.get.mockClear();
+      ai.triageEmail.mockClear();
+      const reconcileDrafts = vi.fn(async () => {});
+
+      const result = await sync({ enforceAllowance: true, reconcileDrafts });
+
+      expect(result).toEqual({ userId: USER, status: 'allowance_exhausted' });
+      expect(fake.gmail.users.messages.list).not.toHaveBeenCalled();
+      expect(fake.gmail.users.messages.get).not.toHaveBeenCalled();
+      expect(ai.triageEmail).not.toHaveBeenCalled();
+      expect(reconcileDrafts).toHaveBeenCalledTimes(1);
+    });
+
+    it('resumes with the deferred email once the allowance is raised, counting each email once', async () => {
+      await store.saveClient(USER, { emailAllowance: 1 });
+      deliverN(3);
+      await sync({ enforceAllowance: true });
+      await store.saveClient(USER, { emailAllowance: 3 });
+
+      const result = await sync({ enforceAllowance: true });
+
+      expect(result).toMatchObject({ processed: 2, allowanceExhausted: false });
+      expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(3);
+      expect(await used()).toBe(3);
+    });
+
+    it('a failed email that is retried is not counted again', async () => {
+      await store.saveClient(USER, { emailAllowance: 2 });
+      deliverN(2);
+      ai.triageEmail.mockRejectedValueOnce(new Error('model timeout'));
+
+      await sync({ enforceAllowance: true });
+      expect(await used()).toBe(2);
+      await sync({ enforceAllowance: true }); // the failed one is retried
+
+      expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(2);
+      expect(await used()).toBe(2);
+    });
+
+    it('does nothing about the allowance when it is not enforced (self-hosted)', async () => {
+      await store.saveClient(USER, { emailAllowance: 1 });
+      deliverN(3);
+
+      const result = await sync();
+
+      expect(result).toMatchObject({ processed: 3, allowanceExhausted: false });
+      expect(await used()).toBe(0);
+    });
+  });
 });
 
 describe('sync scheduler and graceful shutdown', () => {

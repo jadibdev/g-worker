@@ -95,6 +95,13 @@ const envSchema = z.object({
   PUBSUB_PUSH_SA_EMAIL: z.email({ error: 'must be an email address' }).optional(),
   WEBHOOK_AUDIENCE: optionalString,
 
+  // --- Hosted trial ---
+  /** Off by default (self-hosted). On: each account may process `clients.email_allowance` emails in total. */
+  ENFORCE_EMAIL_ALLOWANCE: z
+    .enum(['1', '0', 'true', 'false'], { error: 'must be 1, 0, true or false' })
+    .default('0')
+    .transform((v) => v === '1' || v === 'true'),
+
   // --- Worker ---
   WORKER_API_KEY: optionalString,
   WORKER_URL: z.url({ error: 'must be a URL' }).optional(),
@@ -137,6 +144,8 @@ export interface AppConfig {
     webhookAudience?: string;
   };
   worker: { apiKey?: string; url?: string };
+  /** `enforce`: stop processing new email for an account once its allowance is used. */
+  allowance: { enforce: boolean };
 }
 
 /** Treat `FOO=` (empty, as dotenv files often leave it) the same as unset. */
@@ -220,6 +229,7 @@ function toConfig(env: Env): AppConfig {
       webhookAudience: env.WEBHOOK_AUDIENCE,
     },
     worker: { apiKey: env.WORKER_API_KEY, url: env.WORKER_URL },
+    allowance: { enforce: env.ENFORCE_EMAIL_ALLOWANCE },
   };
 }
 

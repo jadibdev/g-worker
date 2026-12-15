@@ -16,6 +16,7 @@ import type {
   ClientRow,
   ClientWithActivities,
   MessageLock,
+  MessageLockOptions,
   MessageLockOutcome,
   PendingDraft,
   TransitionalStore,
@@ -41,6 +42,7 @@ interface LockRow {
   retryCount: number;
   gmailDraftId: string | null;
   lastError: string | null;
+  allowanceCounted?: boolean;
 }
 
 interface Tenant {
@@ -136,6 +138,8 @@ export class MemoryStore implements TransitionalStore {
           draftsCreated: 0,
           draftsSent: 0,
           emailsAnalyzed: 0,
+          emailAllowance: 15,
+          emailsUsed: 0,
           createdAt: now,
           extra: {},
         },
@@ -233,12 +237,31 @@ export class MemoryStore implements TransitionalStore {
   async acquireMessageLock(
     userId: string,
     messageId: string,
-    leaseMs: number = DEFAULT_MESSAGE_LEASE_MS,
+    options: number | MessageLockOptions = {},
   ): Promise<MessageLock> {
+    const { leaseMs = DEFAULT_MESSAGE_LEASE_MS, chargeAllowance = false }: MessageLockOptions =
+      typeof options === 'number' ? { leaseMs: options } : options;
     // Synchronous from here on, so it is atomic within this process.
     const tenant = this.#requireTenant(userId);
     const now = Date.now();
     const lock = tenant.locks.get(messageId);
+
+    // Same rule as PgStore: a message not yet counted needs allowance left, or
+    // nothing changes at all.
+    if (chargeAllowance && !lock?.allowanceCounted) {
+      const takeable =
+        !lock ||
+        (lock.retryCount < MAX_MESSAGE_RETRIES &&
+          (lock.status === 'failed' || (lock.status === 'processing' && lock.leaseExpiresAt < now)));
+      if (takeable) {
+        if (Number(tenant.row.emailsUsed ?? 0) >= Number(tenant.row.emailAllowance ?? 15)) {
+          return { acquired: false, existingDraftId: null, retryCount: 0, allowanceExhausted: true };
+        }
+        tenant.row.emailsUsed = Number(tenant.row.emailsUsed ?? 0) + 1;
+        tenant.row.updatedAt = new Date();
+        if (lock) lock.allowanceCounted = true;
+      }
+    }
 
     if (!lock) {
       tenant.locks.set(messageId, {
@@ -247,6 +270,7 @@ export class MemoryStore implements TransitionalStore {
         retryCount: 0,
         gmailDraftId: null,
         lastError: null,
+        allowanceCounted: chargeAllowance,
       });
       return { acquired: true, existingDraftId: null, retryCount: 0 };
     }

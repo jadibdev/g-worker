@@ -91,6 +91,23 @@ export interface MessageLock {
   acquired: boolean;
   existingDraftId: string | null;
   retryCount: number;
+  /**
+   * Only with `{ chargeAllowance: true }`: the account has used its whole
+   * allowance, so nothing was leased or counted (`acquired` is false).
+   */
+  allowanceExhausted?: boolean;
+}
+
+export interface MessageLockOptions {
+  /** Lease length in ms (default 5 minutes). */
+  leaseMs?: number;
+  /**
+   * Count this message against the account's allowance, in the same atomic step
+   * as taking the lease. A message is counted once: a reclaimed message that
+   * was already counted costs nothing. When the allowance is used up the lease
+   * is not taken and `allowanceExhausted` is true.
+   */
+  chargeAllowance?: boolean;
 }
 
 export type MessageLockOutcome = 'completed' | 'failed';
@@ -127,7 +144,7 @@ export interface Store {
 
   // --- idempotency (lease lock, old spec §5.4) ---
   /** Takes or reclaims the processing lease for one message (default 5 minutes). See `MessageLock`. */
-  acquireMessageLock(userId: string, messageId: string, leaseMs?: number): Promise<MessageLock>;
+  acquireMessageLock(userId: string, messageId: string, leaseMs?: number | MessageLockOptions): Promise<MessageLock>;
   /** Records the Gmail draft id as soon as Gmail returns it, before any other write. */
   recordMessageDraftCreated(userId: string, messageId: string, draftId: string): Promise<void>;
   /**

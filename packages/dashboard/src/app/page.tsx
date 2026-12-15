@@ -17,6 +17,7 @@ import { isDemoMode } from '../lib/demoMode';
 
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import InternBadgeModal from '../components/InternBadgeModal';
+import { emailsLeftOf } from '../lib/allowance';
 import { useDashboardData } from '../data/DashboardDataProvider';
 import type { BusinessContext, DashboardActivity } from '../data/types';
 import type { DraftEdit } from '../lib/threadDraft';
@@ -48,6 +49,7 @@ export default function Home() {
   const emailsAnalyzed = isAuthenticated ? (clientData.emailsAnalyzed || 0) : 0;
   const draftsCreated = isAuthenticated ? (clientData.draftsCreated || 0) : 0;
   const draftsSent = isAuthenticated ? (clientData.draftsSent || 0) : 0;
+  const emailsLeft = isAuthenticated ? emailsLeftOf(clientData) : null;
   const cabinetItems = isAuthenticated ? populatedCabinet : [];
 
   if (isLoading) return (
@@ -121,6 +123,11 @@ export default function Home() {
           {isAuthenticated && (
             <section className={styles.feedSection}>
               <h4 className={styles.feedTitle}>G-worker Activity</h4>
+              {emailsLeft !== null && (
+                <p className={styles.subtext} data-testid="allowance">
+                  {emailsLeft} of {clientData.emailAllowance} emails left
+                </p>
+              )}
               <div style={{ display: 'flex', gap: '16px', borderBottom: '1px solid #e2e8f0', marginBottom: '16px' }}>
                 {(['needs_attention', 'drafts_ready', 'completed'] as const).map(tab => (
                   <button
