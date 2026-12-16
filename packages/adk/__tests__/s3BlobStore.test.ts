@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -114,6 +116,29 @@ describe('S3BlobStore', () => {
     const cmd = send.mock.calls[0]![0] as DeleteObjectCommand;
     expect(cmd).toBeInstanceOf(DeleteObjectCommand);
     expect(cmd.input).toEqual({ Bucket: 'bucket', Key: 'u1/a.pdf' });
+  });
+
+  it('deletes a prefix page by page', async () => {
+    const { store, send } = storeWith((cmd) => {
+      if (!(cmd instanceof ListObjectsV2Command)) return {};
+      return cmd.input.ContinuationToken
+        ? { Contents: [{ Key: 'u1/b' }], IsTruncated: false }
+        : { Contents: [{ Key: 'u1/a' }], IsTruncated: true, NextContinuationToken: 'next' };
+    });
+
+    await store.deletePrefix('u1');
+
+    const inputs = send.mock.calls.map((call) => (call[0] as ListObjectsV2Command).input);
+    expect(inputs[0]).toMatchObject({ Prefix: 'u1/' });
+    const deleted = send.mock.calls.map((c) => c[0]).filter((c) => c instanceof DeleteObjectsCommand);
+    expect(deleted.map((c) => (c as DeleteObjectsCommand).input.Delete?.Objects)).toEqual([[{ Key: 'u1/a' }], [{ Key: 'u1/b' }]]);
+  });
+
+  it('fails a prefix delete that S3 only partly carried out', async () => {
+    const { store } = storeWith((cmd) =>
+      cmd instanceof ListObjectsV2Command ? { Contents: [{ Key: 'u1/a' }] } : { Errors: [{ Message: 'denied' }] },
+    );
+    await expect(store.deletePrefix('u1')).rejects.toThrow(/denied/);
   });
 
   it('rejects unsafe keys before calling S3', async () => {

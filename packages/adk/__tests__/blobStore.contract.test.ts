@@ -45,6 +45,19 @@ function blobStoreContract(name: string, setup: () => Promise<Harness>, teardown
       expect(await store.exists(k('u1/file.bin'))).toBe(true);
     });
 
+    it('deletePrefix removes everything under the prefix and nothing beside it', async () => {
+      for (const key of ['del/a.txt', 'del/inbound/m1/b.txt', 'delta/c.txt']) {
+        await store.put(k(key), Buffer.from('x'), 'text/plain');
+      }
+
+      await store.deletePrefix(k('del'));
+      await store.deletePrefix(k('nothing-here'));
+
+      expect(await store.exists(k('del/a.txt'))).toBe(false);
+      expect(await store.exists(k('del/inbound/m1/b.txt'))).toBe(false);
+      expect(await store.exists(k('delta/c.txt'))).toBe(true);
+    });
+
     it('stores an empty blob', async () => {
       await store.put(k('u1/empty.txt'), Buffer.alloc(0), 'text/plain');
 

@@ -156,6 +156,7 @@ export default function Settings() {
                     <button className={styles.disconnectBtn} onClick={() => setConfirmingDelete(true)}>Delete my data</button>
                     <p className={styles.disconnectText}>
                       Permanently removes your activity, draft records, Cabinet files, business context and stored Gmail access, and revokes G-worker's Google access. Your data is kept until you do this.
+                      {client.keepsUsageFingerprint && ' We keep a one-way fingerprint of your email address with your usage counts, so the free allowance can\'t restart if you sign up again.'}
                     </p>
                   </>
                 ) : (

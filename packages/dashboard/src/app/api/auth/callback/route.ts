@@ -3,6 +3,7 @@ import { GoogleOAuthClient } from '@g-worker/adk';
 import { isEmailAllowed } from '@g-worker/adk/services';
 import { signSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 import { services } from '@/lib/services';
+import { usageFingerprint } from '@/lib/usageFingerprint';
 import { OAUTH_STATE_COOKIE, clearedOAuthStateCookieOptions, isValidOAuthState } from '@/lib/oauthState';
 import { gmail as gmailClient } from '@googleapis/gmail';
 import { isDemoMode } from '@/lib/demoMode';
@@ -139,6 +140,12 @@ export async function GET(request: NextRequest) {
         spam: false
       },
     });
+
+    // Hosted: an account that was deleted and signs up again gets its used counts
+    // back. Safe on every sign-in: the record is consumed, and counters only rise.
+    if (config.openSignup) {
+      await store.restoreUsage(userId, usageFingerprint(config.usageFingerprintKey!, userId));
+    }
 
     if (!hasContext) {
       console.log(`[Auth] New user ${userId} detected. Asking the worker for the onboarding scan...`);

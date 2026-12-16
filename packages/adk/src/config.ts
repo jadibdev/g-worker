@@ -108,6 +108,9 @@ const envSchema = z.object({
     .default('0')
     .transform((v) => v === '1' || v === 'true'),
 
+  /** Server secret for the fingerprint Delete my data keeps (hosted). Changing it forgets every kept record. */
+  USAGE_FINGERPRINT_KEY: z.string().min(32, { error: 'must be at least 32 characters' }).optional(),
+
   // --- Worker ---
   WORKER_API_KEY: optionalString,
   WORKER_URL: z.url({ error: 'must be a URL' }).optional(),
@@ -131,6 +134,8 @@ export interface AppConfig {
   allowedEmails: string[];
   /** Hosted: any Google account may sign in. Always together with `allowance.enforce`. */
   openSignup: boolean;
+  /** Keys the email fingerprint Delete my data keeps. Always set when `openSignup` is. */
+  usageFingerprintKey?: string;
   /** `redirectUri` is `${appUrl}/api/auth/callback`. */
   google: { clientId: string; clientSecret: string; redirectUri: string };
   ai: {
@@ -177,6 +182,9 @@ function crossFieldIssues(env: Record<string, string | undefined>): string[] {
   if (on(env.OPEN_SIGNUP) && !on(env.ENFORCE_EMAIL_ALLOWANCE)) {
     issues.push('ENFORCE_EMAIL_ALLOWANCE: must be on when OPEN_SIGNUP is on (open sign-up without limits would spend your model key without bound)');
   }
+  if (on(env.OPEN_SIGNUP) && !env.USAGE_FINGERPRINT_KEY) {
+    issues.push('USAGE_FINGERPRINT_KEY: is required when OPEN_SIGNUP is on (32+ random characters; keeps the free allowance from restarting after Delete my data)');
+  }
   // Local OpenAI-compatible servers (Ollama etc.) usually run without a key.
   if (!env.AI_API_KEY && env.AI_PROVIDER !== 'openai-compatible') {
     issues.push('AI_API_KEY: is required (except when AI_PROVIDER=openai-compatible)');
@@ -213,6 +221,7 @@ function toConfig(env: Env): AppConfig {
     tokenEncryptionKey: env.TOKEN_ENCRYPTION_KEY,
     allowedEmails: env.ALLOWED_EMAILS ?? [],
     openSignup: env.OPEN_SIGNUP,
+    usageFingerprintKey: env.USAGE_FINGERPRINT_KEY,
     google: {
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,

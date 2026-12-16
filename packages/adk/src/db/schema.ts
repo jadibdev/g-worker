@@ -136,6 +136,19 @@ export const activities = pgTable(
 );
 
 /** Lease-based idempotency state machine (old spec §5.4). */
+/**
+ * What a deleted account had used (hosted), so signing up again does not
+ * restart the free allowance. Keyed by a keyed hash of the email: no address,
+ * no content, and no link to `clients`. Consumed on the next sign-up.
+ */
+export const deletedUsage = pgTable('deleted_usage', {
+  fingerprint: text('fingerprint').primaryKey(),
+  emailsUsed: integer('emails_used').notNull(),
+  emailsTriaged: integer('emails_triaged').notNull(),
+  redraftsUsed: integer('redrafts_used').notNull(),
+  inferenceClaimed: boolean('inference_claimed').notNull(),
+});
+
 export const processedMessages = pgTable(
   'processed_messages',
   {

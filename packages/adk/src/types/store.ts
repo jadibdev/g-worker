@@ -198,6 +198,12 @@ export interface Store {
    * first time only (atomic); false afterwards: make no model call.
    */
   claimOnboardingInference(userId: string): Promise<boolean>;
+  /**
+   * Gives an existing account back the usage kept under `fingerprint` (never
+   * lowering a counter) and forgets the record. Does nothing without one, or
+   * without the account.
+   */
+  restoreUsage(userId: string, fingerprint: string): Promise<void>;
 
   // --- drafts ---
   addPendingDraft(userId: string, draft: PendingDraft): Promise<void>;
@@ -209,8 +215,6 @@ export interface Store {
   /** In the order of `fileIds`; unknown ids are skipped. */
   getFilesFromRegistry(userId: string, fileIds: string[]): Promise<CabinetFileMeta[]>;
   hardDeleteFileFromRegistry(userId: string, fileId: string): Promise<void>;
-  /** Every file the account ever registered, including ones removed from the active Cabinet. For deleting an account's data. */
-  listAllFilesInRegistry(userId: string): Promise<CabinetFileMeta[]>;
 
   // --- sync ---
   /**
@@ -241,7 +245,12 @@ export interface LegacyStoreMethods {
   logActivity(userId: string, activity: Activity): Promise<void>;
   /** Active clients whose Gmail watch expires within `thresholdMs` (or is unknown). */
   getClientsForWatchRenewal(thresholdMs?: number): Promise<ClientRow[]>;
-  deleteClient(userId: string): Promise<void>;
+  /**
+   * Deletes the account and everything under it. With `keepUsageAs`, what it
+   * had used is first kept under that fingerprint (the larger value of each,
+   * if one is already kept), in the same transaction.
+   */
+  deleteClient(userId: string, options?: { keepUsageAs?: string }): Promise<void>;
   listClients(): Promise<ClientRow[]>;
 }
 

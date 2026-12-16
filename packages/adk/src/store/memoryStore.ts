@@ -64,8 +64,21 @@ function merge(target: Row, values: Row, extra: Row): void {
   target.extra = { ...((target.extra as Row) ?? {}), ...clone(extra) };
 }
 
+/** Each usage counter at its larger value; the inference stays claimed once claimed. */
+function largerUsage(a: Row | undefined, b: Row): Row {
+  const larger = (key: string) => Math.max(Number(a?.[key] ?? 0), Number(b[key] ?? 0));
+  return {
+    emailsUsed: larger('emailsUsed'),
+    emailsTriaged: larger('emailsTriaged'),
+    redraftsUsed: larger('redraftsUsed'),
+    inferenceClaimed: Boolean(a?.inferenceClaimed || b.inferenceClaimed),
+  };
+}
+
 export class MemoryStore implements TransitionalStore {
   readonly #tenants = new Map<string, Tenant>();
+  /** As the `deleted_usage` table. */
+  readonly #deletedUsage = new Map<string, Row>();
 
   #tenant(userId: string): Tenant | undefined {
     return this.#tenants.get(userId);
@@ -335,6 +348,14 @@ export class MemoryStore implements TransitionalStore {
     return this.#chargeOnce('slot', userId, messageId);
   }
 
+  async restoreUsage(userId: string, fingerprint: string): Promise<void> {
+    const row = this.#tenant(userId)?.row;
+    const kept = this.#deletedUsage.get(fingerprint);
+    if (!row || !kept) return;
+    Object.assign(row, largerUsage(kept, row), { updatedAt: new Date() });
+    this.#deletedUsage.delete(fingerprint);
+  }
+
   async chargeRedraft(userId: string): Promise<boolean> {
     const tenant = this.#requireTenant(userId);
     const used = Number(tenant.row.redraftsUsed ?? 0);
@@ -417,11 +438,6 @@ export class MemoryStore implements TransitionalStore {
     });
   }
 
-  async listAllFilesInRegistry(userId: string): Promise<CabinetFileMeta[]> {
-    const files = this.#tenant(userId)?.cabinetFiles;
-    return files ? [...files.values()].map((row) => fromRow(clone(row)) as CabinetFileMeta) : [];
-  }
-
   async hardDeleteFileFromRegistry(userId: string, fileId: string): Promise<void> {
     this.#tenant(userId)?.cabinetFiles.delete(fileId);
   }
@@ -464,7 +480,9 @@ export class MemoryStore implements TransitionalStore {
     );
   }
 
-  async deleteClient(userId: string): Promise<void> {
+  async deleteClient(userId: string, { keepUsageAs }: { keepUsageAs?: string } = {}): Promise<void> {
+    const row = this.#tenant(userId)?.row;
+    if (keepUsageAs && row) this.#deletedUsage.set(keepUsageAs, largerUsage(this.#deletedUsage.get(keepUsageAs), row));
     this.#tenants.delete(userId);
   }
 

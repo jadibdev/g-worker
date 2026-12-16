@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getClient: vi.fn(),
   saveClient: vi.fn(),
   updateWatchStatus: vi.fn(),
+  restoreUsage: vi.fn(),
   watch: vi.fn(),
   fetch: vi.fn(),
   profile: vi.fn(),
@@ -29,7 +30,7 @@ vi.mock('@/lib/services', () => ({
     get config() {
       return mocks.config;
     },
-    store: { getClient: mocks.getClient, saveClient: mocks.saveClient, updateWatchStatus: mocks.updateWatchStatus },
+    store: { getClient: mocks.getClient, saveClient: mocks.saveClient, updateWatchStatus: mocks.updateWatchStatus, restoreUsage: mocks.restoreUsage },
     ai: {},
   },
 }));
@@ -58,6 +59,7 @@ import { GET as startLogin } from '../src/app/api/auth/google/route';
 import { GET as callback } from '../src/app/api/auth/callback/route';
 import { verifySession, SESSION_MAX_AGE_SECONDS } from '../src/lib/session';
 import { OAUTH_STATE_COOKIE } from '../src/lib/oauthState';
+import { usageFingerprint } from '../src/lib/usageFingerprint';
 
 const CALLBACK = 'http://localhost:3000/api/auth/callback';
 
@@ -238,7 +240,7 @@ describe('GET /api/auth/callback: ALLOWED_EMAILS', () => {
 
 describe('GET /api/auth/callback: OPEN_SIGNUP (hosted)', () => {
   it('creates an account for any Google account that completes sign-in', async () => {
-    mocks.config = { ...baseConfig(), allowedEmails: [], openSignup: true };
+    mocks.config = { ...baseConfig(), allowedEmails: [], openSignup: true, usageFingerprintKey: 'f'.repeat(32) };
     signedInAs('Stranger@Example.com');
     const state = await issuedState();
 
@@ -251,6 +253,9 @@ describe('GET /api/auth/callback: OPEN_SIGNUP (hosted)', () => {
     );
     expect(verifySession(res.cookies.get('__session')!.value)).toBe('stranger@example.com');
     expect(mocks.revokeToken).not.toHaveBeenCalled();
+    // A deleted account that returns gets its used counts back, after the row exists.
+    expect(mocks.restoreUsage).toHaveBeenCalledWith('stranger@example.com', usageFingerprint('f'.repeat(32), 'stranger@example.com'));
+    expect(mocks.saveClient.mock.invocationCallOrder[0]).toBeLessThan(mocks.restoreUsage.mock.invocationCallOrder[0]);
   });
 
   it('still refuses an account with no Gmail address', async () => {

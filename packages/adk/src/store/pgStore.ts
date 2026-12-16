@@ -335,6 +335,22 @@ export class PgStore implements TransitionalStore {
     return this.#chargeOnce('slot', userId, messageId);
   }
 
+  async restoreUsage(userId: string, fingerprint: string): Promise<void> {
+    await this.#sql`
+      WITH kept AS (
+        DELETE FROM deleted_usage
+        WHERE fingerprint = ${fingerprint} AND EXISTS (SELECT 1 FROM clients WHERE id = ${userId})
+        RETURNING *
+      )
+      UPDATE clients c SET
+        emails_used = greatest(c.emails_used, kept.emails_used),
+        emails_triaged = greatest(c.emails_triaged, kept.emails_triaged),
+        redrafts_used = greatest(c.redrafts_used, kept.redrafts_used),
+        inference_claimed = c.inference_claimed OR kept.inference_claimed,
+        updated_at = now()
+      FROM kept WHERE c.id = ${userId}`;
+  }
+
   async chargeRedraft(userId: string): Promise<boolean> {
     const rows = await this.#sql`
       UPDATE clients SET redrafts_used = redrafts_used + 1, updated_at = now()
@@ -523,11 +539,6 @@ export class PgStore implements TransitionalStore {
     return fileIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
   }
 
-  async listAllFilesInRegistry(userId: string): Promise<CabinetFileMeta[]> {
-    const rows = await this.#db.select().from(t.cabinetFiles).where(eq(t.cabinetFiles.userId, userId));
-    return rows.map((r) => fromRow(r) as CabinetFileMeta);
-  }
-
   async hardDeleteFileFromRegistry(userId: string, fileId: string): Promise<void> {
     await this.#db
       .delete(t.cabinetFiles)
@@ -571,8 +582,23 @@ export class PgStore implements TransitionalStore {
     );
   }
 
-  async deleteClient(userId: string): Promise<void> {
-    await this.#db.delete(t.clients).where(eq(t.clients.id, userId));
+  async deleteClient(userId: string, { keepUsageAs }: { keepUsageAs?: string } = {}): Promise<void> {
+    await this.#sql.begin(async (tx) => {
+      const q = tx as unknown as Sql;
+      if (keepUsageAs) {
+        // FOR UPDATE: no charge can slip in between this copy and the delete.
+        await q`
+          INSERT INTO deleted_usage (fingerprint, emails_used, emails_triaged, redrafts_used, inference_claimed)
+          SELECT ${keepUsageAs}, emails_used, emails_triaged, redrafts_used, inference_claimed
+          FROM clients WHERE id = ${userId} FOR UPDATE
+          ON CONFLICT (fingerprint) DO UPDATE SET
+            emails_used = greatest(deleted_usage.emails_used, excluded.emails_used),
+            emails_triaged = greatest(deleted_usage.emails_triaged, excluded.emails_triaged),
+            redrafts_used = greatest(deleted_usage.redrafts_used, excluded.redrafts_used),
+            inference_claimed = deleted_usage.inference_claimed OR excluded.inference_claimed`;
+      }
+      await q`DELETE FROM clients WHERE id = ${userId}`;
+    });
   }
 
   async listClients(): Promise<ClientRow[]> {

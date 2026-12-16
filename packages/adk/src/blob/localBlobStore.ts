@@ -83,6 +83,12 @@ export class LocalBlobStore implements BlobStore {
     await rm(meta, { force: true });
   }
 
+  async deletePrefix(prefix: string): Promise<void> {
+    for (const base of [this.objectsDir, this.metaDir]) {
+      await rm(this.resolveInside(base, prefix, ''), { recursive: true, force: true });
+    }
+  }
+
   private objectPath(key: string): string {
     return this.resolveInside(this.objectsDir, key, '');
   }

@@ -93,7 +93,7 @@ export default function Home() {
             <div className={styles.previewHeader}>
               <h2 className={styles.welcome}>Try G-worker.</h2>
               <p className={styles.subtext}>
-                Sign in with a Google account that is listed in this instance's ALLOWED_EMAILS.
+                Sign in with your Google account to connect Gmail.
               </p>
               <div className={styles.ctaWrapper}>
                   <GoogleSignInButton onClick={() => setShowBadgeModal(true)} />

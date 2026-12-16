@@ -8,6 +8,7 @@ import { getUserId } from '@/lib/session';
 import { services } from '@/lib/services';
 import { assertNotDemo } from '@/lib/demoMode';
 import { takeModelAction } from '@/lib/modelBudget';
+import { usageFingerprint } from '@/lib/usageFingerprint';
 import { sanitizeClientForBrowser } from '../lib/sanitizeClient';
 
 const { store, cabinet } = services;
@@ -53,6 +54,7 @@ export async function getClientData(): Promise<any> {
   }
 
   if (client) client.allowanceEnforced = Boolean(services.config?.allowance?.enforce);
+  if (client) client.keepsUsageFingerprint = Boolean(services.config?.openSignup);
 
   // Never send the refresh token to the browser.
   return sanitizeClientForBrowser(client);
@@ -112,10 +114,11 @@ export async function disconnectClient() {
 }
 
 /**
- * "Delete my data": revokes the Google grant, deletes every Cabinet file's
- * bytes, then deletes the account row (which takes its activity, draft
+ * "Delete my data": revokes the Google grant, deletes every byte stored for
+ * the user (Cabinet files and email attachments), then deletes the account row (which takes its activity, draft
  * metadata, message leases, contacts, Cabinet registry, business context and
- * encrypted Gmail tokens with it), and signs the user out. The caller must
+ * encrypted Gmail tokens with it; hosted keeps only the usage counts under an
+ * email fingerprint), and signs the user out. The caller must
  * pass the word DELETE, the server-side half of the confirmation step.
  * A failure before the row is deleted leaves the account in place, so the
  * user can try again; revoking an already revoked grant is harmless.
@@ -132,12 +135,10 @@ export async function deleteMyData(confirmation: string) {
       const authClient = new GoogleOAuthClient(services.config?.google);
       await authClient.revokeToken(client.refreshToken); // logs and carries on if Google refuses
     }
-    for (const file of await store.listAllFilesInRegistry(userId)) {
-      if (!file.storageName) continue;
-      const result = await cabinet.deleteFile(userId, file.storageName);
-      if ((result as any)?.error) throw new Error(`Could not delete ${file.name}: ${(result as any).error}`);
-    }
-    await store.deleteClient(userId);
+    const removed = await cabinet.deleteAllFiles(userId);
+    if (removed.error) throw new Error(`Could not delete the stored files: ${removed.error}`);
+    const { openSignup, usageFingerprintKey } = services.config ?? {};
+    await store.deleteClient(userId, openSignup ? { keepUsageAs: usageFingerprint(usageFingerprintKey!, userId) } : {});
   }
 
   const cookieStore = await cookies();

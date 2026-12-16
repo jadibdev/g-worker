@@ -170,7 +170,7 @@ describe('loadConfig', () => {
 
   describe('open sign-up (hosted)', () => {
     const { ALLOWED_EMAILS: _a, ...noList } = ossEnv;
-    const hosted = { ...noList, OPEN_SIGNUP: '1', ENFORCE_EMAIL_ALLOWANCE: '1' };
+    const hosted = { ...noList, OPEN_SIGNUP: '1', ENFORCE_EMAIL_ALLOWANCE: '1', USAGE_FINGERPRINT_KEY: 'f'.repeat(32) };
 
     it('is off by default, and then ALLOWED_EMAILS is still required', () => {
       expect(loadConfig(ossEnv).openSignup).toBe(false);
@@ -182,6 +182,15 @@ describe('loadConfig', () => {
     it('needs no ALLOWED_EMAILS when on, and reports it', () => {
       expect(loadConfig(hosted)).toMatchObject({ openSignup: true, allowedEmails: [] });
       expect(loadConfig({ ...hosted, OPEN_SIGNUP: 'true' }).openSignup).toBe(true);
+    });
+
+    it('needs a fingerprint key of 32+ characters', () => {
+      const { USAGE_FINGERPRINT_KEY: _k, ...noKey } = hosted;
+      expect(captureError(noKey).issues).toEqual([expect.stringMatching(/^USAGE_FINGERPRINT_KEY: is required/)]);
+      expect(captureError({ ...hosted, USAGE_FINGERPRINT_KEY: 'short' }).issues).toEqual([
+        'USAGE_FINGERPRINT_KEY: must be at least 32 characters',
+      ]);
+      expect(loadConfig(hosted).usageFingerprintKey).toBe('f'.repeat(32));
     });
 
     it('refuses to start without the allowance, so every account is capped', () => {

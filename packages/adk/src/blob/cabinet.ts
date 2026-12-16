@@ -54,6 +54,16 @@ export class BlobCabinet implements CabinetFiles {
     }
   }
 
+  async deleteAllFiles(userId: string): Promise<DeleteResult> {
+    try {
+      await this.blobs.deletePrefix(userId);
+      return { success: true };
+    } catch (err) {
+      console.error('[Cabinet] Delete of all files failed:', message(err));
+      return { error: message(err) };
+    }
+  }
+
   async deleteFile(userId: string, filename: string): Promise<DeleteResult> {
     try {
       await this.blobs.delete(`${userId}/${filename}`);

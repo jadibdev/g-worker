@@ -47,7 +47,7 @@ const pgHarness = (): Harness => {
       await runMigrations(handle.db);
     },
     async reset() {
-      await handle!.sql`TRUNCATE clients CASCADE`;
+      await handle!.sql`TRUNCATE clients, deleted_usage CASCADE`;
       return new PgStore(handle!, { tokenKey });
     },
     async teardown() {
@@ -191,7 +191,7 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
       await store.acquireMessageLock('a@x.com', 'm1');
       await store.deleteClient('a@x.com');
       expect(await store.getClientFull('a@x.com')).toBeNull();
-      expect(await store.listAllFilesInRegistry('a@x.com')).toEqual([]);
+      expect(await store.getFilesFromRegistry('a@x.com', ['f1'])).toEqual([]);
 
       await store.saveClient('a@x.com', { email: 'a@x.com' });
       const fresh = await store.getClientFull('a@x.com');
@@ -361,19 +361,6 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
   });
 
   describe('cabinet registry', () => {
-    it('listAllFilesInRegistry returns every file of the account, including ones off the active Cabinet', async () => {
-      await approved('a@x.com');
-      await approved('b@x.com');
-      await store.addFileToRegistry('a@x.com', { id: 'f1', name: 'one.pdf', storageName: 'one.pdf' } as never);
-      await store.addFileToRegistry('a@x.com', { id: 'f2', name: 'two.pdf', storageName: 'two.pdf' } as never);
-      await store.addFileToRegistry('b@x.com', { id: 'f3', name: 'other.pdf', storageName: 'other.pdf' } as never);
-      await store.saveClient('a@x.com', { cabinet: ['f1'] }); // f2 was removed from the active Cabinet
-
-      const all = await store.listAllFilesInRegistry('a@x.com');
-
-      expect(all.map((f) => f.id).sort()).toEqual(['f1', 'f2']);
-    });
-
     beforeEach(() => store.saveClient('a@x.com', { email: 'a@x.com' }));
 
     const file = (id: string, name = `${id}.pdf`) => ({
@@ -672,6 +659,62 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
       expect((await meta()).emailsUsed).toBe(1);
       expect((await store.acquireMessageLock(user, 'm1')).acquired).toBe(false);
       expect((await meta()).emailsUsed).toBe(0);
+    });
+  });
+
+  describe('usage kept across Delete my data (hosted)', () => {
+    const user = 'a@x.com';
+    const meta = async (id = user) => (await store.getClientMeta(id))!;
+    const signUp = (id = user) => store.saveClient(id, { email: id });
+    /** An account with one slot used, one email triaged, one re-draft and the inference claimed. */
+    const useSome = async () => {
+      await signUp();
+      await store.acquireMessageLock(user, 'm1');
+      await store.chargeTriage(user, 'm1');
+      await store.reserveWorkSlot(user, 'm1');
+      await store.chargeRedraft(user);
+      await store.claimOnboardingInference(user);
+    };
+    const used = { emailsUsed: 1, emailsTriaged: 1, redraftsUsed: 1, inferenceClaimed: true };
+    const fresh = { emailsUsed: 0, emailsTriaged: 0, redraftsUsed: 0, inferenceClaimed: false };
+
+    it('gives the counts back when the same fingerprint signs up again, once', async () => {
+      await useSome();
+      await store.deleteClient(user, { keepUsageAs: 'fp-a' });
+      expect(await store.getClientMeta(user)).toBeNull();
+
+      await signUp();
+      await store.restoreUsage(user, 'fp-a');
+      expect(await meta()).toMatchObject(used);
+
+      // Consumed: a later manual reset is not undone by the next sign-in.
+      await store.deleteClient(user);
+      await signUp();
+      await store.restoreUsage(user, 'fp-a');
+      expect(await meta()).toMatchObject(fresh);
+    });
+
+    it('a different fingerprint starts fresh, and leaves the record for its owner', async () => {
+      await useSome();
+      await store.deleteClient(user, { keepUsageAs: 'fp-a' });
+
+      await signUp('b@x.com');
+      await store.restoreUsage('b@x.com', 'fp-b');
+      expect(await meta('b@x.com')).toMatchObject(fresh);
+
+      await signUp();
+      await store.restoreUsage(user, 'fp-a');
+      expect(await meta()).toMatchObject(used);
+    });
+
+    it('keeps the larger counts when an account is deleted twice before signing back in', async () => {
+      await useSome();
+      await store.deleteClient(user, { keepUsageAs: 'fp-a' });
+      await signUp();
+      await store.deleteClient(user, { keepUsageAs: 'fp-a' });
+      await signUp();
+      await store.restoreUsage(user, 'fp-a');
+      expect(await meta()).toMatchObject(used);
     });
   });
 

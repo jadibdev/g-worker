@@ -76,6 +76,8 @@ export interface DashboardClient {
   emailsUsed?: number;
   /** True only where the server enforces the allowance (hosted); self-hosted leaves it off. */
   allowanceEnforced?: boolean;
+  /** True where Delete my data keeps an email fingerprint with the used counts (hosted). */
+  keepsUsageFingerprint?: boolean;
   draftsCreated?: number;
   draftsSent?: number;
   /** Only `getClient` returns these. */

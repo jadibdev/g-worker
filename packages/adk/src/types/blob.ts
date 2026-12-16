@@ -15,6 +15,8 @@ export interface BlobStore {
   head(key: string): Promise<BlobInfo | null>;
   /** Deleting a key that does not exist is not an error. */
   delete(key: string): Promise<void>;
+  /** Deletes every key under `${prefix}/`, and nothing else. A prefix with no keys is not an error. */
+  deletePrefix(prefix: string): Promise<void>;
   exists(key: string): Promise<boolean>;
 }
 
@@ -48,4 +50,6 @@ export interface CabinetFiles {
   /** Resolves `null` on any failure (the error is logged). */
   downloadFile(userId: string, filename: string): Promise<Buffer | null>;
   deleteFile(userId: string, filename: string): Promise<DeleteResult>;
+  /** Every byte stored for the user: Cabinet files (removed ones too) and inbound attachments. */
+  deleteAllFiles(userId: string): Promise<DeleteResult>;
 }
