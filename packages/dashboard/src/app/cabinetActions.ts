@@ -23,9 +23,9 @@ async function purgeFile(userId: string, fileId: string): Promise<void> {
   }
   try {
     await store.hardDeleteFileFromRegistry(userId, fileId);
-  } catch (err: any) {
+  } catch (err) {
     // The bytes are gone, so the leftover row takes no room.
-    console.warn(`[Cabinet] Could not delete the registry row of ${fileId}:`, err.message);
+    console.warn(`[Cabinet] Could not delete the registry row of ${fileId}:`, err);
   }
 }
 
