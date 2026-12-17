@@ -36,6 +36,7 @@ export async function runScanLoop(
     if (result.status === 'error') return { totals, stoppedBecause: 'error', reason: result.reason };
     if (result.allowanceExhausted) return { totals, stoppedBecause: 'allowance' };
     if (result.done) return { totals, stoppedBecause: 'done' };
+    if (result.status === 'onboarded') continue; // no email yet, by design
     if (result.processed === 0) return { totals, stoppedBecause: 'no-progress' };
   }
   return { totals, stoppedBecause: 'call-limit' };

@@ -95,8 +95,8 @@ export interface CabinetItem {
 
 /** What one Scan & draft call did (`POST /api/scan`). */
 export interface ScanBatchResult {
-  /** `synced` ran a batch; the others did nothing: another call holds the account, the account can't be scanned, or the call failed. */
-  status: 'synced' | 'busy' | 'skipped' | 'error';
+  /** `synced` ran a batch; `onboarded` ran the onboarding scan instead. The others did nothing: another call holds the account, the account can't be scanned, or the call failed. */
+  status: 'synced' | 'onboarded' | 'busy' | 'skipped' | 'error';
   /** Emails handled in this call. */
   processed: number;
   failed: number;

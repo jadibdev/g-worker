@@ -3,18 +3,18 @@ import * as GmailUtils from '../utils/gmailUtils.js';
 
 export class InboxScanner {
   /**
-   * @param {{ enforceAllowance?: boolean }} [options] With `enforceAllowance` (hosted),
-   *   the business-context inference, the one model call here, runs once per account.
+   * @param {{ enforceAllowance?: boolean, gmail?: object }} [options] With `enforceAllowance`
+   *   (hosted), the business-context inference, the one model call here, runs once per account.
+   *   `gmail` replaces the client built from `authClient`.
    */
-  constructor(authClient, geminiClient, store, userId, { enforceAllowance = false } = {}) {
+  constructor(authClient, geminiClient, store, userId, { enforceAllowance = false, gmail: gmailApi } = {}) {
     this.enforceAllowance = enforceAllowance;
     this.authClient = authClient;
     this.geminiClient = geminiClient;
     this.store = store;
     this.userId = userId;
     
-    const auth = this.authClient.getClient();
-    this.gmail = gmail({ version: 'v1', auth });
+    this.gmail = gmailApi ?? gmail({ version: 'v1', auth: this.authClient.getClient() });
   }
 
   async runFullScan() {

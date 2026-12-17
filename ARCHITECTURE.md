@@ -39,7 +39,7 @@ flowchart TB
 
 - **`packages/adk`** holds the domain code and has no web framework dependency. New code is TypeScript run without a build step: Next compiles it for the dashboard (`transpilePackages`), vitest compiles it for tests, and the worker runs it on Node's built-in type stripping. So `.ts` files use erasable syntax only.
 - **The worker** is a long-running process: the sync loop, the pipeline, draft reconciliation, the onboarding scan, and optional Gmail push.
-- **The dashboard** handles sign-in and Gmail consent, shows the activity feed, and runs the actions a person triggers (Approve & Send, answering an Amber card, Cabinet uploads, settings). Long work such as the onboarding inbox scan is handed to the worker.
+- **The dashboard** handles sign-in and Gmail consent, shows the activity feed, and runs the actions a person triggers (Approve & Send, answering an Amber card, Cabinet uploads, settings). Long work such as the onboarding inbox scan is handed to the worker. On Vercel without a `WORKER_URL` there is none, so the first Scan & draft call runs that scan (`lib/scanBatch.js`) before any email is processed.
 
 ## Composition root and configuration
 

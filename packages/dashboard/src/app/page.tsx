@@ -43,6 +43,8 @@ export default function Home() {
   // Real Data
   const isAuthenticated = !!clientData?.hasRefreshToken;
   const isScanning = isAuthenticated && clientData.scanStatus === 'scanning';
+  // No worker (hosted): the first Scan & draft call does the onboarding scan.
+  const onboardsOnScan = isAuthenticated && !clientData.businessContext && (clientData.scanStatus === 'pending' || clientData.scanStatus === 'failed');
   const needsReview = false; // Bypassed for testing
   const isFirstVisit = isAuthenticated && !clientData.scanStatus && !clientData.businessContext; 
   
@@ -124,7 +126,7 @@ export default function Home() {
           {isAuthenticated && (
             <section className={styles.feedSection}>
               <h4 className={styles.feedTitle}>G-worker Activity</h4>
-              <ScanButton disabled={emailsLeft === 0} />
+              <ScanButton disabled={emailsLeft === 0} onboarding={onboardsOnScan} />
               {emailsLeft !== null && (
                 <p className={styles.subtext} data-testid="allowance">
                   {emailsLeft} of {clientData.emailAllowance} emails left

@@ -153,6 +153,15 @@ describe('loadConfig', () => {
     });
   });
 
+  describe('onboarding on demand', () => {
+    it('is on only on Vercel with no worker to hand the scan to', () => {
+      const bare = { ...ossEnv, WORKER_URL: '' };
+      expect(loadConfig(bare).onboardOnDemand).toBe(false);
+      expect(loadConfig({ ...bare, VERCEL: '1' }).onboardOnDemand).toBe(true);
+      expect(loadConfig({ ...bare, VERCEL: '1', WORKER_URL: 'http://worker:8080' }).onboardOnDemand).toBe(false);
+    });
+  });
+
   describe('email allowance', () => {
     it('is not enforced unless ENFORCE_EMAIL_ALLOWANCE is on (self-hosted default)', () => {
       expect(loadConfig(ossEnv).allowance.enforce).toBe(false);

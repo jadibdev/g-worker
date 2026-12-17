@@ -114,6 +114,8 @@ const envSchema = z.object({
   // --- Worker ---
   WORKER_API_KEY: optionalString,
   WORKER_URL: z.url({ error: 'must be a URL' }).optional(),
+  /** Set by Vercel itself ("1"), where no worker process can run. */
+  VERCEL: optionalString,
 });
 
 type Env = z.infer<typeof envSchema>;
@@ -157,6 +159,8 @@ export interface AppConfig {
     webhookAudience?: string;
   };
   worker: { apiKey?: string; url?: string };
+  /** On Vercel without a WORKER_URL: the first Scan & draft call runs the onboarding scan. */
+  onboardOnDemand: boolean;
   /** `enforce`: stop processing new email for an account once its allowance or triage backstop is used. */
   allowance: { enforce: boolean };
 }
@@ -255,6 +259,7 @@ function toConfig(env: Env): AppConfig {
       webhookAudience: env.WEBHOOK_AUDIENCE,
     },
     worker: { apiKey: env.WORKER_API_KEY, url: env.WORKER_URL },
+    onboardOnDemand: Boolean(env.VERCEL) && !env.WORKER_URL,
     allowance: { enforce: env.ENFORCE_EMAIL_ALLOWANCE },
   };
 }

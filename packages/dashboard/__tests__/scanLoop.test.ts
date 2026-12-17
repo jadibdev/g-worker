@@ -27,6 +27,14 @@ describe('runScanLoop', () => {
     expect(seen).toEqual([10, 20, 24]);
   });
 
+  it('carries on after the onboarding call, which scans no email', async () => {
+    const scan = sequence(batch({ status: 'onboarded', processed: 0 }), batch({ processed: 3, done: true }));
+
+    const out = await runScanLoop(scan);
+
+    expect(out).toEqual({ totals: { processed: 3, failed: 0, calls: 2 }, stoppedBecause: 'done' });
+  });
+
   it('stops when the allowance is used up', async () => {
     const scan = sequence(batch({ processed: 5, allowanceExhausted: true, done: true }), batch({}));
     expect((await runScanLoop(scan)).stoppedBecause).toBe('allowance');

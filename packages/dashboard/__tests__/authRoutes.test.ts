@@ -324,6 +324,17 @@ describe('GET /api/auth/callback: onboarding scan (F4)', () => {
     expect(workerCalls()).toEqual([]);
   });
 
+  it('leaves the scan to the first Scan & draft call where no worker runs', async () => {
+    mocks.config.onboardOnDemand = true;
+    const state = await issuedState();
+
+    await callback(callbackRequest({ state, cookie: state }));
+
+    expect(workerCalls()).toEqual([]);
+    const scanWrites = mocks.saveClient.mock.calls.filter(([, data]) => 'scanStatus' in data);
+    expect(scanWrites).toEqual([['owner@example.com', { scanStatus: 'pending', scanProgress: 0 }]]);
+  });
+
   it('does not request a scan for a client that already has business context', async () => {
     mocks.getClient.mockResolvedValue({ status: 'approved', businessContext: { businessName: 'Oasis' } });
     const state = await issuedState();

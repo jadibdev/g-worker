@@ -15,7 +15,7 @@ const STOP_TEXT: Record<ScanStop, string> = {
 };
 
 /** Runs Scan & draft until the inbox is done or the allowance is used up. Hidden where the data source has no mailbox (the demo). */
-export default function ScanButton({ disabled = false }: { disabled?: boolean }) {
+export default function ScanButton({ disabled = false, onboarding = false }: { disabled?: boolean; onboarding?: boolean }) {
   const source = useDataSource();
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<ScanTotals | null>(null);
@@ -44,11 +44,18 @@ export default function ScanButton({ disabled = false }: { disabled?: boolean })
       <button onClick={onClick} disabled={running || disabled}>
         {running ? 'Scanning…' : 'Scan & draft'}
       </button>
+      {onboarding && !running && !message && <p>Your first scan starts by learning about your business from recent email.</p>}
       {progress && (
         <p role="status">
-          {progress.processed} {progress.processed === 1 ? 'email' : 'emails'} scanned
-          {progress.failed > 0 ? `, ${progress.failed} failed` : ''}
-          {message ? `. ${message}` : '…'}
+          {onboarding && running && progress.calls === 0 ? (
+            'Getting to know your business from recent email…'
+          ) : (
+            <>
+              {progress.processed} {progress.processed === 1 ? 'email' : 'emails'} scanned
+              {progress.failed > 0 ? `, ${progress.failed} failed` : ''}
+              {message ? `. ${message}` : '…'}
+            </>
+          )}
         </p>
       )}
     </div>

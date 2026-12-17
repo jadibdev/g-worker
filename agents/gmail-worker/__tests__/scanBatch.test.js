@@ -181,3 +181,76 @@ describe('runScanBatch (the Scan & draft button)', () => {
     expect((await store.getClientMeta(USER)).emailsUsed).toBe(0);
   });
 });
+
+describe('runScanBatch onboarding where no worker runs', () => {
+  let store;
+  let fake;
+  let ai;
+  let services;
+
+  beforeEach(async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    store = new MemoryStore();
+    await store.saveClient(USER, approvedClient({ scanStatus: 'pending' }));
+    fake = createFakeGmail();
+    fake.deliver({ id: 'm1' });
+    ai = createFakeAI();
+    ai.inferBusinessContext = vi.fn(async () => ({ businessDescription: 'A studio', role: 'Owner', confidenceScore: 'HIGH' }));
+    services = {
+      store,
+      cabinet: {},
+      ai,
+      config: { google: {}, ai: { models: { fast: 'f', smart: 's' } }, allowance: { enforce: true }, onboardOnDemand: true },
+    };
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const scan = () => runScanBatch(USER, services, { gmailFor: () => fake.gmail, log: quiet });
+
+  it('learns the business context in its own call, then drafts on the next one', async () => {
+    const first = await scan();
+
+    expect(first).toMatchObject({ status: 'onboarded', processed: 0, done: false });
+    expect(await store.getClientMeta(USER)).toMatchObject({ scanStatus: 'complete', businessContext: { businessDescription: 'A studio' } });
+    expect(ai.triageEmail).not.toHaveBeenCalled();
+
+    const second = await scan();
+
+    expect(second).toMatchObject({ status: 'synced', processed: 1, done: true });
+    expect(ai.inferBusinessContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not repeat an inference the account already used, and still gets to the email', async () => {
+    await store.claimOnboardingInference(USER);
+
+    expect((await scan()).status).toBe('onboarded');
+    expect(await scan()).toMatchObject({ status: 'synced', processed: 1 });
+    expect(ai.inferBusinessContext).not.toHaveBeenCalled();
+  });
+
+  it('frees the account when the onboarding scan fails, and tries again on the next call', async () => {
+    fake.gmail.users.getProfile.mockRejectedValueOnce(new Error('Gmail is down'));
+
+    await expect(scan()).rejects.toThrow('Gmail is down');
+    expect((await store.getClientMeta(USER)).scanStatus).toBe('failed');
+
+    expect((await scan()).status).toBe('onboarded');
+    expect(ai.inferBusinessContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers busy while another call holds the account', async () => {
+    await store.claimTenantSync(USER, 60);
+
+    expect(await scan()).toMatchObject({ status: 'busy', done: true });
+    expect(ai.inferBusinessContext).not.toHaveBeenCalled();
+  });
+
+  it('leaves onboarding to the worker where there is one', async () => {
+    services.config.onboardOnDemand = false;
+
+    expect(await scan()).toMatchObject({ status: 'synced', processed: 1 });
+    expect(ai.inferBusinessContext).not.toHaveBeenCalled();
+  });
+});

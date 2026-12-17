@@ -147,7 +147,10 @@ export async function GET(request: NextRequest) {
       await store.restoreUsage(userId, usageFingerprint(config.usageFingerprintKey!, userId));
     }
 
-    if (!hasContext) {
+    if (!hasContext && config.onboardOnDemand) {
+      // No worker here: the first Scan & draft call runs the onboarding scan.
+      await store.saveClient(userId, { scanStatus: 'pending', scanProgress: 0 });
+    } else if (!hasContext) {
       console.log(`[Auth] New user ${userId} detected. Asking the worker for the onboarding scan...`);
       // Shown as in progress right away; also the state the worker resumes from if this request fails.
       await store.saveClient(userId, { scanStatus: 'scanning', scanProgress: 0 });
