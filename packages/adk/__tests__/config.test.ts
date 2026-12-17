@@ -334,7 +334,7 @@ describe('loadConfig', () => {
         '  - TOKEN_ENCRYPTION_KEY: must be 32 bytes as 64 hex characters',
         '  - GOOGLE_CLIENT_SECRET: is required',
         '  - ALLOWED_EMAILS.1: must be a comma-separated list of email addresses',
-        '  - BLOB_DRIVER: must be local or s3',
+        '  - BLOB_DRIVER: must be local, s3 or postgres',
         '  - SYNC_INTERVAL_SECONDS: must be greater than 0',
       ]);
       expect(error.issues).toHaveLength(8);

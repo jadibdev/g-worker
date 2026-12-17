@@ -14,8 +14,7 @@ import {
   PostgresBlobStore,
   S3BlobStore,
 } from '../src/blob/index.ts';
-import { createDb, type DbHandle } from '../src/db/client.ts';
-import { runMigrations } from '../src/db/migrate.ts';
+import postgres from 'postgres';
 
 /**
  * One contract, run against every driver. LocalBlobStore always runs (in a temp
@@ -24,8 +23,8 @@ import { runMigrations } from '../src/db/migrate.ts';
  *   TEST_S3_ENDPOINT=http://localhost:9000 TEST_S3_BUCKET=gworker-test \
  *   TEST_S3_ACCESS_KEY_ID=minioadmin TEST_S3_SECRET_ACCESS_KEY=minioadmin npm test
  *
- * PostgresBlobStore runs when TEST_DATABASE_URL is set (CI does), in a database
- * of its own so it can't collide with the store contract, which wipes its one.
+ * PostgresBlobStore runs when TEST_DATABASE_URL is set (CI does), in a schema
+ * of its own: the store contract wipes `public`.
  *
  * (TEST_S3_REGION is optional.) The bucket is created if missing, and every key
  * the run writes sits under a random prefix that is removed afterwards.
@@ -301,25 +300,22 @@ if (s3Configured) {
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
 if (databaseUrl) {
-  const name = 'gworker_blobs_test';
-  const url = new URL(databaseUrl);
-  url.pathname = `/${name}`;
-  let handle: DbHandle;
+  const schema = 'blob_contract';
+  let sql: postgres.Sql;
+  /** A fresh `blobs` table from the migration's own SQL, in a schema of its own. */
   const open = async () => {
-    const admin = createDb(databaseUrl, { max: 1 });
-    await admin.sql.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    await admin.sql.unsafe(`CREATE DATABASE ${name}`);
-    await admin.close();
-    handle = createDb(url.toString(), { max: 10 });
-    await runMigrations(handle.db);
-    return handle;
+    sql = postgres(databaseUrl, { max: 10, onnotice: () => {}, connection: { search_path: schema } });
+    await sql.unsafe(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    await sql.unsafe(`CREATE SCHEMA ${schema}`);
+    await sql.unsafe(await readFile(new URL('../src/db/migrations/0004_blobs.sql', import.meta.url), 'utf8'));
+    return sql;
   };
 
   blobStoreContract(
     'PostgresBlobStore',
-    async () => ({ store: new PostgresBlobStore((await open()).sql), prefix: '' }),
+    async () => ({ store: new PostgresBlobStore(await open()), prefix: '' }),
     async () => {
-      await handle.close();
+      await sql.end();
     },
   );
 
@@ -329,13 +325,13 @@ if (databaseUrl) {
     const put = (key: string, size: number) => store.put(key, Buffer.alloc(size, 1), 'text/plain');
 
     beforeAll(async () => {
-      store = new PostgresBlobStore((await open()).sql, limits);
+      store = new PostgresBlobStore(await open(), limits);
     });
     afterAll(async () => {
-      await handle.close();
+      await sql.end();
     });
     beforeEach(async () => {
-      await handle.sql`TRUNCATE blobs`;
+      await sql`TRUNCATE blobs`;
     });
 
     it('takes a file at the per-file cap and refuses one byte more', async () => {
