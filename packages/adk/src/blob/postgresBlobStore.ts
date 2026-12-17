@@ -53,7 +53,7 @@ export class PostgresBlobStore implements BlobStore {
                  coalesce(sum(octet_length(data)), 0)::float8 AS total
           FROM blobs WHERE key <> ${key}`;
         if (used!.account + data.length > limits.accountBytes) {
-          throw new BlobLimitError(`Your ${limits.accountBytes / MB} MB of file storage is full. Removed files still count.`);
+          throw new BlobLimitError(`Your ${limits.accountBytes / MB} MB of file storage is full. Remove a file to make room.`);
         }
         if (used!.total + data.length > limits.totalBytes) {
           throw new BlobLimitError("G-worker's file storage is full right now.");

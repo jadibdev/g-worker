@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   mockDeleteFile: vi.fn().mockResolvedValue(true),
   mockGetClient: vi.fn().mockResolvedValue({ id: 'user_123', status: 'approved', cabinet: [] }),
   mockAddFileToRegistry: vi.fn().mockResolvedValue(true),
+  mockHardDeleteFileFromRegistry: vi.fn(),
+  mockGetFileFromRegistry: vi.fn(),
   mockGetFilesFromRegistry: vi.fn().mockResolvedValue([]),
   mockChargeRedraft: vi.fn().mockResolvedValue(true),
   mockGetClientFull: vi.fn(),
@@ -71,6 +73,8 @@ vi.mock('@/lib/services', () => ({
       incrementAnalytics: mocks.mockIncrementAnalytics,
       getClient: mocks.mockGetClient,
       addFileToRegistry: mocks.mockAddFileToRegistry,
+      hardDeleteFileFromRegistry: mocks.mockHardDeleteFileFromRegistry,
+      getFileFromRegistry: mocks.mockGetFileFromRegistry,
       getFilesFromRegistry: mocks.mockGetFilesFromRegistry,
       chargeRedraft: mocks.mockChargeRedraft,
       getClientFull: mocks.mockGetClientFull,
@@ -126,7 +130,7 @@ import {
   getMetadata,
   deleteMyData
 } from '../src/app/actions';
-import { uploadToCabinet } from '../src/app/cabinetActions';
+import { uploadToCabinet, removeFromCabinet } from '../src/app/cabinetActions';
 import { services } from '@/lib/services';
 import { ContextGuard, CorrectionProcessor, parseAttachment } from '@g-worker/adk';
 
@@ -422,6 +426,62 @@ describe('Dashboard Server Actions', () => {
 
       expect(mocks.mockRevokeToken).not.toHaveBeenCalled();
       expect(mocks.mockDeleteClient).toHaveBeenCalled();
+    });
+  });
+
+  describe('removing and replacing Cabinet files', () => {
+    const mocked = services as unknown as { config?: unknown };
+    const hosted = () => { mocked.config = { allowance: { enforce: true } }; };
+    const pointers = () => mocks.mockSaveClient.mock.calls.map(([, data]) => data.cabinet);
+    beforeEach(() => {
+      mocks.mockGetClient.mockResolvedValue({ id: 'user_123', cabinet: ['file_1', 'file_2'] });
+      mocks.mockGetFileFromRegistry.mockResolvedValue({ id: 'file_1', name: 'rates.txt', storageName: '1_rates.txt' });
+      mocks.mockDeleteFile.mockResolvedValue({ success: true });
+      mocks.mockHardDeleteFileFromRegistry.mockResolvedValue(undefined);
+    });
+    afterEach(() => { delete mocked.config; });
+
+    it('hosted: deletes the bytes and the registry row, after unlisting the file', async () => {
+      hosted();
+
+      expect(await removeFromCabinet('file_1')).toEqual({ success: true });
+
+      expect(mocks.mockDeleteFile).toHaveBeenCalledWith('user_123', '1_rates.txt');
+      expect(mocks.mockHardDeleteFileFromRegistry).toHaveBeenCalledWith('user_123', 'file_1');
+      expect(pointers()).toEqual([['file_2']]);
+      expect(mocks.mockSaveClient.mock.invocationCallOrder[0]).toBeLessThan(mocks.mockDeleteFile.mock.invocationCallOrder[0]);
+    });
+
+    it('hosted: lists the file again when its bytes cannot be deleted', async () => {
+      hosted();
+      mocks.mockDeleteFile.mockResolvedValueOnce({ error: 'storage down' });
+
+      expect(await removeFromCabinet('file_1')).toEqual({ error: 'Failed to remove file from Cabinet.' });
+
+      expect(pointers()).toEqual([['file_2'], ['file_1', 'file_2']]);
+      expect(mocks.mockHardDeleteFileFromRegistry).not.toHaveBeenCalled();
+    });
+
+    it('self-hosted: only unlists the file', async () => {
+      await removeFromCabinet('file_1');
+
+      expect(pointers()).toEqual([['file_2']]);
+      expect(mocks.mockDeleteFile).not.toHaveBeenCalled();
+      expect(mocks.mockHardDeleteFileFromRegistry).not.toHaveBeenCalled();
+    });
+
+    it.each([[true, 1], [false, 0]])('a same-name upload deletes the version it replaces (hosted %s)', async (enforce, deletions) => {
+      if (enforce) hosted();
+      mocks.mockGetFilesFromRegistry.mockResolvedValue([{ id: 'file_1', name: 'Rates.txt', storageName: '1_rates.txt' }]);
+      mocks.mockUploadFile.mockResolvedValue({ success: true });
+      mocks.mockAddFileToRegistry.mockResolvedValue(true);
+      const formData = new FormData();
+      formData.append('file', new File(['new'], 'rates.txt', { type: 'text/plain' }));
+
+      await uploadToCabinet(formData);
+
+      expect(mocks.mockDeleteFile).toHaveBeenCalledTimes(deletions);
+      expect(mocks.mockHardDeleteFileFromRegistry).toHaveBeenCalledTimes(deletions);
     });
   });
 

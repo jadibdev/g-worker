@@ -499,6 +499,33 @@ describe('gmail-worker - processEmail integration tests', () => {
       expect(await run('msg_self', false)).toEqual([true, true, true, true, true]);
     });
 
+    it('hosted: parses attachments without storing them; self-hosted stores them', async () => {
+      const parts = [{ filename: 'brief.txt', mimeType: 'text/plain', body: { attachmentId: 'att_1', size: 10 } }];
+      const client = { id: 'client_xyz', email: 'client@example.com', refreshToken: 'token123', status: 'approved', workerActive: true, draftsCreated: 0, categories: { lead: true } };
+      mockGemini.triageEmail = vi.fn().mockResolvedValue({ category: 'LEAD', isActionable: true, priority: 'HIGH', senderIntent: 'x' });
+      Object.assign(mockStore, {
+        chargeTriage: vi.fn().mockResolvedValue(true),
+        reserveWorkSlot: vi.fn().mockResolvedValue(true),
+        releaseWorkSlot: vi.fn().mockResolvedValue(undefined)
+      });
+      const run = async (id, enforceAllowance) => {
+        mockCabinet.uploadInboundAttachment.mockClear();
+        const parse = vi.fn().mockResolvedValue('the brief');
+        const email = { id, threadId: `thread_${id}`, snippet: 's', payload: { headers: [{ name: 'Subject', value: 'Brief' }, { name: 'From', value: 'Stranger <stranger@example.com>' }], parts } };
+        await processEmail(email, { ...client, processedMessageIds: [] }, {
+          ...mockDeps,
+          enforceAllowance,
+          downloadAttachment: vi.fn().mockResolvedValue(Buffer.from('x')),
+          parseAttachment: parse
+        });
+        expect(parse).toHaveBeenCalledTimes(1);
+        return mockCabinet.uploadInboundAttachment.mock.calls.length;
+      };
+
+      expect(await run('msg_hosted', true)).toBe(0);
+      expect(await run('msg_self', false)).toBe(1);
+    });
+
     it('does NOT trigger attachment downloads or parsing when email is triaged out as non-actionable', async () => {
       const emailData = {
         id: 'msg_spam_att',

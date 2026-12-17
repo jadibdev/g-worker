@@ -70,7 +70,7 @@ Postgres schema (`packages/adk/src/db/schema.ts`, migrations in `src/db/migratio
 | `contacts` | Known correspondents |
 | `blobs` | File bytes, when `BLOB_DRIVER=postgres` |
 
-Blob keys: `${userId}/${storageName}` for Cabinet files and `${userId}/inbound/${messageId}/${file}` for inbound attachments.
+Blob keys: `${userId}/${storageName}` for Cabinet files and `${userId}/inbound/${messageId}/${file}` for inbound attachments. Hosted (`ENFORCE_EMAIL_ALLOWANCE`) stores no inbound attachments, and removing or replacing a Cabinet file deletes it.
 
 ## The sync loop
 

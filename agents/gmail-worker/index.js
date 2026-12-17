@@ -318,7 +318,9 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
       const downloadFn = deps.downloadAttachment || deps.GmailUtils?.downloadAttachment || GmailUtils.downloadAttachment;
       const parseFn = deps.parseAttachment || parseAttachment;
       const buffer = await downloadFn(g, emailData.id, att.attachmentId, att.inlineData);
-      if (c && typeof c.uploadInboundAttachment === 'function') {
+      // Nothing reads the stored copy back, so hosted keeps only the parsed text
+      // and leaves the account's storage to the user's own files.
+      if (!deps.enforceAllowance && c && typeof c.uploadInboundAttachment === 'function') {
         await c.uploadInboundAttachment(userId, emailData.id, att.filename, buffer, att.mimeType);
       }
       const text = await parseFn(buffer, att.mimeType, { ai: ocrAllowed ? gem : undefined });

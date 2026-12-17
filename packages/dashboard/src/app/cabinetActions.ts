@@ -11,6 +11,25 @@ import { withOcrBudget } from '@/lib/modelBudget';
 const { store, cabinet } = services;
 
 /**
+ * Hosted: deletes a file that left the Cabinet, so only files the user still has
+ * count toward their storage cap. Throws only while the bytes are still stored.
+ * Self-hosted keeps removed files (soft delete).
+ */
+async function purgeFile(userId: string, fileId: string): Promise<void> {
+  const item = await store.getFileFromRegistry(userId, fileId);
+  if (item?.storageName) {
+    const res = await cabinet.deleteFile(userId, item.storageName);
+    if (res.error) throw new Error(res.error);
+  }
+  try {
+    await store.hardDeleteFileFromRegistry(userId, fileId);
+  } catch (err: any) {
+    // The bytes are gone, so the leftover row takes no room.
+    console.warn(`[Cabinet] Could not delete the registry row of ${fileId}:`, err.message);
+  }
+}
+
+/**
  * Upload a file to the Cabinet
  */
 export async function uploadToCabinet(formData: FormData) {
@@ -90,6 +109,13 @@ export async function uploadToCabinet(formData: FormData) {
       throw new Error("Failed to save file metadata. Upload rolled back.");
     }
 
+    // Hosted: a version this upload replaced is no longer the user's to see or remove.
+    if (services.config?.allowance?.enforce) {
+      for (const id of collisionIds) {
+        await purgeFile(userId, id).catch((err) => console.warn(`[uploadToCabinet] Could not delete replaced file ${id}:`, err.message));
+      }
+    }
+
     revalidatePath('/');
     return { success: true, item: cabinetItem };
   } catch (err: any) {
@@ -99,7 +125,7 @@ export async function uploadToCabinet(formData: FormData) {
 }
 
 /**
- * Remove a file from the Cabinet (Soft Delete)
+ * Remove a file from the Cabinet. Self-hosted: soft delete. Hosted: the file is deleted.
  */
 export async function removeFromCabinet(fileId: string) {
   assertNotDemo('this server action');
@@ -114,9 +140,17 @@ export async function removeFromCabinet(fileId: string) {
       return { error: "File pointer not found in Cabinet." };
     }
 
-    // Soft delete: only remove pointer, do NOT delete from blob storage or registry
+    // Pointer first, so the page never lists a file whose bytes are gone.
     const updatedCabinet = currentCabinet.filter((id: string) => id !== fileId);
     await store.saveClient(userId, { cabinet: updatedCabinet });
+    if (services.config?.allowance?.enforce) {
+      try {
+        await purgeFile(userId, fileId);
+      } catch (err) {
+        await store.saveClient(userId, { cabinet: currentCabinet }); // listed again, to retry
+        throw err;
+      }
+    }
 
     revalidatePath('/');
     return { success: true };

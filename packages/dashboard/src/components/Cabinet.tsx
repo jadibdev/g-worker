@@ -63,7 +63,8 @@ export default function Cabinet({ items, disabled = false }: CabinetProps) {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to remove this document from the Cabinet?')) return;
-    await source.removeFromCabinet(id);
+    const res = await source.removeFromCabinet(id);
+    if (!res.success) alert(res.error || 'Could not remove the file.');
   };
 
   const formatSize = (bytes: number = 0) => {
