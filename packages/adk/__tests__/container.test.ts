@@ -5,7 +5,7 @@ import { createServices, createLazyServices } from '../src/container.ts';
 import { loadConfig } from '../src/config.ts';
 import { AISdkClient } from '../src/ai/aiClient.ts';
 import { PgStore } from '../src/store/pgStore.ts';
-import { BlobCabinet, LocalBlobStore, S3BlobStore } from '../src/blob/index.ts';
+import { BlobCabinet, HOSTED_BLOB_LIMITS, LocalBlobStore, PostgresBlobStore, S3BlobStore } from '../src/blob/index.ts';
 
 const config = loadConfig({
   // Nothing listens here: postgres.js only connects on the first query.
@@ -69,6 +69,16 @@ describe('createServices', () => {
     expect(blobs).toBeInstanceOf(S3BlobStore);
     expect((blobs as S3BlobStore).bucket).toBe('cabinet');
     expect(await (blobs as S3BlobStore).client.config.forcePathStyle).toBe(true);
+  });
+
+  it('puts the Cabinet in the database when BLOB_DRIVER=postgres, capped only in hosted mode', () => {
+    const blobsFor = (enforce: boolean) =>
+      (createServices({ ...config, blob: { driver: 'postgres' }, allowance: { enforce } }).cabinet as BlobCabinet)
+        .blobs as PostgresBlobStore;
+
+    expect(blobsFor(true)).toBeInstanceOf(PostgresBlobStore);
+    expect(blobsFor(true).limits).toBe(HOSTED_BLOB_LIMITS);
+    expect(blobsFor(false).limits).toBeUndefined();
   });
 
   it('builds the AI client once, on first access', () => {

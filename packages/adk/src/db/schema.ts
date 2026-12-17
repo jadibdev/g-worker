@@ -17,6 +17,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -32,6 +33,8 @@ const extra = () =>
     .$type<Record<string, unknown>>()
     .notNull()
     .default(sql`'{}'::jsonb`);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 
 export const clients = pgTable(
   'clients',
@@ -226,3 +229,10 @@ export const contacts = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.email] })],
 );
+
+/** Stored files when `BLOB_DRIVER=postgres` (blob/postgresBlobStore.ts). Keys start with the user id. */
+export const blobs = pgTable('blobs', {
+  key: text('key').primaryKey(),
+  contentType: text('content_type').notNull(),
+  data: bytea('data').notNull(),
+});

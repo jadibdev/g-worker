@@ -15,8 +15,11 @@ export {
   InvalidBlobKeyError,
   LocalBlobStore,
   S3BlobStore,
+  PostgresBlobStore,
+  BlobLimitError,
+  HOSTED_BLOB_LIMITS,
 } from './blob/index.ts';
-export type { S3BlobStoreOptions } from './blob/index.ts';
+export type { S3BlobStoreOptions, BlobLimits } from './blob/index.ts';
 export type * from './types/index.ts';
 export { PgStore } from './store/pgStore.ts';
 export { MemoryStore } from './store/memoryStore.ts';

@@ -2,10 +2,20 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CreateBucketCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import type { BlobStore } from '../src/types/blob.ts';
-import { BlobCabinet, InvalidBlobKeyError, LocalBlobStore, S3BlobStore } from '../src/blob/index.ts';
+import {
+  BlobCabinet,
+  BlobLimitError,
+  HOSTED_BLOB_LIMITS,
+  InvalidBlobKeyError,
+  LocalBlobStore,
+  PostgresBlobStore,
+  S3BlobStore,
+} from '../src/blob/index.ts';
+import { createDb, type DbHandle } from '../src/db/client.ts';
+import { runMigrations } from '../src/db/migrate.ts';
 
 /**
  * One contract, run against every driver. LocalBlobStore always runs (in a temp
@@ -13,6 +23,9 @@ import { BlobCabinet, InvalidBlobKeyError, LocalBlobStore, S3BlobStore } from '.
  *
  *   TEST_S3_ENDPOINT=http://localhost:9000 TEST_S3_BUCKET=gworker-test \
  *   TEST_S3_ACCESS_KEY_ID=minioadmin TEST_S3_SECRET_ACCESS_KEY=minioadmin npm test
+ *
+ * PostgresBlobStore runs when TEST_DATABASE_URL is set (CI does), in a database
+ * of its own so it can't collide with the store contract, which wipes its one.
  *
  * (TEST_S3_REGION is optional.) The bucket is created if missing, and every key
  * the run writes sits under a random prefix that is removed afterwards.
@@ -280,5 +293,87 @@ if (s3Configured) {
 } else {
   describe.skip('BlobStore contract: S3BlobStore (set TEST_S3_ENDPOINT, TEST_S3_BUCKET, TEST_S3_ACCESS_KEY_ID, TEST_S3_SECRET_ACCESS_KEY)', () => {
     it('skipped', () => {});
+  });
+}
+
+// --- PostgresBlobStore: runs only with TEST_DATABASE_URL ---
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+
+if (databaseUrl) {
+  const name = 'gworker_blobs_test';
+  const url = new URL(databaseUrl);
+  url.pathname = `/${name}`;
+  let handle: DbHandle;
+  const open = async () => {
+    const admin = createDb(databaseUrl, { max: 1 });
+    await admin.sql.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await admin.sql.unsafe(`CREATE DATABASE ${name}`);
+    await admin.close();
+    handle = createDb(url.toString(), { max: 10 });
+    await runMigrations(handle.db);
+    return handle;
+  };
+
+  blobStoreContract(
+    'PostgresBlobStore',
+    async () => ({ store: new PostgresBlobStore((await open()).sql), prefix: '' }),
+    async () => {
+      await handle.close();
+    },
+  );
+
+  describe('PostgresBlobStore size caps', () => {
+    let store: PostgresBlobStore;
+    const limits = { fileBytes: 10, accountBytes: 25, totalBytes: 40 };
+    const put = (key: string, size: number) => store.put(key, Buffer.alloc(size, 1), 'text/plain');
+
+    beforeAll(async () => {
+      store = new PostgresBlobStore((await open()).sql, limits);
+    });
+    afterAll(async () => {
+      await handle.close();
+    });
+    beforeEach(async () => {
+      await handle.sql`TRUNCATE blobs`;
+    });
+
+    it('takes a file at the per-file cap and refuses one byte more', async () => {
+      await put('a/ok', 10);
+      await expect(put('a/big', 11)).rejects.toBeInstanceOf(BlobLimitError);
+      expect(await store.exists('a/big')).toBe(false);
+    });
+
+    it('caps each account, counting a replaced file once, and frees room on delete', async () => {
+      await put('a/1', 10);
+      await put('a/inbound/m1/2', 10);
+      await put('a/3', 5);
+      await expect(put('a/4', 1)).rejects.toThrow('file storage is full');
+      await put('a/3', 5); // the same file again takes no more room
+      await put('ab/1', 10); // another account, however similar its id
+
+      await store.delete('a/1');
+      await put('a/4', 10);
+    });
+
+    it('caps the whole instance', async () => {
+      for (const key of ['a/1', 'b/1', 'c/1', 'd/1']) await put(key, 10);
+      await expect(put('e/1', 1)).rejects.toThrow("G-worker's file storage is full");
+    });
+
+    it('does not let concurrent uploads overshoot', async () => {
+      const results = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => put(`a/${i}`, 10)));
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(2);
+    });
+
+    it('reaches the Cabinet as a refusal the user can be shown', async () => {
+      const res = await new BlobCabinet(store).uploadFile('a', 'big', Buffer.alloc(11), 'text/plain');
+      expect(res).toEqual({ error: expect.stringContaining('too large'), limit: true });
+    });
+
+    it('hosted caps leave room under the request and database limits', () => {
+      expect(HOSTED_BLOB_LIMITS.fileBytes).toBeLessThan(4.5e6);
+      expect(HOSTED_BLOB_LIMITS.totalBytes).toBeLessThan(1e9);
+    });
   });
 }

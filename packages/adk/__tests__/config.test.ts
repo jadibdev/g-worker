@@ -132,6 +132,10 @@ describe('loadConfig', () => {
       });
     });
 
+    it('accepts BLOB_DRIVER=postgres with nothing else to set', () => {
+      expect(loadConfig({ ...ossEnv, BLOB_DRIVER: 'postgres' }).blob).toEqual({ driver: 'postgres' });
+    });
+
     it('derives the OAuth redirect from APP_URL, ignoring a trailing slash', () => {
       const config = loadConfig({ ...baseEnv, APP_URL: 'https://gworker.example.com/' });
 

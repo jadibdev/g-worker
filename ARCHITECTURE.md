@@ -50,7 +50,7 @@ Each process builds its services once: `createLazyServices(() => createServices(
 | Service | Implementation |
 |---|---|
 | `store` | `PgStore` on Drizzle + postgres.js (`MemoryStore` in tests; both pass the same contract suite) |
-| `cabinet` | `BlobCabinet` over `LocalBlobStore` (path-traversal-safe keys) or `S3BlobStore` (any S3-compatible service), picked by `BLOB_DRIVER` |
+| `cabinet` | `BlobCabinet` over `LocalBlobStore` (path-traversal-safe keys), `S3BlobStore` (any S3-compatible service) or `PostgresBlobStore` (the `blobs` table; size caps in hosted mode), picked by `BLOB_DRIVER` |
 | `ai` | `AISdkClient` on the Vercel AI SDK for the configured provider, built on first use |
 
 Gmail refresh tokens are encrypted with AES-256-GCM under `TOKEN_ENCRYPTION_KEY` before they reach the `client_credentials` table (`src/utils/tokenCrypto.ts`), and the dashboard strips them from anything sent to the browser (`src/lib/sanitizeClient.ts`).
@@ -68,6 +68,7 @@ Postgres schema (`packages/adk/src/db/schema.ts`, migrations in `src/db/migratio
 | `pending_drafts` | Drafts created and not yet sent or discarded, for reconciliation |
 | `cabinet_files` | Cabinet file registry; the bytes live in the blob store |
 | `contacts` | Known correspondents |
+| `blobs` | File bytes, when `BLOB_DRIVER=postgres` |
 
 Blob keys: `${userId}/${storageName}` for Cabinet files and `${userId}/inbound/${messageId}/${file}` for inbound attachments.
 

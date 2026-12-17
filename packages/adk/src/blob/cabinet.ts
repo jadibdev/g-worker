@@ -1,4 +1,5 @@
 import type { BlobStore, CabinetFiles, DeleteResult, InboundUploadResult, UploadResult } from '../types/blob.ts';
+import { BlobLimitError } from './postgresBlobStore.ts';
 
 /**
  * The Cabinet operations, on top of any `BlobStore` (spec §5.4). Replaces the
@@ -21,7 +22,7 @@ export class BlobCabinet implements CabinetFiles {
       return { success: true, storageName: filename };
     } catch (err) {
       console.error('[Cabinet] Upload failed:', message(err));
-      return { error: message(err) };
+      return err instanceof BlobLimitError ? { error: err.message, limit: true } : { error: message(err) };
     }
   }
 

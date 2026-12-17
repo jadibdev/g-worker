@@ -75,6 +75,8 @@ export default function ContextRequestCard({ activity, cabinetItems, isInline = 
           if (prev.includes(newItemId)) return prev;
           return [...prev, newItemId];
         });
+      } else if (!res.success) {
+        alert(res.error || 'Upload failed');
       }
     } catch (err) {
       console.error("Failed to upload file:", err);

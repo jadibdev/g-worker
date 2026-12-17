@@ -31,9 +31,10 @@ export default function Cabinet({ items, disabled = false }: CabinetProps) {
       return;
     }
 
-    // 2. Check file size (4.5MB client limit to stay safely under 5MB server limit)
-    if (file.size > 4.5 * 1024 * 1024) {
-      alert("File is too large. Maximum size is 4.5MB.");
+    // 2. Check file size: under the server action limit, or Vercel's smaller request limit
+    const maxMb = Number(process.env.NEXT_PUBLIC_UPLOAD_MAX_MB || 4.5);
+    if (file.size > maxMb * 1024 * 1024) {
+      alert(`File is too large. Maximum size is ${maxMb}MB.`);
       e.target.value = '';
       return;
     }

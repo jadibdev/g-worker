@@ -29,6 +29,13 @@
       "when": 1795792604458,
       "tag": "0003_deleted_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795792605458,
+      "tag": "0004_blobs",
+      "breakpoints": true
     }
   ]
 }

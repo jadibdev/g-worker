@@ -36,6 +36,14 @@ export async function uploadToCabinet(formData: FormData) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
     
+    // Stored first: a file a size cap refuses must not cost an OCR call.
+    const uploadRes = await cabinet.uploadFile(userId, storageName, buffer, file.type);
+    
+    if (uploadRes.error) {
+      if (uploadRes.limit) return { error: uploadRes.error };
+      throw new Error(uploadRes.error);
+    }
+
     // Extract text for AI context if it's a readable format
     let contentExcerpt = "";
     try {
@@ -45,13 +53,6 @@ export async function uploadToCabinet(formData: FormData) {
       contentExcerpt = `[File attached: ${file.name}, but content could not be read directly.]`;
     }
     
-    // Upload to the blob store (local disk or S3)
-    const uploadRes = await cabinet.uploadFile(userId, storageName, buffer, file.type);
-    
-    if (uploadRes.error) {
-      throw new Error(uploadRes.error);
-    }
-
     const fileId = `file_${timestamp}`;
     const cabinetItem = {
       id: fileId,

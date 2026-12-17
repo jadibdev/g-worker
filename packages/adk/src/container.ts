@@ -2,7 +2,7 @@ import type { AppConfig } from './config.ts';
 import type { AIClient } from './types/ai.ts';
 import type { CabinetFiles } from './types/blob.ts';
 import type { TransitionalStore } from './types/store.ts';
-import { BlobCabinet, createBlobStore } from './blob/index.ts';
+import { BlobCabinet, createBlobStore, HOSTED_BLOB_LIMITS } from './blob/index.ts';
 import { createAIClient } from './ai/aiClient.ts';
 import { createDb } from './db/client.ts';
 import { PgStore } from './store/pgStore.ts';
@@ -15,7 +15,7 @@ export interface Services {
   readonly config: AppConfig;
   /** `PgStore`. Narrows to `Store` once P5/P6 migrate the last legacy callers. */
   readonly store: TransitionalStore;
-  /** Cabinet files on the `BlobStore` driver picked by `BLOB_DRIVER` (local disk or S3). */
+  /** Cabinet files on the `BlobStore` driver picked by `BLOB_DRIVER` (local disk, S3 or Postgres). */
   readonly cabinet: CabinetFiles;
   /**
    * The AI SDK client for the configured BYOK provider (spec §5.5). Built on
@@ -34,9 +34,11 @@ export interface Services {
  */
 export function createServices(config: AppConfig): Services {
   // postgres.js connects lazily, on the first query.
-  const store = new PgStore(createDb(config.databaseUrl), { tokenKey: config.tokenEncryptionKey });
+  const db = createDb(config.databaseUrl);
+  const store = new PgStore(db, { tokenKey: config.tokenEncryptionKey });
 
-  const cabinet: CabinetFiles = new BlobCabinet(createBlobStore(config.blob));
+  const limits = config.allowance.enforce ? HOSTED_BLOB_LIMITS : undefined;
+  const cabinet: CabinetFiles = new BlobCabinet(createBlobStore(config.blob, db, limits));
 
   let ai: AIClient | undefined;
 

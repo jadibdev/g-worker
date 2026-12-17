@@ -7,7 +7,11 @@ const demoMode = process.env.DEMO_MODE === '1' || process.env.NEXT_PUBLIC_DEMO_M
 
 const nextConfig: NextConfig = {
   output: 'standalone',
-  env: { NEXT_PUBLIC_DEMO_MODE: demoMode ? '1' : '0' },
+  env: {
+    NEXT_PUBLIC_DEMO_MODE: demoMode ? '1' : '0',
+    // Vercel refuses a request body over 4.5 MB, so a file there must be a little smaller.
+    NEXT_PUBLIC_UPLOAD_MAX_MB: process.env.VERCEL ? '4' : '4.5',
+  },
   // @g-worker/adk ships TypeScript source (no build step); Next compiles it.
   transpilePackages: ['@g-worker/adk', 'gmail-worker'],
   experimental: {

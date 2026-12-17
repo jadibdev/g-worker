@@ -78,7 +78,7 @@ const envSchema = z.object({
   AI_MODEL_FALLBACK: optionalString,
 
   // --- Storage ---
-  BLOB_DRIVER: z.enum(['local', 's3'], { error: 'must be local or s3' }).default('local'),
+  BLOB_DRIVER: z.enum(['local', 's3', 'postgres'], { error: 'must be local, s3 or postgres' }).default('local'),
   BLOB_LOCAL_DIR: z.string().default('./data/blobs'),
   S3_ENDPOINT: z.url({ error: 'must be a URL' }).optional(),
   S3_BUCKET: optionalString,
@@ -148,6 +148,7 @@ export interface AppConfig {
   };
   blob:
     | { driver: 'local'; localDir: string }
+    | { driver: 'postgres' }
     | {
         driver: 's3';
         s3: { endpoint?: string; bucket: string; accessKeyId: string; secretAccessKey: string; region?: string };
@@ -251,7 +252,9 @@ function toConfig(env: Env): AppConfig {
               region: env.S3_REGION,
             },
           }
-        : { driver: 'local', localDir: env.BLOB_LOCAL_DIR },
+        : env.BLOB_DRIVER === 'postgres'
+          ? { driver: 'postgres' }
+          : { driver: 'local', localDir: env.BLOB_LOCAL_DIR },
     sync: {
       intervalSeconds: env.SYNC_INTERVAL_SECONDS,
       pubsubTopic: env.GMAIL_PUBSUB_TOPIC,

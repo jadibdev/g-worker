@@ -426,6 +426,18 @@ describe('Dashboard Server Actions', () => {
   });
 
   describe('uploadToCabinet Rollback Verification', () => {
+    it('passes a size-cap refusal on to the user, and spends nothing on a file it did not store', async () => {
+      mocks.mockGetClient.mockResolvedValue({ id: 'user_123', cabinet: [] });
+      mocks.mockUploadFile.mockResolvedValue({ error: 'This file is too large. The limit is 4 MB per file.', limit: true });
+      vi.mocked(parseAttachment).mockClear();
+      const formData = new FormData();
+      formData.append('file', new File(['x'], 'big.pdf', { type: 'application/pdf' }));
+
+      expect(await uploadToCabinet(formData)).toEqual({ error: 'This file is too large. The limit is 4 MB per file.' });
+      expect(parseAttachment).not.toHaveBeenCalled();
+      expect(mocks.mockAddFileToRegistry).not.toHaveBeenCalled();
+    });
+
     it('rolls back and calls cabinet.deleteFile() when ClientStore database update times out or fails', async () => {
       mocks.mockGetClient.mockResolvedValue({ id: 'user_123', cabinet: [] });
       mocks.mockGetFilesFromRegistry.mockResolvedValue([]);

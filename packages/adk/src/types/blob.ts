@@ -1,6 +1,6 @@
 /**
- * Blob storage contract (spec §5.4), implemented by `LocalBlobStore` and
- * `S3BlobStore` (src/blob/). Keys are relative and `/`-separated; both drivers
+ * Blob storage contract (spec §5.4), implemented by `LocalBlobStore`,
+ * `S3BlobStore` and `PostgresBlobStore` (src/blob/). Keys are relative and `/`-separated; both drivers
  * reject empty, absolute, `.`/`..` and backslash keys with `InvalidBlobKeyError`.
  *
  * Key layout: `${userId}/${storageName}` for Cabinet files and
@@ -28,7 +28,8 @@ export interface BlobInfo {
 // The Cabinet reports failure as `{ error }` rather than throwing (as the old GCS CabinetStore did).
 export type UploadResult =
   | { success: boolean; storageName: string; error?: undefined }
-  | { success?: undefined; storageName?: undefined; error: string };
+  /** `limit`: refused by a size cap, and `error` says so in words for the user. */
+  | { success?: undefined; storageName?: undefined; error: string; limit?: boolean };
 export type InboundUploadResult =
   | { success: boolean; path: string; error?: undefined }
   | { success?: undefined; path?: undefined; error: string };

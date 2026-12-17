@@ -95,6 +95,7 @@ How well a model drafts and resists prompt injection varies a lot. The eval suit
 Cabinet files and inbound attachments go to a blob store:
 
 - `BLOB_DRIVER=local` (default): files under `BLOB_LOCAL_DIR`. Compose puts them on the named volume `blobs`, mounted at `/data/blobs` in both the web and the worker container.
+- `BLOB_DRIVER=postgres`: files in the app's own database, for hosts with no disk and no object store (Vercel). With `ENFORCE_EMAIL_ALLOWANCE` on, uploads are capped at 4 MB per file, 25 MB per account and 500 MB in total.
 - `BLOB_DRIVER=s3`: any S3-compatible service (AWS S3, Cloudflare R2, MinIO, Supabase Storage). `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` are required; set `S3_ENDPOINT` for anything but AWS, and `S3_REGION` if your provider wants one.
 
 The database is plain Postgres. Compose runs `postgres:17` with its data on the `pgdata` volume. To use a hosted Postgres (Neon, Supabase, …) instead, point `DATABASE_URL` at it and remove the `postgres` service and the `DATABASE_URL` override in `docker-compose.yml`.
