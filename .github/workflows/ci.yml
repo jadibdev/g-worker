@@ -50,6 +50,11 @@ jobs:
       - name: Typecheck dashboard
         run: npx tsc --noEmit -p packages/dashboard
 
+      - name: TEMP drizzle-kit generate must find no schema changes
+        run: |
+          npm run db:generate -w @g-worker/adk
+          git status --porcelain packages/adk/src/db/migrations
+          test -z "$(git status --porcelain packages/adk/src/db/migrations)"
       - name: Test adk (PgStore contract suite on Postgres 17)
         run: npm test -w @g-worker/adk
         env:
