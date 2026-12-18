@@ -14,6 +14,11 @@ const STOP_TEXT: Record<ScanStop, string> = {
   'call-limit': 'Scanned a lot of email. Click again to continue.',
 };
 
+/** What to say after a scan: at the limit, the limit, even when the last email used the last slot. */
+export function messageAfterScan(message: string, limitReached: boolean, running: boolean): string {
+  return limitReached && !running ? STOP_TEXT.allowance : message;
+}
+
 /** Runs Scan & draft until the inbox is done or the allowance is used up. Hidden where the data source has no mailbox (the demo). */
 export default function ScanButton({ limitReached = false, onboarding = false }: { limitReached?: boolean; onboarding?: boolean }) {
   const source = useDataSource();
@@ -23,6 +28,7 @@ export default function ScanButton({ limitReached = false, onboarding = false }:
 
   const scanAndDraft = source.scanAndDraft?.bind(source);
   if (!scanAndDraft) return null;
+  const shownMessage = messageAfterScan(message, limitReached, running);
 
   const onClick = async () => {
     setRunning(true);
@@ -45,7 +51,7 @@ export default function ScanButton({ limitReached = false, onboarding = false }:
         {running ? 'Scanning…' : 'Scan & draft'}
       </button>
       {limitReached && !progress && <p>{STOP_TEXT.allowance}</p>}
-      {onboarding && !running && !message && <p>Your first scan starts by learning about your business from recent email.</p>}
+      {onboarding && !running && !message && !limitReached && <p>Your first scan starts by learning about your business from recent email.</p>}
       {progress && (
         <p role="status">
           {onboarding && running && progress.calls === 0 ? (
@@ -54,7 +60,7 @@ export default function ScanButton({ limitReached = false, onboarding = false }:
             <>
               {progress.processed} {progress.processed === 1 ? 'email' : 'emails'} scanned
               {progress.failed > 0 ? `, ${progress.failed} failed` : ''}
-              {message ? `. ${message}` : '…'}
+              {shownMessage ? `. ${shownMessage}` : '…'}
             </>
           )}
         </p>
