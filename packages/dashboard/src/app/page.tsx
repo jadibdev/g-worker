@@ -126,12 +126,7 @@ export default function Home() {
           {isAuthenticated && (
             <section className={styles.feedSection}>
               <h4 className={styles.feedTitle}>G-worker Activity</h4>
-              <ScanButton disabled={emailsLeft === 0} onboarding={onboardsOnScan} />
-              {emailsLeft !== null && (
-                <p className={styles.subtext} data-testid="allowance">
-                  {emailsLeft} of {clientData.emailAllowance} emails left
-                </p>
-              )}
+              <ScanButton limitReached={emailsLeft === 0} onboarding={onboardsOnScan} />
               <div style={{ display: 'flex', gap: '16px', borderBottom: '1px solid #e2e8f0', marginBottom: '16px' }}>
                 {(['needs_attention', 'drafts_ready', 'completed'] as const).map(tab => (
                   <button
