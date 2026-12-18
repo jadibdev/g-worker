@@ -80,6 +80,10 @@ export interface DashboardClient {
   keepsUsageFingerprint?: boolean;
   draftsCreated?: number;
   draftsSent?: number;
+  /** Hosted: mark the emails G-worker handled as read. Off until the user says so. */
+  markAsRead?: boolean;
+  /** The one-time offer to turn that on was answered, or the setting was changed. */
+  markReadOfferDismissed?: boolean;
   /** Only `getClient` returns these. */
   activities?: DashboardActivity[];
 }
@@ -151,6 +155,8 @@ export interface DashboardDataSource {
 
   setWorkerActive(active: boolean): Promise<void>;
   setTone(tone: string): Promise<void>;
+  /** Hosted only: sources without it (the demo) hide the setting and the offer. */
+  setMarkAsRead?(on: boolean): Promise<void>;
   saveBusinessContext(context: BusinessContext): Promise<void>;
   /** Disconnects Gmail and signs out. */
   disconnect(): Promise<void>;

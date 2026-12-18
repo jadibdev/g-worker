@@ -147,6 +147,18 @@ export default function Settings() {
             </SettingsCard>
           )}
 
+          {/* Hosted only: whether G-worker may change the read state of the emails it handles. */}
+          {isAuthenticated && client?.allowanceEnforced && source.setMarkAsRead && (
+            <SettingsCard title="INBOX">
+              <ToggleSwitch
+                checked={Boolean(client.markAsRead)}
+                onChange={on => source.setMarkAsRead!(on)}
+                label="Mark emails as read after G-worker handles them"
+                subLabel="Only emails it drafted a reply to or asked you about."
+              />
+            </SettingsCard>
+          )}
+
           {/* Delete my data: only where the data source can do it (not the demo). */}
           {client && !isDemoMode() && source.deleteMyData && (
             <SettingsCard title="YOUR DATA">

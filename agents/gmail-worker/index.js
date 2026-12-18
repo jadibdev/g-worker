@@ -207,15 +207,20 @@ export async function processEmail(emailData, client, deps = {}) {
     return { status: 'allowance_exhausted' };
   }
 
-  try {
-    await g.users.messages.modify({
-      userId: 'me',
-      id: emailData.id,
-      requestBody: { removeLabelIds: ['UNREAD'] }
-    });
-    console.log(`[DEBUG] Stripped UNREAD label from ${emailData.id}`);
-  } catch (err) {
-    console.error(`[DEBUG] Failed to strip UNREAD label from ${emailData.id}:`, err.message);
+  // Hosted: read state is the user's. Only with their setting on, and only for an
+  // email that got a draft or an Amber card; nothing else is touched.
+  const markRead = !deps.enforceAllowance || (client.markAsRead === true && (result?.action === 'draft' || result?.action === 'amber'));
+  if (markRead) {
+    try {
+      await g.users.messages.modify({
+        userId: 'me',
+        id: emailData.id,
+        requestBody: { removeLabelIds: ['UNREAD'] }
+      });
+      console.log(`[DEBUG] Stripped UNREAD label from ${emailData.id}`);
+    } catch (err) {
+      console.error(`[DEBUG] Failed to strip UNREAD label from ${emailData.id}:`, err.message);
+    }
   }
   await finalizeLock(s, userId, emailData.id, 'completed');
   return { status: 'completed', ...result };

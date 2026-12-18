@@ -18,7 +18,9 @@ import { isDemoMode } from '../lib/demoMode';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import InternBadgeModal from '../components/InternBadgeModal';
 import ScanButton from '../components/ScanButton';
+import MarkReadOffer from '../components/MarkReadOffer';
 import { emailsLeftOf } from '../lib/allowance';
+import { shouldOfferMarkRead } from '../lib/markRead';
 import { useDashboardData } from '../data/DashboardDataProvider';
 import type { BusinessContext, DashboardActivity } from '../data/types';
 import type { DraftEdit } from '../lib/threadDraft';
@@ -127,6 +129,7 @@ export default function Home() {
             <section className={styles.feedSection}>
               <h4 className={styles.feedTitle}>G-worker Activity</h4>
               <ScanButton limitReached={emailsLeft === 0} onboarding={onboardsOnScan} />
+              {source.setMarkAsRead && shouldOfferMarkRead(clientData) && <MarkReadOffer onAnswer={on => source.setMarkAsRead!(on)} />}
               <div style={{ display: 'flex', gap: '16px', borderBottom: '1px solid #e2e8f0', marginBottom: '16px' }}>
                 {(['needs_attention', 'drafts_ready', 'completed'] as const).map(tab => (
                   <button

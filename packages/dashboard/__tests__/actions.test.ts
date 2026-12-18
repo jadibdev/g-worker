@@ -128,6 +128,7 @@ import {
   submitCorrectionRule, 
   getClientData,
   getMetadata,
+  setMarkAsRead,
   deleteMyData
 } from '../src/app/actions';
 import { uploadToCabinet, removeFromCabinet } from '../src/app/cabinetActions';
@@ -369,6 +370,14 @@ describe('Dashboard Server Actions', () => {
 
       expect(mocks.mockChargeRedraft).not.toHaveBeenCalled();
       expect(CorrectionProcessor).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('setMarkAsRead', () => {
+    it.each([true, false])('saves the choice (%s) and ends the one-time offer either way', async (on) => {
+      await setMarkAsRead(on);
+
+      expect(mocks.mockSaveClient).toHaveBeenCalledWith('user_123', { markAsRead: on, markReadOfferDismissed: true });
     });
   });
 

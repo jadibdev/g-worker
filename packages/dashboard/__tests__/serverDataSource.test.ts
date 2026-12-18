@@ -5,6 +5,7 @@ const actions = vi.hoisted(() => ({
   getMetadata: vi.fn(),
   updateWorkerStatus: vi.fn(),
   updateTone: vi.fn(),
+  setMarkAsRead: vi.fn(),
   disconnectClient: vi.fn(),
   saveBusinessContext: vi.fn(),
   submitContextRule: vi.fn(),
@@ -52,6 +53,7 @@ describe('ServerDataSource', () => {
     const cases: Array<[() => Promise<unknown>, ReturnType<typeof vi.fn>, unknown[]]> = [
       [() => source.setWorkerActive(false), actions.updateWorkerStatus, [false]],
       [() => source.setTone('Casual'), actions.updateTone, ['Casual']],
+      [() => source.setMarkAsRead(true), actions.setMarkAsRead, [true]],
       [() => source.saveBusinessContext({ industry: 'HVAC' }), actions.saveBusinessContext, [{ industry: 'HVAC' }]],
       [() => source.submitContext('a1', 'yes', ['f1']), actions.submitContextRule, ['a1', 'yes', ['f1']]],
       [() => source.submitPositiveFeedback('a1'), actions.submitPositiveFeedback, ['a1']],

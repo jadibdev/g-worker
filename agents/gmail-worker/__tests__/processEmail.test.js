@@ -63,6 +63,34 @@ describe('gmail-worker - processEmail integration tests', () => {
     };
   });
 
+  describe('read state (UNREAD)', () => {
+    const client = { id: 'client_xyz', email: 'client@example.com', refreshToken: 'token123', status: 'approved', workerActive: true, draftsCreated: 0, categories: { lead: true } };
+    const email = (id) => ({ id, threadId: `thread_${id}`, snippet: 's', payload: { headers: [{ name: 'Subject', value: 'Hello' }, { name: 'From', value: 'Stranger <stranger@example.com>' }] } });
+    const strips = async (id, { enforceAllowance, markAsRead, outcome }) => {
+      Object.assign(mockStore, {
+        chargeTriage: vi.fn().mockResolvedValue(true),
+        reserveWorkSlot: vi.fn().mockResolvedValue(true),
+        releaseWorkSlot: vi.fn().mockResolvedValue(undefined)
+      });
+      if (outcome === 'ignore') mockGemini.triageEmail.mockResolvedValue({ category: 'NEWSLETTER', isActionable: false });
+      if (outcome === 'amber') mockGemini.draftEmailWithContext.mockResolvedValue({ category: 'LEAD', isActionable: true, confidenceLevel: 'LOW', requirementsMet: false, missingContext: 'Need rates', attachment_uuids: [] });
+      mockGmail.users.messages.modify.mockClear();
+      const result = await processEmail(email(id), { ...client, markAsRead, processedMessageIds: [] }, { ...mockDeps, enforceAllowance });
+      expect(result.action).toBe(outcome);
+      return mockGmail.users.messages.modify.mock.calls.length === 1;
+    };
+
+    it.each([
+      ['hosted, setting off: a draft stays unread', { enforceAllowance: true, markAsRead: false, outcome: 'draft' }, false],
+      ['hosted, setting on: a draft is marked read', { enforceAllowance: true, markAsRead: true, outcome: 'draft' }, true],
+      ['hosted, setting on: an Amber card is marked read', { enforceAllowance: true, markAsRead: true, outcome: 'amber' }, true],
+      ['hosted, setting on: an ignored email stays unread', { enforceAllowance: true, markAsRead: true, outcome: 'ignore' }, false],
+      ['self-hosted: everything is marked read, as before', { enforceAllowance: false, markAsRead: false, outcome: 'ignore' }, true]
+    ])('%s', async (_name, options, expected) => {
+      expect(await strips(`msg_${_name.length}`, options)).toBe(expected);
+    });
+  });
+
   it('1. ignores emails where the sender is "me"', async () => {
     const emailData = {
       id: 'msg123',

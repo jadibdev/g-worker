@@ -113,6 +113,7 @@ const serverActions: [string, ServerAction][] = [
 const ARGS: Record<string, unknown[]> = {
   'actions.updateWorkerStatus': [true],
   'actions.updateTone': ['Friendly'],
+  'actions.setMarkAsRead': [true],
   'actions.saveBusinessContext': [{ businessName: 'X' }],
   'actions.deleteMyData': ['DELETE'],
   'actions.submitContextRule': ['amber_1', 'answer', []],
@@ -167,7 +168,7 @@ describe('demo mode: server actions', () => {
     });
   });
 
-  it('refuses all 15 server actions, and only in demo mode', async () => {
+  it('refuses all 16 server actions, and only in demo mode', async () => {
     expect(serverActions.map(([name]) => name).sort()).toEqual([
       'actions.approveAndSendDraft',
       'actions.deleteMyData',
@@ -175,6 +176,7 @@ describe('demo mode: server actions', () => {
       'actions.getClientData',
       'actions.getMetadata',
       'actions.saveBusinessContext',
+      'actions.setMarkAsRead',
       'actions.submitContextRule',
       'actions.submitCorrectionRule',
       'actions.submitPositiveFeedback',

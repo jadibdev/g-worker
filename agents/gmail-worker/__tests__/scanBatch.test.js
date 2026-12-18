@@ -79,6 +79,18 @@ describe('runScanBatch (the Scan & draft button)', () => {
     expect(triaged()).toEqual(['m5', 'm4', 'm3', 'm2', 'm1']); // newest first, each once
   });
 
+  it('hosted, setting off: emails stay unread and are still drafted once', async () => {
+    services.config.allowance.enforce = true;
+    deliverN(2);
+
+    await scan();
+    const second = await scan();
+
+    expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(2);
+    expect(second).toMatchObject({ processed: 0, done: true });
+    expect([...fake.state.messages.values()].every((m) => m.labelIds.includes('UNREAD'))).toBe(true);
+  });
+
   it('never moves the background sync position', async () => {
     await store.updateWatchStatus(USER, '42', undefined);
     deliverN(2);

@@ -94,6 +94,16 @@ export async function updateTone(tone: string) {
   revalidatePath('/settings');
 }
 
+/** Hosted: whether G-worker marks the emails it handled as read. Any answer also ends the one-time offer. */
+export async function setMarkAsRead(on: boolean) {
+  assertNotDemo('this server action');
+  const userId = await getUserId();
+  if (!userId) throw new Error("Unauthorized");
+  await store.saveClient(userId, { markAsRead: on, markReadOfferDismissed: true });
+  revalidatePath('/');
+  revalidatePath('/settings');
+}
+
 export async function disconnectClient() {
   assertNotDemo('this server action');
   const userId = await getUserId();

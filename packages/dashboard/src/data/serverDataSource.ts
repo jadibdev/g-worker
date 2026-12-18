@@ -77,6 +77,10 @@ export class ServerDataSource implements DashboardDataSource {
     return this.#mutate(() => actions.updateTone(tone));
   }
 
+  setMarkAsRead(on: boolean) {
+    return this.#mutate(() => actions.setMarkAsRead(on));
+  }
+
   saveBusinessContext(context: BusinessContext) {
     return this.#mutate(() => actions.saveBusinessContext(context));
   }
