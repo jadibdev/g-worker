@@ -199,7 +199,7 @@ export default function Home() {
                   if (activeTab === 'completed') {
                     emptyMessage = 'You have no completed activities yet. Successfully sent emails and approved drafts will appear here.';
                   } else if (activeTab === 'needs_attention') {
-                    emptyMessage = 'You are all caught up! There are no items needing your attention right now.';
+                    emptyMessage = 'No questions for you right now. When G-worker needs something from you, it appears here.';
                   } else {
                     emptyMessage = emailsAnalyzed > 0
                       ? 'Your intern checked your inbox recently but found nothing actionable yet. Drafts will appear here as soon as they are created.'

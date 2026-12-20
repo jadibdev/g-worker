@@ -1,6 +1,14 @@
 import { gmail } from '@googleapis/gmail';
 import * as GmailUtils from '../utils/gmailUtils.js';
 
+/**
+ * What the onboarding scan reads. Gmail allows 6,000 quota units a minute per
+ * user; a header read costs 20 and a full read 60, so this takes about 3,200 and
+ * leaves room for the drafting that starts right after it.
+ */
+export const HEADER_COUNT = 100;
+export const SAMPLE_COUNT = 20;
+
 export class InboxScanner {
   /**
    * @param {{ enforceAllowance?: boolean, gmail?: object }} [options] With `enforceAllowance`
@@ -27,16 +35,16 @@ export class InboxScanner {
       this.userEmail = profile.data.emailAddress.toLowerCase();
       this.userDomain = this.userEmail.split('@')[1];
 
-      // Step 1: Fetch last 200 message headers (Batched)
-      const headers = await this.fetchMessageHeaders(200);
+      // Step 1: Fetch the latest message headers (Batched)
+      const headers = await this.fetchMessageHeaders(HEADER_COUNT);
       await this.store.saveClient(this.userId, { scanProgress: 30 });
 
       // Step 2: Build contact map from headers
       const contacts = this.buildContactMap(headers);
       await this.store.saveClient(this.userId, { contacts, scanProgress: 60 });
 
-      // Step 3: Fetch bodies for 30 sampled messages (Full bodies)
-      const sampleMessages = await this.fetchSampleMessages(headers, 30);
+      // Step 3: Fetch bodies for a sample of them (Full bodies)
+      const sampleMessages = await this.fetchSampleMessages(headers, SAMPLE_COUNT);
       await this.store.saveClient(this.userId, { scanProgress: 85 });
 
       // Step 4: Infer Business Context
@@ -78,7 +86,7 @@ export class InboxScanner {
     }
   }
 
-  async fetchMessageHeaders(maxResults = 200) {
+  async fetchMessageHeaders(maxResults = HEADER_COUNT) {
     const res = await this.gmail.users.messages.list({
       userId: 'me',
       maxResults: maxResults,
@@ -178,20 +186,18 @@ export class InboxScanner {
     return contacts;
   }
 
-  async fetchSampleMessages(headers, count = 30) {
+  async fetchSampleMessages(headers, count = SAMPLE_COUNT) {
     // Focus on SENT messages if possible as they contain the user's voice
     const sentMessages = headers.filter(h => GmailUtils.extractEmail(h.from) === this.userEmail);
     const otherMessages = headers.filter(h => GmailUtils.extractEmail(h.from) !== this.userEmail);
     
-    // Mix: 20 sent, 10 received
-    const sampleIds = [
-      ...sentMessages.slice(0, 20).map(h => h.id),
-      ...otherMessages.slice(0, count - Math.min(20, sentMessages.length)).map(h => h.id)
-    ];
+    // Mix: up to two thirds sent, the rest received
+    const sent = sentMessages.slice(0, Math.ceil(count * 2 / 3));
+    const sampleIds = [...sent, ...otherMessages.slice(0, count - sent.length)].map(h => h.id);
 
     const bodies = [];
 
-    // Sequential here is fine since it's only 30 and we want to avoid hitting body size limits in batch
+    // Sequential here is fine since it's a small sample and we want to avoid hitting body size limits in batch
     for (const id of sampleIds) {
       try {
         const msg = await this.gmail.users.messages.get({
@@ -202,6 +208,8 @@ export class InboxScanner {
         const text = GmailUtils.getBodyText(msg.data.payload);
         if (text) bodies.push(text.slice(0, 5000)); // Limit per email to stay in context window
       } catch (e) {
+        // The context is learned once, so don't learn it from a sample the limit cut short.
+        if (GmailUtils.isRateLimited(e)) throw e;
         console.warn(`[InboxScanner] Failed to fetch full body for ${id}:`, e.message);
       }
     }

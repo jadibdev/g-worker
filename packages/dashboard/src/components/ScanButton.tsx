@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useDataSource } from '../data/DashboardDataProvider';
-import { runScanLoop, type ScanStop, type ScanTotals } from '../lib/scanLoop';
+import { RATE_LIMIT_PAUSE_MS, runScanLoop, type ScanStop, type ScanTotals } from '../lib/scanLoop';
 import styles from '../styles/components/scan-button.module.css';
 
 const STOP_TEXT: Record<ScanStop, string> = {
@@ -10,8 +10,9 @@ const STOP_TEXT: Record<ScanStop, string> = {
   allowance: 'Stopped: no emails left in your allowance.',
   busy: 'A scan is already running. Try again in a minute.',
   skipped: 'Nothing was scanned.',
-  error: 'Something went wrong. Try again.',
+  error: 'Something went wrong. Click Scan & draft to pick up where it left off.',
   'no-progress': 'Some emails could not be processed. Try again later.',
+  'rate-limited': 'Gmail is still limiting how fast G-worker can read. Try again in a few minutes.',
   'call-limit': 'Scanned a lot of email. Click again to continue.',
 };
 
@@ -34,10 +35,17 @@ export default function ScanButton({
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<ScanTotals | null>(null);
   const [message, setMessage] = useState('');
+  const [paused, setPaused] = useState(false);
 
   const scanAndDraft = source.scanAndDraft?.bind(source);
   if (!scanAndDraft) return null;
   const shownMessage = messageAfterScan(message, limitReached, running);
+
+  const pause = async () => {
+    setPaused(true);
+    await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_PAUSE_MS));
+    setPaused(false);
+  };
 
   const onClick = async () => {
     setRunning(true);
@@ -45,7 +53,7 @@ export default function ScanButton({
     setMessage('');
     setProgress({ processed: 0, failed: 0, calls: 0 });
     try {
-      const { totals, stoppedBecause, reason } = await runScanLoop(scanAndDraft, setProgress);
+      const { totals, stoppedBecause, reason } = await runScanLoop(scanAndDraft, setProgress, undefined, pause);
       setProgress(totals);
       setMessage(stoppedBecause === 'skipped' && reason ? `Nothing was scanned: ${reason}.` : STOP_TEXT[stoppedBecause]);
     } catch {
@@ -66,14 +74,15 @@ export default function ScanButton({
       {onboarding && !running && !message && !limitReached && <p className={styles.note}>Your first scan starts by learning about your business from recent email.</p>}
       {progress && (
         <p className={styles.note} role="status">
-          {onboarding && running && progress.calls === 0 ? (
+          {paused ? (
+            'Gmail asked us to slow down. Continuing in about a minute. Keep this tab open.'
+          ) : onboarding && running && progress.calls === 0 ? (
             'Getting to know your business. Keep this tab open until it finishes.'
           ) : running && progress.processed === 0 && progress.failed === 0 ? (
             'Reading your recent email…'
           ) : (
             <>
               {progress.processed} {progress.processed === 1 ? 'email' : 'emails'} scanned
-              {progress.failed > 0 ? `, ${progress.failed} failed` : ''}
               {shownMessage ? `. ${shownMessage}` : '…'}
             </>
           )}

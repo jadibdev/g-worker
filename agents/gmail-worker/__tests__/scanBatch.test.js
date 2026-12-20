@@ -8,6 +8,9 @@ import { MemoryStore } from '@g-worker/adk/services';
 import { createFakeGmail, createFakeAI, approvedClient } from './helpers/fakeGmail.js';
 
 const USER = 'owner@example.com';
+/** Gmail's own answer when the per-minute limit is used up. */
+const rateLimit = () =>
+  Object.assign(new Error("Quota exceeded for quota metric 'Total Query Cost' and limit 'Units per minute per user' of service 'gmail.googleapis.com'"), { code: 403, status: 403 });
 const quiet = { log() {}, warn() {}, error() {} };
 
 describe('runScanBatch (the Scan & draft button)', () => {
@@ -151,6 +154,60 @@ describe('runScanBatch (the Scan & draft button)', () => {
     expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(2);
   });
 
+  it("stops at Gmail's rate limit instead of failing every remaining email, and the next call finishes", async () => {
+    deliverN(5);
+    const get = fake.gmail.users.messages.get;
+    const real = get.getMockImplementation();
+    let calls = 0;
+    get.mockImplementation(async (args) => {
+      if (++calls > 2) throw rateLimit();
+      return real(args);
+    });
+
+    const first = await scan();
+
+    expect(first).toMatchObject({ processed: 2, failed: 0, deferred: 3, rateLimited: true, done: false });
+    expect(get).toHaveBeenCalledTimes(3);
+
+    get.mockImplementation(real);
+    expect(await scan()).toMatchObject({ processed: 3, rateLimited: false, done: true });
+    expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(5);
+  });
+
+  it('reports the rate limit when even the listing is refused', async () => {
+    deliverN(1);
+    fake.gmail.users.messages.list.mockRejectedValueOnce(rateLimit());
+
+    expect(await scan()).toMatchObject({ status: 'synced', processed: 0, rateLimited: true, done: false });
+    expect(await scan()).toMatchObject({ processed: 1, done: true });
+  });
+
+  it('keeps tracking a pending draft when Gmail fails to answer, and drops it only when it is gone', async () => {
+    deliverN(1);
+    await scan();
+    expect((await store.getClientFull(USER)).pendingDrafts).toHaveLength(1);
+
+    fake.gmail.users.drafts.get.mockRejectedValueOnce(rateLimit());
+    await scan();
+    expect((await store.getClientFull(USER)).pendingDrafts).toHaveLength(1);
+
+    fake.state.drafts.clear();
+    await scan();
+    expect((await store.getClientFull(USER)).pendingDrafts).toHaveLength(0);
+  });
+
+  it('logs no sender, subject or summary of an email', async () => {
+    fake.deliver({ id: 'x1', from: 'Dana <dana@private.example>', subject: 'Secret merger' });
+    fake.deliver({ id: 'x2', from: 'Dana <dana@private.example>', subject: 'Secret newsletter' });
+    ai.triageEmail.mockResolvedValueOnce({ category: 'OTHER', isActionable: false, priority: 'LOW', senderIntent: 'Secret summary' });
+
+    await scan();
+
+    const logged = JSON.stringify([console.log, console.warn, console.error].flatMap((f) => f.mock.calls));
+    expect(logged).toContain('x1');
+    expect(logged).not.toMatch(/secret|dana/i);
+  });
+
   it('an older message in a thread that was already handled gets no draft on a later call', async () => {
     services.config.allowance.enforce = true;
     fake.deliver({ id: 'a', threadId: 'T' });
@@ -248,6 +305,22 @@ describe('runScanBatch onboarding where no worker runs', () => {
     await expect(scan()).rejects.toThrow('Gmail is down');
     expect((await store.getClientMeta(USER)).scanStatus).toBe('failed');
 
+    expect((await scan()).status).toBe('onboarded');
+    expect(ai.inferBusinessContext).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not learn from a sample Gmail's rate limit cut short; the next call learns it", async () => {
+    const get = fake.gmail.users.messages.get;
+    const real = get.getMockImplementation();
+    get.mockImplementation(async (args) => {
+      if (args.format === 'full') throw rateLimit();
+      return real(args);
+    });
+
+    expect(await scan()).toMatchObject({ processed: 0, rateLimited: true, done: false });
+    expect(ai.inferBusinessContext).not.toHaveBeenCalled();
+
+    get.mockImplementation(real);
     expect((await scan()).status).toBe('onboarded');
     expect(ai.inferBusinessContext).toHaveBeenCalledTimes(1);
   });

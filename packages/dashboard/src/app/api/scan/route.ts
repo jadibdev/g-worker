@@ -35,6 +35,7 @@ export async function POST(): Promise<Response> {
         deferred: r.deferred ?? 0,
         done: r.done,
         allowanceExhausted: Boolean(r.allowanceExhausted),
+        rateLimited: Boolean(r.rateLimited),
         reason: r.reason,
       },
       { headers: NO_STORE },

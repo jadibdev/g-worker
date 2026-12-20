@@ -234,7 +234,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
           source: "user_amber_card_response"
         });
         await store.saveClient(userId, { learnedRules });
-        console.log(`[submitContextRule] Saved permanent rule: ${finalRule}`);
+        console.log(`[submitContextRule] Saved a permanent rule`);
       } else {
         console.log(`[submitContextRule] Detected transient override or empty text. Not saving as rule.`);
       }
@@ -243,7 +243,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
       const populatedCabinet = await store.getFilesFromRegistry(userId, client.cabinet || []);
       
       if (!validation.isComplete) {
-        console.log(`[ContextGuard] Requirements still pending: ${validation.remaining.join(', ')}`);
+        console.log(`[ContextGuard] ${validation.remaining.length} requirement(s) still pending`);
         
         const fileNames = fileIds.map(id => {
           const file = populatedCabinet.find((c: any) => c.id === id);
@@ -286,7 +286,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
             f.type.toLowerCase().includes(req.toLowerCase())
           );
           if (match) {
-            console.log(`[SmartAttach] Auto-matching requirement '${req}' to file: ${match.name}`);
+            console.log(`[SmartAttach] Matched a requirement to file ${match.id}`);
             autoFileIds.push(match.id);
           }
         }
@@ -300,7 +300,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
             try {
               const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
               if (fileBuffer) {
-                console.log(`[SmartAttach] Attaching file: ${fileItem.name} (${fileBuffer.length} bytes)`);
+                console.log(`[SmartAttach] Attaching a file (${fileBuffer.length} bytes)`);
                 attachments.push({
                   filename: fileItem.name,
                   contentType: GmailUtils.getMimeType(fileItem.name), 
@@ -328,7 +328,7 @@ export async function submitContextRule(activityId: string | number, ruleText: s
             try {
               const fileBuffer = await cabinet.downloadFile(userId, fileItem.storageName);
               if (fileBuffer) {
-                console.log(`[SmartAttach] Attaching AI-selected file: ${fileItem.name}`);
+                console.log(`[SmartAttach] Attaching an AI-selected file`);
                 attachments.push({
                   filename: fileItem.name,
                   contentType: GmailUtils.getMimeType(fileItem.name),
@@ -454,7 +454,7 @@ export async function submitCorrectionRule(activityId: string | number, ruleText
   learnedRules.push(newRule);
   await store.saveClient(userId, { learnedRules });
 
-  console.log(`[Phase 4] Correction rule saved (Activity ${activityId}): ${finalRule}`);
+  console.log(`[Phase 4] Correction rule saved (Activity ${activityId})`);
   revalidatePath('/');
 }
 

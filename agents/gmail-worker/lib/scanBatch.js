@@ -13,7 +13,7 @@
  * call runs gets `busy`) and the per-message leases (ADR 0002) are what keep a
  * double click from drafting the same email twice.
  */
-import { GoogleOAuthClient, InboxScanner } from '@g-worker/adk';
+import { GmailUtils, GoogleOAuthClient, InboxScanner } from '@g-worker/adk';
 import { gmail } from '@googleapis/gmail';
 import { checkClient, processEmail, reconcileDrafts } from '../index.js';
 import { syncTenant } from './tenantSync.js';
@@ -29,10 +29,21 @@ export const SCAN_LEASE_SECONDS = 270;
  * @param {string} userId
  * @param {{ store: object, cabinet: object, ai: object, config: { google: object, onboardOnDemand?: boolean, allowance?: { enforce?: boolean }, ai: { models: object } } }} services
  * @param {{ gmailFor?: (client: object) => object, batchSize?: number, budgetMs?: number, leaseSeconds?: number, log?: Pick<Console, 'log' | 'warn' | 'error'> }} [options]
- * @returns {Promise<{ userId: string, status: string, reason?: string, mode?: string, candidates?: number, processed?: number, skipped?: number, failed?: number, deferred?: number, allowanceExhausted?: boolean, done: boolean }>}
- *   the `syncTenant` result, plus `done`: nothing is left for another call to do
+ * @returns {Promise<{ userId: string, status: string, reason?: string, mode?: string, candidates?: number, processed?: number, skipped?: number, failed?: number, deferred?: number, allowanceExhausted?: boolean, rateLimited?: boolean, done: boolean }>}
+ *   the `syncTenant` result, plus `done`: nothing is left for another call to do.
+ *   `rateLimited`: Gmail's per-minute limit stopped it; call again in a minute
  */
 export async function runScanBatch(userId, services, options = {}) {
+  try {
+    return await scanOnce(userId, services, options);
+  } catch (err) {
+    if (!GmailUtils.isRateLimited(err)) throw err;
+    (options.log ?? console).warn(`[Scan] Gmail rate limit reached for ${userId} before any email was read.`);
+    return { userId, status: 'synced', processed: 0, failed: 0, deferred: 0, rateLimited: true, done: false };
+  }
+}
+
+async function scanOnce(userId, services, options) {
   const { store, cabinet, ai, config } = services;
   const gmailFor = options.gmailFor ?? ((client) => {
     const auth = new GoogleOAuthClient(config.google);
@@ -86,5 +97,6 @@ async function onboard(userId, { store, ai, config }, gmailFor, leaseSeconds) {
 function isDone(result) {
   if (result.status !== 'synced') return true; // busy, skipped: the caller shows why
   if (result.allowanceExhausted) return true;
+  if (result.rateLimited) return false;
   return result.deferred === 0 && result.failed === 0;
 }

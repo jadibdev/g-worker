@@ -202,3 +202,28 @@ describe('InboxScanner - business-context inference (hosted: once per account)',
     expect(store.claimOnboardingInference).not.toHaveBeenCalled();
   });
 });
+
+describe('InboxScanner - Gmail quota', () => {
+  it("uses little more than half of a user's 6,000 units a minute, so drafting can start right after", async () => {
+    let units = 0;
+    const gmail = {
+      users: {
+        getProfile: async () => (units += 1, { data: { emailAddress: 'me@x.com' } }),
+        messages: {
+          list: async ({ maxResults }) => (units += 5, { data: { messages: Array.from({ length: maxResults }, (_, i) => ({ id: `m${i}` })) } }),
+          get: async ({ id, format }) => {
+            units += format === 'full' ? 60 : 20;
+            return { data: { id, threadId: id, payload: { headers: [{ name: 'From', value: 'a@b.com' }], body: { data: 'aGk=' } } } };
+          },
+        },
+      },
+    };
+    const store = { saveClient: async () => {}, getClient: async () => ({}) };
+    const ai = { inferBusinessContext: vi.fn(async () => ({})) };
+
+    await new InboxScanner(null, ai, store, 'me@x.com', { gmail }).runFullScan();
+
+    expect(ai.inferBusinessContext.mock.calls[0][0]).toHaveLength(20);
+    expect(units).toBeLessThan(3300);
+  });
+});

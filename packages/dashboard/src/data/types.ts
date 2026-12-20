@@ -109,6 +109,8 @@ export interface ScanBatchResult {
   /** Another call has nothing to do. */
   done: boolean;
   allowanceExhausted: boolean;
+  /** Gmail's per-minute limit stopped the call early; call again in a minute. */
+  rateLimited?: boolean;
   /** Why the call did nothing (`skipped`, `error`). */
   reason?: string;
 }

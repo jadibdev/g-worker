@@ -26,6 +26,8 @@
  *   message has been decided yet, and the pass is retried every interval.
  */
 
+import { GmailUtils } from '@g-worker/adk';
+
 /** The spec's tenant lease. A pass stops starting new messages well before it runs out. */
 export const TENANT_LEASE_SECONDS = 90;
 /** Stop starting new messages after this long, leaving the in-flight one time to finish inside the lease. */
@@ -222,6 +224,14 @@ async function syncClaimedTenant(userId, deps, started) {
   const counts = { processed: 0, skipped: 0, failed: 0, deferred: 0 };
   let settled = true;
   let allowanceExhausted = false;
+  let rateLimited = false;
+  // Gmail's per-minute limit: every further call would fail too, so leave the rest for a later pass.
+  const stopAtRateLimit = (i) => {
+    counts.deferred = ids.length - i;
+    settled = false;
+    rateLimited = true;
+    log.warn(`[Sync] Gmail rate limit reached for ${userId}; ${counts.deferred} message(s) left for later.`);
+  };
 
   for (let i = 0; i < ids.length; i++) {
     const id = ids[i];
@@ -239,6 +249,10 @@ async function syncClaimedTenant(userId, deps, started) {
     try {
       emailData = (await gmail.users.messages.get({ userId: 'me', id, format: 'full' })).data;
     } catch (err) {
+      if (GmailUtils.isRateLimited(err)) {
+        stopAtRateLimit(i);
+        break;
+      }
       if (isNotFound(err)) {
         counts.skipped++; // deleted since it arrived
       } else {
@@ -271,6 +285,10 @@ async function syncClaimedTenant(userId, deps, started) {
       counts.processed++;
       threadsHandled.add(emailData.threadId);
     } catch (err) {
+      if (GmailUtils.isRateLimited(err)) {
+        stopAtRateLimit(i); // its lease is marked failed, so a later pass retries it
+        break;
+      }
       // Isolated: the lease is marked failed (reclaimable) and the pass moves on.
       counts.failed++;
       settled = false;
@@ -291,7 +309,7 @@ async function syncClaimedTenant(userId, deps, started) {
     historyAdvanced = true;
   }
 
-  await reconcileQuietly();
+  if (!rateLimited) await reconcileQuietly();
 
-  return { userId, status: 'synced', mode, candidates: ids.length, ...counts, historyAdvanced, allowanceExhausted };
+  return { userId, status: 'synced', mode, candidates: ids.length, ...counts, historyAdvanced, allowanceExhausted, rateLimited };
 }

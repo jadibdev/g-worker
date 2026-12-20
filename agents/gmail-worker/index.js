@@ -7,7 +7,7 @@ import http from 'http';
 import crypto from 'crypto';
 import { findExistingDraftForThread, shouldReconcileDraft } from './lib/draftReconcile.js';
 import { TraceRecorder } from './lib/pipelineTrace.js';
-import { syncTenant } from './lib/tenantSync.js';
+import { isNotFound, syncTenant } from './lib/tenantSync.js';
 import { createSyncScheduler } from './lib/syncScheduler.js';
 import { renewWatches, verifyPushToken, WATCH_RENEWAL_INTERVAL_MS } from './lib/pubsub.js';
 
@@ -35,6 +35,12 @@ function inferRepresentationMode(email) {
 export const services = createLazyServices(() => createServices(loadConfig()));
 const { store, cabinet, ai: gemini } = services;
 
+/** Only a 404 means gone. Any other failure (a rate limit, an outage) must not read as "the user deleted the draft". */
+const nullIfGone = (err) => {
+  if (isNotFound(err)) return null;
+  throw err;
+};
+
 /**
  * Reconciles pending drafts by checking if they were sent or deleted.
  */
@@ -47,13 +53,13 @@ export async function reconcileDrafts(gmail, store, userId, client) {
   for (const p of pending) {
     try {
       // 1. Check if the draft resource still exists in Gmail API
-      const draft = await gmail.users.drafts.get({ userId: 'me', id: p.draftId }).catch(() => null);
+      const draft = await gmail.users.drafts.get({ userId: 'me', id: p.draftId, format: 'minimal' }).catch(nullIfGone);
       
       let isSent = false;
       let isDeleted = false;
 
       // 2. Check if the thread has ANY sent message by us
-      const thread = await gmail.users.threads.get({ userId: 'me', id: p.threadId }).catch(() => null);
+      const thread = await gmail.users.threads.get({ userId: 'me', id: p.threadId, format: 'minimal' }).catch(nullIfGone);
       const messages = thread?.data?.messages || [];
       const hasSentMessage = messages.some(m => m.labelIds?.includes('SENT'));
 
@@ -77,7 +83,7 @@ export async function reconcileDrafts(gmail, store, userId, client) {
 
       if (isSent || isDeleted) {
         if (isSent) {
-          console.log(`âœ… SUCCESS: Draft for "${p.subject}" was sent. Thread: ${p.threadId}`);
+          console.log(`[Reconcile] Draft ${p.draftId} was sent.`);
           await store.incrementAnalytics(userId, 'draftsSent');
           await store.addActivity(userId, {
             id: `sent_${p.threadId}`,
@@ -85,7 +91,7 @@ export async function reconcileDrafts(gmail, store, userId, client) {
             description: `Draft for "${p.subject}" successfully sent.`
           });
         } else {
-          console.log(`ðŸ—‘ï¸ INFO: Draft for "${p.subject}" was deleted without sending. Thread: ${p.threadId}`);
+          console.log(`[Reconcile] Draft ${p.draftId} was deleted without sending.`);
         }
         await store.deletePendingDraft(userId, p.draftId);
       }
@@ -258,23 +264,21 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
   const rfcMessageId = headers.find(h => h.name === 'Message-ID')?.value || '';
   const fromEmail = GmailUtils.extractEmail(from); // renamed from toEmail for clarity
   
-  console.log(`[DEBUG LOOP] msgId=${emailData.id} threadId=${emailData.threadId} from=${from} fromEmail=${fromEmail} client.id=${client.id} isSelf=${fromEmail.toLowerCase() === client.id.toLowerCase()}`);
   
   if ((fromEmail.toLowerCase() === client.id.toLowerCase() || fromEmail.toLowerCase() === (client.email || '').toLowerCase() || fromEmail.toLowerCase() === 'me') && !subject.includes('[E2E TEST]')) {
-    console.log(`â­ï¸ Ignored (Message from self: ${fromEmail})`);
+    console.log(`[Email] ${emailData.id}: ignored, sent by the user`);
     return { action: 'ignore', trace: null };
   }
   
   // also check if the system drafted it (sometimes Gmail labels are slow)
   const pendingDrafts = client.pendingDrafts || [];
-  console.log(`[DEBUG PENDING] pendingDrafts count=${pendingDrafts.length}. Checking msgId=${emailData.id}`);
   if (pendingDrafts.some(d => d.messageId === emailData.id || d.draftId === emailData.id || d.draftId === emailData.threadId)) {
     console.log(`â­ï¸ Ignored (Message is a pending draft)`);
     return { action: 'ignore', trace: null };
   }
   
-  console.log(`--------------------------------------------------`);
-  console.log(`ðŸ“§ Reading: "${subject}"`);
+  // Logs carry ids only: senders, subjects and what an email says stay out of them.
+  console.log(`[Email] Reading ${emailData.id}`);
   
   const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
   const inboundAttachments = GmailUtils.getAttachments(payload);
@@ -293,7 +297,7 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
   recorder.triage(triageMs, triage);
 
   if (!triage.isActionable) {
-     console.log(`[Triage] Ignored non-actionable email. Intent: ${triage.senderIntent}`);
+     console.log(`[Triage] ${emailData.id}: not actionable`);
      recorder.decision('ignore', 'Triage marked the email as not actionable.');
      return { action: 'ignore', trace: recorder.toJSON() };
   }
@@ -344,7 +348,7 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
         }
       }
     } catch (err) {
-      console.error(`Failed to process attachment ${att.filename}:`, err);
+      console.error(`Failed to process an attachment of ${emailData.id}:`, err?.message || err);
       att.extractionFailed = true;
     }
   }
@@ -412,7 +416,7 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
     }
 
     if (missingAttachments.length > 0) {
-      console.log(`âš ï¸ Overriding to Amber Card: AI requested attachments not found in cabinet: ${missingAttachments.join(', ')}`);
+      console.log(`Overriding to Amber Card: ${missingAttachments.length} requested attachment(s) not found in the cabinet`);
       action = 'amber';
       decisionReason = `The draft asked for ${missingAttachments.length} Cabinet file(s) that are not available.`;
       analysis.missingContext = `I intended to attach these files but couldn't find them in the cabinet: ${missingAttachments.join(', ')}. Please upload them or provide the information.`;
@@ -431,7 +435,7 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
     recorder.judge(judgeMs, evalResult);
 
     if (!evalResult.cleared) {
-        console.log(`Eval failed: ${evalResult.failed_rubric} - ${evalResult.critique}`);
+        console.log(`Eval failed: ${evalResult.failed_rubric}`);
         if (evalResult.retryable) {
             console.log("Retrying draft based on critique...");
             const { result: revisedAnalysis, ms: redraftMs } = await TraceRecorder.time(() => gem.draftEmailWithContext(

@@ -1,3 +1,15 @@
+/**
+ * Whether Gmail refused a call because of its short-term rate limits (6,000
+ * quota units a minute per user), which waiting a minute clears. A daily limit
+ * is not one of them.
+ */
+export function isRateLimited(err) {
+  const status = Number(err?.status ?? err?.code ?? err?.response?.status);
+  if (status === 429) return true;
+  const message = String(err?.message ?? '');
+  return status === 403 && /quota exceeded|rate limit exceeded/i.test(message) && !/per day/i.test(message);
+}
+
 export function getBodyText(payload) {
   let bodyText = "";
   if (payload.parts) {

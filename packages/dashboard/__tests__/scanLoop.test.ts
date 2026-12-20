@@ -60,6 +60,28 @@ describe('runScanLoop', () => {
     expect((await runScanLoop(sequence(batch({ status: 'error', processed: 0 })))).stoppedBecause).toBe('error');
   });
 
+  it('waits and carries on when Gmail limits how fast it can be read', async () => {
+    const pause = vi.fn(async () => {});
+    const scan = sequence(
+      batch({ status: 'onboarded', processed: 0 }),
+      batch({ processed: 9, deferred: 41, rateLimited: true }),
+      batch({ processed: 4, done: true }),
+    );
+
+    const out = await runScanLoop(scan, undefined, undefined, pause);
+
+    expect(out).toMatchObject({ totals: { processed: 13, failed: 0 }, stoppedBecause: 'done' });
+    expect(pause).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops waiting when the limit never clears', async () => {
+    const pause = vi.fn(async () => {});
+    const scan = vi.fn(async () => batch({ processed: 0, rateLimited: true }));
+
+    expect((await runScanLoop(scan, undefined, undefined, pause)).stoppedBecause).toBe('rate-limited');
+    expect(pause).toHaveBeenCalledTimes(3);
+  });
+
   it('gives up after maxCalls', async () => {
     const scan = vi.fn(async () => batch({ deferred: 99 }));
     expect((await runScanLoop(scan, undefined, 3)).stoppedBecause).toBe('call-limit');
