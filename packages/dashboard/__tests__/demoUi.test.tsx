@@ -67,6 +67,11 @@ describe('DemoBanner', () => {
     expect(html).toContain('Demo: sample inbox, no real email.');
     expect(html).toContain('Recorded run · gemini-x · 2026-12-13');
   });
+
+  it('leads back to the landing page, where the visitor can sign in', () => {
+    const html = renderToStaticMarkup(<DemoBanner runLabel="" placeholder={false} onReset={async () => {}} />);
+    expect(html).toMatch(/<a href="https:\/\/gworker\.vercel\.app"[^>]*>Try G-worker<\/a>/);
+  });
 });
 
 describe('Amber card in demo mode', () => {

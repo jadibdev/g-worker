@@ -31,8 +31,32 @@
   font-size: 13px;
 }
 
-.reset {
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
   margin-left: auto;
+}
+
+.tryLink {
+  padding: 7px 14px;
+  border-radius: 6px;
+  background: #E9A83B;
+  color: var(--color-primary-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.tryLink:hover {
+  background: #DD9B2B;
+}
+
+.tryLink:focus-visible {
+  outline: 3px solid var(--color-primary-ink);
+  outline-offset: 2px;
+}
+
+.reset {
   padding: 6px 12px;
   border: 1px solid currentColor;
   border-radius: 6px;
@@ -46,7 +70,7 @@
 
 /* Room at the end of the page so the banner never covers the last card. */
 .spacer {
-  height: 64px;
+  height: 88px;
 }
 
 @media (max-width: 768px) {
@@ -58,6 +82,6 @@
   }
 
   .spacer {
-    height: 96px;
+    height: 144px;
   }
 }
