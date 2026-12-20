@@ -3,8 +3,7 @@
    G-worker dashboard
    ================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Necto+Mono:wght@400&display=swap');
+/* The fonts load from app/layout.tsx: the bundler drops url() imports nested in global.css. */
 
 :root {
   /* --- Core Surfaces --- */

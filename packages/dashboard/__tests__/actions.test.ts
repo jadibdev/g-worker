@@ -170,6 +170,17 @@ describe('Dashboard Server Actions', () => {
       }
     });
 
+    it('getMetadata tells Settings it is on the hosted site', async () => {
+      mocks.mockGetClientMeta.mockResolvedValue({ id: 'user_123' });
+      (services as any).config = { allowance: { enforce: true }, openSignup: true };
+      try {
+        expect(await getMetadata()).toMatchObject({ allowanceEnforced: true, keepsUsageFingerprint: true });
+      } finally {
+        delete (services as any).config;
+      }
+      expect(await getMetadata()).toMatchObject({ allowanceEnforced: false, keepsUsageFingerprint: false });
+    });
+
     it('getMetadata never returns the refresh token', async () => {
       const { activities: _a, ...meta } = serverClient;
       mocks.mockGetClientMeta.mockResolvedValueOnce(meta);

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useDataSource } from '../data/DashboardDataProvider';
 import { runScanLoop, type ScanStop, type ScanTotals } from '../lib/scanLoop';
+import styles from '../styles/components/scan-button.module.css';
 
 const STOP_TEXT: Record<ScanStop, string> = {
   done: 'Done. Your inbox is up to date.',
@@ -20,7 +21,15 @@ export function messageAfterScan(message: string, limitReached: boolean, running
 }
 
 /** Runs Scan & draft until the inbox is done or the allowance is used up. Hidden where the data source has no mailbox (the demo). */
-export default function ScanButton({ limitReached = false, onboarding = false }: { limitReached?: boolean; onboarding?: boolean }) {
+export default function ScanButton({
+  limitReached = false,
+  onboarding = false,
+  onRunningChange,
+}: {
+  limitReached?: boolean;
+  onboarding?: boolean;
+  onRunningChange?: (running: boolean) => void;
+}) {
   const source = useDataSource();
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<ScanTotals | null>(null);
@@ -32,6 +41,7 @@ export default function ScanButton({ limitReached = false, onboarding = false }:
 
   const onClick = async () => {
     setRunning(true);
+    onRunningChange?.(true);
     setMessage('');
     setProgress({ processed: 0, failed: 0, calls: 0 });
     try {
@@ -42,20 +52,24 @@ export default function ScanButton({ limitReached = false, onboarding = false }:
       setMessage(STOP_TEXT.error);
     } finally {
       setRunning(false);
+      onRunningChange?.(false);
     }
   };
 
   return (
-    <div data-testid="scan">
-      <button onClick={onClick} disabled={running || limitReached}>
+    <div className={styles.scan} data-testid="scan">
+      <button className={styles.button} onClick={onClick} disabled={running || limitReached}>
+        {running && <span className={styles.spinner} aria-hidden="true" />}
         {running ? 'Scanning…' : 'Scan & draft'}
       </button>
-      {limitReached && !progress && <p>{STOP_TEXT.allowance}</p>}
-      {onboarding && !running && !message && !limitReached && <p>Your first scan starts by learning about your business from recent email.</p>}
+      {limitReached && !progress && <p className={styles.note}>{STOP_TEXT.allowance}</p>}
+      {onboarding && !running && !message && !limitReached && <p className={styles.note}>Your first scan starts by learning about your business from recent email.</p>}
       {progress && (
-        <p role="status">
+        <p className={styles.note} role="status">
           {onboarding && running && progress.calls === 0 ? (
-            'Getting to know your business from recent email…'
+            'Getting to know your business. Keep this tab open until it finishes.'
+          ) : running && progress.processed === 0 && progress.failed === 0 ? (
+            'Reading your recent email…'
           ) : (
             <>
               {progress.processed} {progress.processed === 1 ? 'email' : 'emails'} scanned

@@ -53,11 +53,18 @@ export async function getClientData(): Promise<any> {
     }
   }
 
-  if (client) client.allowanceEnforced = Boolean(services.config?.allowance?.enforce);
-  if (client) client.keepsUsageFingerprint = Boolean(services.config?.openSignup);
+  if (client) Object.assign(client, hostedFlags());
 
   // Never send the refresh token to the browser.
   return sanitizeClientForBrowser(client);
+}
+
+/** What the pages show only on the hosted site. Home reads the full client, Settings and Cabinet the metadata, so both carry them. */
+function hostedFlags() {
+  return {
+    allowanceEnforced: Boolean(services.config?.allowance?.enforce),
+    keepsUsageFingerprint: Boolean(services.config?.openSignup),
+  };
 }
 
 export async function getMetadata(): Promise<any> {
@@ -70,7 +77,7 @@ export async function getMetadata(): Promise<any> {
   if (client) {
     const lastHeartbeat = client.lastHeartbeat;
     const isWorkerLive = lastHeartbeat ? (Date.now() - new Date(lastHeartbeat).getTime() < 60000) : false;
-    return sanitizeClientForBrowser({ ...client, isWorkerLive });
+    return sanitizeClientForBrowser({ ...client, isWorkerLive, ...hostedFlags() });
   }
   
   return null;

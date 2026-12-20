@@ -1,8 +1,8 @@
 .card {
   background: var(--color-card-surface);
   border: 1px solid var(--color-divider-global);
-  border-left: 3px solid var(--color-text-accent);
-  border-radius: var(--radius-md);
+  border-left: 3px solid var(--color-primary-accent);
+  border-radius: var(--radius-sm);
   padding: var(--space-lg);
   margin-bottom: var(--space-lg);
 }
@@ -25,7 +25,7 @@
   margin: 0;
 }
 
-.body {
+.subtitle {
   font-size: 16px;
   color: var(--color-muted-copy);
   line-height: 1.5;
@@ -48,7 +48,7 @@
 }
 
 .percentage {
-  color: var(--color-text-accent);
+  color: var(--color-primary-accent);
   font-size: 14px;
 }
 
@@ -66,11 +66,11 @@
 
 .progressFill {
   height: 100%;
-  background: var(--color-text-accent);
+  background: var(--color-primary-accent);
   transition: width 0.5s ease-out;
 }
 
-.footer {
+.footerText {
   font-size: 12px;
   color: var(--color-system-gray);
   margin: 0;

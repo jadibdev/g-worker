@@ -1,0 +1,537 @@
+/* The plaintextops.com landing page (website/src/pages/index.astro), as a CSS module. */
+.page {
+  --c-canvas: #F7F9FB;
+  --c-ink: #1C2024;
+  --c-muted: #596574;
+  --c-line: #DDE5EA;
+  --c-amber: #E9A83B;
+  
+  --c-prev-bg: #EDF3F7;
+  --c-prev-edge: #D8E2E8;
+  --c-white: #FFFFFF;
+  
+  --c-success-bg: #E9F5EE;
+  --c-success-edge: #CAE4D2;
+  --c-success-label: #366B4B;
+  
+  --c-appr-bg: #FFF6E5;
+  --c-appr-edge: #F1D89F;
+  --c-appr-label: #8D5B16;
+  
+  --c-eyebrow: #9A6314;
+  
+  --c-att-bg: #F4F7F9;
+  --c-att-edge: #E3E9ED;
+}
+
+/* Reset & Baseline */
+.page {
+  background-color: var(--c-canvas);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+}
+
+.page :where(a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.page :where(p) {
+  margin: 0;
+  color: var(--color-support-copy);
+}
+
+/* --- HEADER --- */
+.header {
+  width: 100%;
+  height: 72px;
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-canvas);
+  display: flex;
+  align-items: center;
+}
+.headerInner {
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+    .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--c-ink);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    padding: 6px;
+    margin-left: -6px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease;
+  }
+  .brand:hover {
+    background-color: rgba(0, 0, 0, 0.03);
+  }
+  .brandLogo {
+    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+  }
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--c-success-label);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+.statusDot {
+  width: 6px;
+  height: 6px;
+  background-color: var(--c-success-label);
+  border-radius: 50%;
+}
+
+/* --- OPENING SECTION --- */
+.opening {
+  width: 100%;
+}
+.openingInner {
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 92px 40px 96px 40px;
+  display: flex;
+  gap: 56px;
+  align-items: flex-start;
+}
+
+.openingCopy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  max-width: 502px;
+}
+.eyebrow, .howEyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-eyebrow);
+  letter-spacing: 0.08em;
+}
+.headline {
+  font-size: 68px;
+  font-weight: 700;
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.description {
+  font-size: 19px;
+  color: var(--c-muted);
+  line-height: 1.5;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--c-amber);
+  color: var(--c-ink);
+  font-weight: 700;
+  font-size: 16px;
+  padding: 15px 26px;
+  border-radius: 10px;
+  align-self: flex-start;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.cta:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+.ctaRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.ctaNoteWrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -14px;
+  color: var(--c-muted);
+}
+.ctaNote {
+  font-size: 13px;
+  margin: 0;
+}
+
+/* --- PREVIEW SECTION --- */
+.openingPreview {
+  flex: 1;
+  max-width: 562px;
+}
+.previewCard {
+  background: var(--c-prev-bg);
+  border: 1px solid var(--c-prev-edge);
+  border-radius: 22px;
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+.previewHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.previewTitle {
+  font-weight: 700;
+  font-size: 20px;
+}
+.previewQueue {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-success-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Generic card inside preview */
+.pEmail, .pContext, .pDraft {
+  border-radius: 12px;
+  padding: 20px 22px;
+}
+
+/* Email Card */
+.pEmail {
+  background: var(--c-white);
+  border: 1px solid var(--c-line);
+}
+.pMeta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.pMeta a {
+  color: inherit;
+}
+.pBody {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Divider */
+.pDivider {
+  text-align: center;
+  position: relative;
+}
+.pDivider::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--c-prev-edge);
+  z-index: 1;
+}
+.pDividerLabel {
+  position: relative;
+  z-index: 2;
+  background: var(--c-prev-bg);
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Context Card */
+.pContext {
+  background: var(--c-success-bg);
+  border: 1px solid var(--c-success-edge);
+  padding: 16px 22px;
+}
+.pContextLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-success-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.pContextBody {
+  font-size: 14px;
+  color: var(--c-success-label);
+}
+
+/* Draft Card */
+.pDraft {
+  background: var(--c-white);
+  border: 1px solid var(--c-line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pDraftLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.pDraftTo, .pDraftSubject {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+.pDraftDivider {
+  height: 1px;
+  background: var(--c-line);
+  margin: 4px 0;
+}
+.pDraftContent p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+.pDraftContent p:last-child {
+  margin-bottom: 0;
+}
+.pAttachment {
+  background: var(--c-att-bg);
+  border: 1px solid var(--c-att-edge);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--c-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pAttLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-ink);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Approval Banner */
+.pApproval {
+  background: var(--c-appr-bg);
+  border: 1px solid var(--c-appr-edge);
+  color: var(--c-appr-label);
+  border-radius: 10px;
+  padding: 14px 20px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* --- TRUST STRIP --- */
+.trust {
+  border-top: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-canvas);
+}
+.trustInner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 40px;
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+}
+.trustItem {
+  font-size: 14px;
+  color: var(--c-muted);
+  font-weight: 500;
+}
+.trustItem::before {
+  content: '✓';
+  margin-right: 6px;
+  color: var(--c-success-label);
+}
+
+/* --- HOW IT WORKS --- */
+.how {
+  background: var(--c-canvas);
+}
+.howInner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 96px 40px;
+}
+.howHeader {
+  text-align: center;
+  margin-bottom: 48px;
+}
+.howHeadline {
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1.14;
+  margin: 16px 0 0 0;
+  letter-spacing: -0.02em;
+}
+.howCards {
+  display: flex;
+  gap: 18px;
+}
+.hCard {
+  flex: 1;
+  background: var(--c-white);
+  border: 1px solid var(--c-line);
+  border-radius: 16px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.hLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hTitle {
+  font-size: 23px;
+  font-weight: 700;
+  margin: 0;
+  line-height: 1.2;
+}
+.hDesc {
+  font-size: 16px;
+  color: var(--c-muted);
+  line-height: 1.5;
+}
+
+/* --- FOOTER --- */
+.footer {
+  border-top: 1px solid var(--c-line);
+  background: var(--c-canvas);
+}
+.footerInner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 40px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 28px;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+/* --- RESPONSIVE TABLET (810px - 1199px) --- */
+@media (max-width: 1199px) {
+  .headerInner, .openingInner, .trustInner, .howInner, .footerInner {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+  .openingInner {
+    padding-top: 70px;
+    padding-bottom: 70px;
+    gap: 28px;
+  }
+  .headline {
+    font-size: 52px;
+  }
+}
+
+/* --- RESPONSIVE PHONE (< 810px) --- */
+@media (max-width: 809px) {
+  .header {
+    height: 60px;
+  }
+  .headerInner, .openingInner, .trustInner, .howInner, .footerInner {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+  .openingInner {
+    flex-direction: column;
+    padding-top: 58px;
+    padding-bottom: 64px;
+    gap: 34px;
+  }
+  .openingCopy {
+    max-width: 100%;
+    gap: 22px;
+  }
+  .headline {
+    font-size: 43px;
+  }
+  .description {
+    font-size: 17px;
+  }
+  .ctaRow {
+    align-self: stretch; /* fill width */
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .cta {
+    align-self: stretch; /* fill width; overrides the base flex-start */
+  }
+  .openingPreview {
+    width: 100%;
+  }
+  .previewCard {
+    padding: 20px;
+    gap: 12px;
+  }
+  .pEmail, .pContext, .pDraft {
+    padding: 16px;
+  }
+
+  .trustInner {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .trustItem {
+    text-align: center;
+  }
+
+  .howInner {
+    padding-top: 72px;
+    padding-bottom: 72px;
+  }
+  .howHeadline {
+    font-size: 34px;
+  }
+  .howCards {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+/* --- Only here, not on plaintextops.com --- */
+.demoLink {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.footerInner a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

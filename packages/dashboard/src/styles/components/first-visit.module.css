@@ -1,0 +1,26 @@
+.screen {
+  max-width: 640px;
+  padding-top: var(--space-4xl);
+}
+
+.intro {
+  margin-bottom: var(--space-2xl);
+}
+
+.title {
+  font-size: 44px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin-bottom: var(--space-lg);
+}
+
+.text {
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--color-support-copy);
+}
+
+@media (max-width: 768px) {
+  .screen { padding-top: var(--space-2xl); }
+  .title { font-size: 34px; }
+}

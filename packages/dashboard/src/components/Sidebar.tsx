@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useHomeHref } from '../lib/homeHref';
 import Logo from './Logo';
 import ToggleSwitch from './ToggleSwitch';
 import StatusDot from './StatusDot';
@@ -25,6 +26,7 @@ export default function Sidebar({
   onTabChange
 }: SidebarProps) {
   const pathname = usePathname();
+  const homeHref = useHomeHref();
 
   return (
     <aside className={styles.sidebar}>
@@ -47,9 +49,9 @@ export default function Sidebar({
 
         <nav className={styles.nav}>
           <Link 
-            href="/"
+            href={homeHref}
             onClick={() => onTabChange?.('home')} 
-            className={`${styles.link} ${(pathname === '/' && activeTab === 'home') ? styles.active : ''}`}
+            className={`${styles.link} ${(pathname === homeHref && activeTab === 'home') ? styles.active : ''}`}
           >
             Home
           </Link>
