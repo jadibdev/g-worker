@@ -2,8 +2,8 @@ import * as actions from '../app/actions';
 import * as cabinetActions from '../app/cabinetActions';
 import { StaleAppError } from './types';
 import type {
+  ContextForm,
   ActivityId,
-  BusinessContext,
   ScanBatchResult,
   CabinetItem,
   CabinetResult,
@@ -81,8 +81,8 @@ export class ServerDataSource implements DashboardDataSource {
     return this.#mutate(() => actions.setMarkAsRead(on));
   }
 
-  saveBusinessContext(context: BusinessContext) {
-    return this.#mutate(() => actions.saveBusinessContext(context));
+  saveBusinessContext(form: Partial<ContextForm>) {
+    return this.#mutate(() => actions.saveBusinessContext(form));
   }
 
   /** No notification: the caller redirects, and a refresh would first flash the signed-out page. */

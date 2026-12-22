@@ -151,11 +151,13 @@ You should only draft a response if the email falls into a category that require
     
     let contextStr = "";
     if (client.businessContext) {
+      const { businessName, role, industry, businessDescription } = client.businessContext;
       contextStr = `
 === BUSINESS CONTEXT ===
-We are: ${client.businessContext.companyName || 'A business'}
-Industry: ${client.businessContext.industry || 'Unknown'}
-Description: ${client.businessContext.description || 'Unknown'}
+We are: ${businessName || 'A business'}
+Role: ${role || 'Unknown'}
+Industry: ${industry || 'Unknown'}
+Description: ${businessDescription || 'Unknown'}
 
 Any emails relevant to our business (e.g. leads, client inquiries, proposals) ARE actionable.
 `;

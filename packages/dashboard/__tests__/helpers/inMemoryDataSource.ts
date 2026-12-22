@@ -1,6 +1,7 @@
+import { contextFromForm } from '../../src/lib/businessContext';
 import type {
+  ContextForm,
   ActivityId,
-  BusinessContext,
   CabinetItem,
   CabinetResult,
   CabinetUpload,
@@ -68,8 +69,8 @@ export class InMemoryDataSource implements DashboardDataSource {
     this.#change(data => void (data.client.tone = tone));
   }
 
-  async saveBusinessContext(context: BusinessContext) {
-    this.#change(data => void (data.client.businessContext = context));
+  async saveBusinessContext(form: Partial<ContextForm>) {
+    this.#change(data => void (data.client.businessContext = contextFromForm(form)));
   }
 
   async disconnect() {

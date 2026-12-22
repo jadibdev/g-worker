@@ -128,6 +128,7 @@ import {
   submitCorrectionRule, 
   getClientData,
   getMetadata,
+  saveBusinessContext,
   setMarkAsRead,
   deleteMyData
 } from '../src/app/actions';
@@ -381,6 +382,18 @@ describe('Dashboard Server Actions', () => {
 
       expect(mocks.mockChargeRedraft).not.toHaveBeenCalled();
       expect(CorrectionProcessor).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('saveBusinessContext', () => {
+    it('stores only the known fields, as text within the limits, and leaves the worker switch alone', async () => {
+      await saveBusinessContext({ businessName: ' Oasis ', keyInstructions: 'No weekends.\n\n Ask for photos. ', industry: 42, role: 'x'.repeat(5000), refreshToken: 'x' });
+      expect(mocks.mockSaveClient).toHaveBeenCalledExactlyOnceWith('user_123', {
+        businessContext: {
+          source: 'user-confirmed', businessName: 'Oasis', role: 'x'.repeat(300), industry: '', businessDescription: '',
+          signOff: '', commonTopics: [], keyInstructions: ['No weekends.', 'Ask for photos.'],
+        },
+      });
     });
   });
 

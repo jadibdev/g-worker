@@ -1,7 +1,8 @@
+import { contextFromForm } from '../lib/businessContext';
 import type { DemoFixtures } from './demoFixtures';
 import type {
+  ContextForm,
   ActivityId,
-  BusinessContext,
   CabinetItem,
   CabinetResult,
   CabinetUpload,
@@ -180,10 +181,9 @@ export class DemoDataSource implements DashboardDataSource {
     });
   }
 
-  saveBusinessContext(context: BusinessContext) {
+  saveBusinessContext(form: Partial<ContextForm>) {
     return this.#mutate(state => {
-      state.client.businessContext = clone(context);
-      state.client.workerActive = true;
+      state.client.businessContext = contextFromForm(form);
     });
   }
 

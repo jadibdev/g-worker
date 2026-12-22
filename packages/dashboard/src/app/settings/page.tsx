@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Sidebar from '../../components/Sidebar';
 import SettingsCard from '../../components/SettingsCard';
+import KnowledgeCard from '../../components/KnowledgeCard';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusDot from '../../components/StatusDot';
 import InternBadgeModal from '../../components/InternBadgeModal';
@@ -145,6 +146,11 @@ export default function Settings() {
                   </p>
                 </div>
             </SettingsCard>
+          )}
+
+          {/* Once the first scan has learned it. Saving it any earlier would skip that scan. */}
+          {isAuthenticated && (client?.businessContext || client?.scanStatus === 'complete') && (
+            <KnowledgeCard context={client.businessContext} onSave={form => source.saveBusinessContext(form)} />
           )}
 
           {/* Hosted only: whether G-worker may change the read state of the emails it handles. */}

@@ -9,6 +9,7 @@ import { services } from '@/lib/services';
 import { assertNotDemo } from '@/lib/demoMode';
 import { takeModelAction } from '@/lib/modelBudget';
 import { usageFingerprint } from '@/lib/usageFingerprint';
+import { contextFromForm } from '../lib/businessContext';
 import { sanitizeClientForBrowser } from '../lib/sanitizeClient';
 
 const { store, cabinet } = services;
@@ -164,12 +165,14 @@ export async function deleteMyData(confirmation: string) {
   revalidatePath('/settings');
 }
 
-export async function saveBusinessContext(businessContext: any) {
+/** What the user corrected or added in Settings. It replaces what the inbox scan learned. */
+export async function saveBusinessContext(form: Partial<Record<string, unknown>>) {
   assertNotDemo('this server action');
   const userId = await getUserId();
   if (!userId) throw new Error("Unauthorized");
-  await store.saveClient(userId, { businessContext, workerActive: true });
+  await store.saveClient(userId, { businessContext: contextFromForm(form) });
   revalidatePath('/');
+  revalidatePath('/settings');
 }
 
 export async function submitContextRule(activityId: string | number, ruleText: string, fileIds: string[] = []) {

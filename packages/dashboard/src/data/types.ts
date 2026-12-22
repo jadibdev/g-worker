@@ -52,6 +52,7 @@ export interface SuggestedAnswer {
 
 export interface BusinessContext {
   businessName?: string;
+  role?: string;
   industry?: string;
   businessDescription?: string;
   signOff?: string;
@@ -59,6 +60,12 @@ export interface BusinessContext {
   commonTopics?: string[];
   [key: string]: unknown;
 }
+
+/** The profile as Settings edits it: all text, lists with one item per line. */
+export type ContextForm = Record<
+  'businessName' | 'role' | 'industry' | 'businessDescription' | 'signOff' | 'commonTopics' | 'keyInstructions',
+  string
+>;
 
 export interface DashboardClient {
   email?: string;
@@ -164,7 +171,7 @@ export interface DashboardDataSource {
   setTone(tone: string): Promise<void>;
   /** Hosted only: sources without it (the demo) hide the setting and the offer. */
   setMarkAsRead?(on: boolean): Promise<void>;
-  saveBusinessContext(context: BusinessContext): Promise<void>;
+  saveBusinessContext(form: Partial<ContextForm>): Promise<void>;
   /** Disconnects Gmail and signs out. */
   disconnect(): Promise<void>;
 

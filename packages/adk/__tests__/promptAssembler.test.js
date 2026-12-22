@@ -2,6 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { PromptAssembler } from '../src/context/promptAssembler.js';
 
 describe('PromptAssembler', () => {
+  it('triage sees the learned business profile', () => {
+    const businessContext = { businessName: 'Oasis Heating', role: 'Owner', industry: 'HVAC', businessDescription: 'Repairs furnaces.' };
+    const prompt = PromptAssembler.assembleForTriage({ sender: 'a@b.example', subject: 'Hi', body: 'Hello' }, { businessContext });
+    expect(prompt).toContain('We are: Oasis Heating\nRole: Owner\nIndustry: HVAC\nDescription: Repairs furnaces.');
+  });
+
   it('correctly interpolates workerIdentity template and structures prompt sections', () => {
     const params = {
       userName: 'Alice',

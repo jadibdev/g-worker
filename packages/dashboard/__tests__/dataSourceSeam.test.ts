@@ -39,7 +39,8 @@ describe('data source seam', () => {
   });
 
   it('the demo source depends on nothing outside the browser', () => {
-    expect(new Set(importsOf('data/demoDataSource.ts'))).toEqual(new Set(['./demoFixtures', './types']));
+    expect(new Set(importsOf('data/demoDataSource.ts'))).toEqual(new Set(['./demoFixtures', './types', '../lib/businessContext']));
+    expect(importsOf('lib/businessContext.ts')).toEqual(['../data/types']);
     expect(importsOf('data/demoFixtures.ts')).toEqual(['./types']);
   });
 

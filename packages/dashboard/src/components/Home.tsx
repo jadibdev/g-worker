@@ -7,7 +7,6 @@ import ActivityItem, { CategoryType } from '../components/ActivityItem';
 import StatusDot from '../components/StatusDot';
 import WelcomeCard from '../components/WelcomeCard';
 import ScanProgressCard from '../components/ScanProgressCard';
-import ContextReviewCard from '../components/ContextReviewCard';
 import ContextRequestCard from '../components/ContextRequestCard';
 import EmailThreadCard from '../components/EmailThreadCard';
 import styles from '../styles/pages/home.module.css';
@@ -25,7 +24,7 @@ import { firstVisitStage } from '../lib/firstVisit';
 import { trialLimitReached } from '../lib/allowance';
 import { shouldOfferMarkRead } from '../lib/markRead';
 import { useDashboardData } from '../data/DashboardDataProvider';
-import type { BusinessContext, DashboardActivity } from '../data/types';
+import type { DashboardActivity } from '../data/types';
 import type { DraftEdit } from '../lib/threadDraft';
 
 export default function Home() {
@@ -52,7 +51,6 @@ export default function Home() {
   // No worker (hosted): the first Scan & draft call does the onboarding scan.
   const onboardsOnScan = isAuthenticated && !clientData.businessContext && (clientData.scanStatus === 'pending' || clientData.scanStatus === 'failed');
   const firstVisit = firstVisitStage(clientData, scanRunning);
-  const needsReview = false; // Bypassed for testing
   const isFirstVisit = isAuthenticated && !clientData.scanStatus && !clientData.businessContext; 
   
   const activities = isAuthenticated ? (clientData.activities || []) : [];
@@ -76,10 +74,6 @@ export default function Home() {
         </main>
       </div>
     );
-
-  const handleSaveContext = async (updatedContext: BusinessContext) => {
-    await source.saveBusinessContext(updatedContext);
-  };
 
   return (
     <div className={styles.layout}>
@@ -116,13 +110,6 @@ export default function Home() {
           {firstVisit ? null : isScanning ? (
             <div className={styles.welcomeCardWrapper}>
               <ScanProgressCard progress={clientData.scanProgress || 0} status={clientData.scanStatus ?? ''} />
-            </div>
-          ) : needsReview ? (
-            <div className={styles.welcomeCardWrapper}>
-              <ContextReviewCard 
-                businessContext={clientData?.businessContext} 
-                onSave={handleSaveContext} 
-              />
             </div>
           ) : isAuthenticated && isFirstVisit ? (
             <div className={styles.welcomeCardWrapper}>
