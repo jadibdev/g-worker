@@ -19,6 +19,9 @@ export default function ToggleSwitch({ checked, onChange, label, subLabel, disab
       )}
       <button 
         type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
         className={`${styles.toggle} ${checked ? styles.on : styles.off}`}
         onClick={() => !disabled && onChange(!checked)}
         disabled={disabled}

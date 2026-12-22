@@ -154,7 +154,7 @@ export class MemoryStore implements TransitionalStore {
           emailsAnalyzed: 0,
           emailAllowance: 15,
           emailsUsed: 0,
-          triageLimit: 50,
+          triageLimit: 200,
           emailsTriaged: 0,
           redraftLimit: 10,
           redraftsUsed: 0,
@@ -269,7 +269,7 @@ export class MemoryStore implements TransitionalStore {
     // reservation would refuse it.
     if (enforceAllowance) {
       const slotsUsedUp = Number(tenant.row.emailsUsed ?? 0) >= Number(tenant.row.emailAllowance ?? 15);
-      const triageUsedUp = Number(tenant.row.emailsTriaged ?? 0) >= Number(tenant.row.triageLimit ?? 50);
+      const triageUsedUp = Number(tenant.row.emailsTriaged ?? 0) >= Number(tenant.row.triageLimit ?? 200);
       if ((slotsUsedUp && !lock?.slotHeld) || (triageUsedUp && !lock?.triageCounted)) {
         return { acquired: false, existingDraftId: null, retryCount: 0, allowanceExhausted: true };
       }
@@ -332,7 +332,7 @@ export class MemoryStore implements TransitionalStore {
     const flag = kind === 'triage' ? 'triageCounted' : 'slotHeld';
     if (lock[flag]) return true;
     const counter = kind === 'triage' ? 'emailsTriaged' : 'emailsUsed';
-    const limit = kind === 'triage' ? Number(tenant.row.triageLimit ?? 50) : Number(tenant.row.emailAllowance ?? 15);
+    const limit = kind === 'triage' ? Number(tenant.row.triageLimit ?? 200) : Number(tenant.row.emailAllowance ?? 15);
     if (Number(tenant.row[counter] ?? 0) >= limit) return false;
     tenant.row[counter] = Number(tenant.row[counter] ?? 0) + 1;
     tenant.row.updatedAt = new Date();

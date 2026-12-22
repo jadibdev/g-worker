@@ -36,6 +36,13 @@
       "when": 1795792605458,
       "tag": "0004_blobs",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797947777206,
+      "tag": "0005_raise_triage_limit",
+      "breakpoints": true
     }
   ]
 }

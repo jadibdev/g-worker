@@ -525,9 +525,9 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
       return store.reserveWorkSlot(user, id);
     };
 
-    it('defaults to 15 slots and a triage backstop of 50, with nothing counted', async () => {
+    it('defaults to 15 slots and a triage backstop of 200, with nothing counted', async () => {
       await store.saveClient('b@x.com', { email: 'b@x.com' });
-      expect(await store.getClientMeta('b@x.com')).toMatchObject({ emailAllowance: 15, triageLimit: 50, emailsUsed: 0, emailsTriaged: 0 });
+      expect(await store.getClientMeta('b@x.com')).toMatchObject({ emailAllowance: 15, triageLimit: 200, emailsUsed: 0, emailsTriaged: 0 });
     });
 
     it('counts a message once in each counter, however often it is asked', async () => {

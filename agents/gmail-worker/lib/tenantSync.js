@@ -221,7 +221,7 @@ async function syncClaimedTenant(userId, deps, started) {
   const ids = [...listing.ids].reverse();
   const batchSize = recentScan?.batchSize ?? Infinity;
   const threadsHandled = new Set();
-  const counts = { processed: 0, skipped: 0, failed: 0, deferred: 0 };
+  const counts = { processed: 0, drafted: 0, skipped: 0, failed: 0, deferred: 0 };
   let settled = true;
   let allowanceExhausted = false;
   let rateLimited = false;
@@ -283,6 +283,7 @@ async function syncClaimedTenant(userId, deps, started) {
         continue;
       }
       counts.processed++;
+      if (outcome?.action === 'draft' || outcome?.action === 'amber') counts.drafted++;
       threadsHandled.add(emailData.threadId);
     } catch (err) {
       if (GmailUtils.isRateLimited(err)) {

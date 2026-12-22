@@ -1,5 +1,29 @@
 import { describe, it, expect, vi } from 'vitest';
-import { getBodyText, extractEmail, extractName, makeEmail, getMimeType, downloadAttachment, getAttachments } from '../src/utils/gmailUtils.js';
+import { getBodyText, extractEmail, extractName, makeEmail, getMimeType, downloadAttachment, getAttachments, isAutomated } from '../src/utils/gmailUtils.js';
+
+describe('isAutomated', () => {
+  const mail = (from, extra = {}) => [{ name: 'From', value: from }, ...Object.entries(extra).map(([name, value]) => ({ name, value }))];
+
+  it.each([
+    ['a no-reply sender', mail('Glassdoor <noreply@glassdoor.com>')],
+    ['a prefixed no-reply sender', mail('LinkedIn <jobalerts-noreply@linkedin.com>')],
+    ['do-not-reply', mail('do-not-reply@bank.example')],
+    ['donotreply', mail('donotreply@bank.example')],
+    ['a notification sender', mail('GitHub <notifications@github.com>')],
+    ['a mailing', mail('News <hello@shop.example>', { 'List-Unsubscribe': '<https://shop.example/u>' })],
+    ['bulk precedence, any header case', mail('hello@shop.example', { precedence: 'bulk' })],
+    ['an out-of-office reply', mail('dana@client.example', { 'Auto-Submitted': 'auto-replied' })],
+  ])('yes: %s', (_name, headers) => expect(isAutomated(headers)).toBe(true));
+
+  it.each([
+    ['a person', mail('Dana <dana@client.example>')],
+    ['a person whose name looks similar', mail('noreen@client.example')],
+    ['a calendar invitation', mail('dana@client.example', { 'Auto-Submitted': 'auto-generated' })],
+    ['a customer writing to a Google Group address', mail('dana@client.example', { 'X-Google-Group-Id': '1', Precedence: 'list', 'List-Unsubscribe': '<x>' })],
+    ['a website contact form', mail('Forms <no-reply@forms.example>', { 'Reply-To': 'Dana <dana@client.example>' })],
+    ['no headers', []],
+  ])('no: %s', (_name, headers) => expect(isAutomated(headers)).toBe(false));
+});
 
 describe('gmailUtils', () => {
   describe('getMimeType', () => {

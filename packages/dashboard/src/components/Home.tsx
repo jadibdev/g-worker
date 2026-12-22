@@ -22,7 +22,7 @@ import ScanButton from '../components/ScanButton';
 import FirstVisitIntro from './FirstVisitIntro';
 import MarkReadOffer from '../components/MarkReadOffer';
 import { firstVisitStage } from '../lib/firstVisit';
-import { emailsLeftOf } from '../lib/allowance';
+import { trialLimitReached } from '../lib/allowance';
 import { shouldOfferMarkRead } from '../lib/markRead';
 import { useDashboardData } from '../data/DashboardDataProvider';
 import type { BusinessContext, DashboardActivity } from '../data/types';
@@ -59,7 +59,7 @@ export default function Home() {
   const emailsAnalyzed = isAuthenticated ? (clientData.emailsAnalyzed || 0) : 0;
   const draftsCreated = isAuthenticated ? (clientData.draftsCreated || 0) : 0;
   const draftsSent = isAuthenticated ? (clientData.draftsSent || 0) : 0;
-  const emailsLeft = isAuthenticated ? emailsLeftOf(clientData) : null;
+  const trialLimit = isAuthenticated ? trialLimitReached(clientData) : null;
   const cabinetItems = isAuthenticated ? populatedCabinet : [];
 
   if (isLoading) return (
@@ -138,7 +138,7 @@ export default function Home() {
                 <h4 className={styles.feedTitle}>G-worker Activity</h4>
               )}
               {/* One button for both screens: it runs the scan, so it must stay mounted when the screen changes. */}
-              <ScanButton limitReached={emailsLeft === 0} onboarding={onboardsOnScan || firstVisit === 'learning'} onRunningChange={setScanRunning} />
+              <ScanButton limit={trialLimit} onboarding={onboardsOnScan || firstVisit === 'learning'} onRunningChange={setScanRunning} />
               {!firstVisit && <>
               {source.setMarkAsRead && shouldOfferMarkRead(clientData) && <MarkReadOffer onAnswer={on => source.setMarkAsRead!(on)} />}
               <div style={{ display: 'flex', gap: '16px', borderBottom: '1px solid #e2e8f0', marginBottom: '16px' }}>

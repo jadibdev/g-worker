@@ -18,12 +18,12 @@ const sequence = (...results: ScanBatchResult[]) => {
 
 describe('runScanLoop', () => {
   it('calls again until the inbox is done, reporting progress after each call', async () => {
-    const scan = sequence(batch({ deferred: 20 }), batch({ deferred: 5 }), batch({ processed: 4, done: true }));
+    const scan = sequence(batch({ deferred: 20, drafted: 2 }), batch({ deferred: 5, drafted: 1 }), batch({ processed: 4, done: true }));
     const seen: number[] = [];
 
     const out = await runScanLoop(scan, (t) => seen.push(t.processed));
 
-    expect(out).toEqual({ totals: { processed: 24, failed: 0, calls: 3 }, stoppedBecause: 'done' });
+    expect(out).toEqual({ totals: { processed: 24, drafted: 3, failed: 0, calls: 3 }, stoppedBecause: 'done' });
     expect(seen).toEqual([10, 20, 24]);
   });
 
@@ -32,7 +32,7 @@ describe('runScanLoop', () => {
 
     const out = await runScanLoop(scan);
 
-    expect(out).toEqual({ totals: { processed: 3, failed: 0, calls: 2 }, stoppedBecause: 'done' });
+    expect(out).toEqual({ totals: { processed: 3, drafted: 0, failed: 0, calls: 2 }, stoppedBecause: 'done' });
   });
 
   it('stops when the allowance is used up', async () => {

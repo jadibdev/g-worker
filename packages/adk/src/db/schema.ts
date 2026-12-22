@@ -65,7 +65,7 @@ export const clients = pgTable(
     /** Emails that ended in real work (a draft or an Amber card), counted once each against `emailAllowance`. */
     emailsUsed: integer('emails_used').notNull().default(0),
     /** Backstop on model cost: most emails triaged in total, whatever the result. Enforced only with the allowance. */
-    triageLimit: integer('triage_limit').notNull().default(50),
+    triageLimit: integer('triage_limit').notNull().default(200),
     /** Emails triaged so far, counted once each against `triageLimit`. */
     emailsTriaged: integer('emails_triaged').notNull().default(0),
     /** Model actions the user starts outside the email pipeline (an Amber answer, a correction): most in total. Enforced only with the allowance. */

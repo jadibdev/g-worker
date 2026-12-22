@@ -29,7 +29,7 @@ export const SCAN_LEASE_SECONDS = 270;
  * @param {string} userId
  * @param {{ store: object, cabinet: object, ai: object, config: { google: object, onboardOnDemand?: boolean, allowance?: { enforce?: boolean }, ai: { models: object } } }} services
  * @param {{ gmailFor?: (client: object) => object, batchSize?: number, budgetMs?: number, leaseSeconds?: number, log?: Pick<Console, 'log' | 'warn' | 'error'> }} [options]
- * @returns {Promise<{ userId: string, status: string, reason?: string, mode?: string, candidates?: number, processed?: number, skipped?: number, failed?: number, deferred?: number, allowanceExhausted?: boolean, rateLimited?: boolean, done: boolean }>}
+ * @returns {Promise<{ userId: string, status: string, reason?: string, mode?: string, candidates?: number, processed?: number, drafted?: number, skipped?: number, failed?: number, deferred?: number, allowanceExhausted?: boolean, rateLimited?: boolean, done: boolean }>}
  *   the `syncTenant` result, plus `done`: nothing is left for another call to do.
  *   `rateLimited`: Gmail's per-minute limit stopped it; call again in a minute
  */

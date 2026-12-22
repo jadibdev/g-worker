@@ -31,6 +31,7 @@ export async function POST(): Promise<Response> {
       {
         status: r.status,
         processed: r.processed ?? 0,
+        drafted: r.drafted ?? 0,
         failed: r.failed ?? 0,
         deferred: r.deferred ?? 0,
         done: r.done,

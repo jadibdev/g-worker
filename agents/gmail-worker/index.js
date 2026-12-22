@@ -280,6 +280,12 @@ async function handleLockedEmail(emailData, client, deps, s, g, lock) {
   // Logs carry ids only: senders, subjects and what an email says stay out of them.
   console.log(`[Email] Reading ${emailData.id}`);
   
+  // Hosted: mail that takes no reply is settled without a model call, so it doesn't use up the account's limits.
+  if (deps.enforceAllowance && GmailUtils.isAutomated(headers)) {
+    console.log(`[Email] ${emailData.id}: automated, skipped`);
+    return { action: 'ignore', trace: null };
+  }
+
   const bodyText = GmailUtils.getBodyText(payload) || emailData.snippet || "No body content available.";
   const inboundAttachments = GmailUtils.getAttachments(payload);
   

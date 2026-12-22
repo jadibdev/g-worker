@@ -122,6 +122,19 @@ describe('runScanBatch (the Scan & draft button)', () => {
     expect((await store.getClientMeta(USER)).emailsUsed).toBe(3);
   });
 
+  it('hosted: automated mail is checked without a model call and uses none of the limits', async () => {
+    services.config.allowance.enforce = true;
+    await store.saveClient(USER, { triageLimit: 1 });
+    fake.deliver({ id: 'lead' });
+    for (let i = 1; i <= 5; i++) fake.deliver({ id: `job${i}`, from: 'Jobs <noreply@jobs.example>' });
+
+    const result = await scan();
+
+    expect(result).toMatchObject({ processed: 6, drafted: 1, allowanceExhausted: false, done: true });
+    expect(ai.triageEmail).toHaveBeenCalledTimes(1);
+    expect(await store.getClientMeta(USER)).toMatchObject({ emailsTriaged: 1, emailsUsed: 1 });
+  });
+
   it('a double click drafts each email once: the second call is told it is busy', async () => {
     deliverN(3);
     let release;

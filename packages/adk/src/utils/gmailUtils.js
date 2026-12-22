@@ -10,6 +10,24 @@ export function isRateLimited(err) {
   return status === 403 && /quota exceeded|rate limit exceeded/i.test(message) && !/per day/i.test(message);
 }
 
+const NO_REPLY = /^(no|do|donot)[-_.]?(not[-_.]?)?reply|^(notifications?|mailer-daemon|postmaster|bounces?)([-_.+]|$)|[-_.+](no|donot)[-_.]?reply$/i;
+
+/**
+ * Mail nobody answers, told from its headers alone: a sender that takes no
+ * replies, an out-of-office reply, or a bulk mailing. Google Groups mail carries
+ * bulk headers too, but it can be a customer writing to a shared address, so it
+ * is not counted as bulk. Nor is a no-reply sender whose Reply-To is a person:
+ * website contact forms send customers' messages that way.
+ */
+export function isAutomated(headers = []) {
+  const value = (name) => headers.find((h) => h.name?.toLowerCase() === name)?.value ?? '';
+  const takesNoReply = (address) => NO_REPLY.test(extractEmail(address).split('@')[0]);
+  if (takesNoReply(value('reply-to') || value('from'))) return true;
+  if (/^auto-replied/i.test(value('auto-submitted'))) return true;
+  if (value('x-google-group-id')) return false;
+  return Boolean(value('list-unsubscribe')) || /^bulk$/i.test(value('precedence').trim());
+}
+
 export function getBodyText(payload) {
   let bodyText = "";
   if (payload.parts) {
