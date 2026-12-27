@@ -32,6 +32,7 @@ describe('POST /api/scan', () => {
       status: 'synced',
       processed: 10,
       drafted: 2,
+      questions: 1,
       failed: 0,
       deferred: 4,
       done: false,
@@ -42,7 +43,7 @@ describe('POST /api/scan', () => {
     const res = await POST();
 
     expect(mocks.runScanBatch).toHaveBeenCalledWith('me@example.com', mocks.built);
-    expect(await res.json()).toEqual({ status: 'synced', processed: 10, drafted: 2, failed: 0, deferred: 4, done: false, allowanceExhausted: false, rateLimited: false });
+    expect(await res.json()).toEqual({ status: 'synced', processed: 10, drafted: 2, questions: 1, failed: 0, deferred: 4, done: false, allowanceExhausted: false, rateLimited: false });
   });
 
   it('answers 500 with a plain reason when the batch throws', async () => {

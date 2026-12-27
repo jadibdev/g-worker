@@ -52,6 +52,12 @@ export async function reconcileDrafts(gmail, store, userId, client) {
 
   for (const p of pending) {
     try {
+      // Sent from the dashboard, which already counted it and moved its card.
+      if (client.activities?.some((a) => a.draftId === p.draftId && a.status === 'sent')) {
+        await store.deletePendingDraft(userId, p.draftId);
+        continue;
+      }
+
       // 1. Check if the draft resource still exists in Gmail API
       const draft = await gmail.users.drafts.get({ userId: 'me', id: p.draftId, format: 'minimal' }).catch(nullIfGone);
       

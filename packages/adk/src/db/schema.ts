@@ -18,6 +18,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   customType,
+  date,
   index,
   integer,
   jsonb,
@@ -64,10 +65,11 @@ export const clients = pgTable(
     emailAllowance: integer('email_allowance').notNull().default(15),
     /** Emails that ended in real work (a draft or an Amber card), counted once each against `emailAllowance`. */
     emailsUsed: integer('emails_used').notNull().default(0),
-    /** Backstop on model cost: most emails triaged in total, whatever the result. Enforced only with the allowance. */
-    triageLimit: integer('triage_limit').notNull().default(200),
-    /** Emails triaged so far, counted once each against `triageLimit`. */
+    /** Backstop on model cost: most emails triaged in one UTC day, whatever the result. Enforced only with the allowance. */
+    triageLimit: integer('triage_limit').notNull().default(100),
+    /** Emails triaged on `triageDay`, counted once each against `triageLimit`. An older day counts as none. */
     emailsTriaged: integer('emails_triaged').notNull().default(0),
+    triageDay: date('triage_day'),
     /** Model actions the user starts outside the email pipeline (an Amber answer, a correction): most in total. Enforced only with the allowance. */
     redraftLimit: integer('redraft_limit').notNull().default(10),
     /** Those actions so far, one each against `redraftLimit`. */
@@ -78,6 +80,8 @@ export const clients = pgTable(
     scanProgress: integer('scan_progress'),
     scanLockedAt: tstz('scan_locked_at'),
     scanCompletedAt: tstz('scan_completed_at'),
+    /** When the last finished Scan & draft started: the next one looks only at mail since then. Null before the first. */
+    scannedThrough: tstz('scanned_through'),
     historyId: text('history_id'),
     watchExpiration: tstz('watch_expiration'),
     /** Per-tenant sync lease (`claimTenantSync`). */
@@ -148,6 +152,7 @@ export const deletedUsage = pgTable('deleted_usage', {
   fingerprint: text('fingerprint').primaryKey(),
   emailsUsed: integer('emails_used').notNull(),
   emailsTriaged: integer('emails_triaged').notNull(),
+  triageDay: date('triage_day'),
   redraftsUsed: integer('redrafts_used').notNull(),
   inferenceClaimed: boolean('inference_claimed').notNull(),
 });

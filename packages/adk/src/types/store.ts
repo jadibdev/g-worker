@@ -169,7 +169,7 @@ export interface Store {
   /**
    * Counts the message against the triage backstop, once per message, just
    * before its triage call. False (nothing counted) when the account has
-   * triaged `triageLimit` emails: make no model call.
+   * triaged `triageLimit` emails today (UTC): make no model call.
    */
   chargeTriage(userId: string, messageId: string): Promise<boolean>;
   /**

@@ -10,7 +10,7 @@ export default function FirstVisitIntro({ stage, progress }: { stage: FirstVisit
       <h1 className={styles.title}>{stage === 'start' ? 'Let’s catch up on your email.' : 'Going through your email.'}</h1>
       <p className={styles.text}>
         {stage === 'start'
-          ? 'G-worker sorts your last two weeks of email and drafts the replies. Nothing is sent until you approve it.'
+          ? 'G-worker goes through your newest email and drafts the replies. Nothing is sent until you approve it.'
           : 'Drafts and questions appear here as they’re ready. Keep this tab open until it finishes.'}
       </p>
     </div>

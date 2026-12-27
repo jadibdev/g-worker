@@ -95,35 +95,45 @@ async function scanUnreadInbox(gmail, limit) {
  * `category:primary`) works whether the account's inbox tabs are on or off.
  */
 export const RECENT_SCAN_QUERY = '{in:inbox in:sent} newer_than:14d -category:promotions -category:social';
-/** Unprocessed messages one button call considers, newest first. */
-export const RECENT_SCAN_WANTED = 50;
+const SENT_QUERY = 'in:sent newer_than:14d';
 const RECENT_SCAN_PAGE_SIZE = 100;
 /** Most list pages one call reads, however many messages are already processed. */
 const RECENT_SCAN_MAX_PAGES = 10;
+/** The first scan shows what G-worker does with the newest mail; it doesn't work through the backlog. */
+export const FIRST_SCAN_AI_CHECKS = 25;
+/** Looked at again before the last scan's start, for mail that reached Gmail's search late. */
+const RESCAN_OVERLAP_SECONDS = 600;
 
 /**
- * Newest first, skipping messages already processed, so the scan doesn't depend
- * on the UNREAD flag to move on. It stores no `historyId`, so it never
- * interferes with the background sync's position.
+ * Mail since the last finished scan (`since`), or for a first scan the newest
+ * page of it. Newest first, skipping messages already processed, so the scan
+ * doesn't depend on the UNREAD flag to move on. It stores no `historyId`, so it
+ * never interferes with the background sync's position.
+ *
+ * `complete`: the list reaches back to `since`, so the scan may move it forward.
  */
-async function scanRecent(gmail, processed, wanted) {
+async function scanRecent(gmail, processed, since) {
+  const after = since ? ` after:${Math.floor(new Date(since).getTime() / 1000) - RESCAN_OVERLAP_SECONDS}` : '';
+  const list = (q, maxResults, pageToken) => gmail.users.messages.list({ userId: 'me', q: q + after, maxResults, pageToken });
+  const sent = new Set(((await list(SENT_QUERY, 500)).data.messages || []).map((m) => m.id));
+
   const ids = [];
   const threads = new Set();
   let pageToken;
-  for (let page = 0; page < RECENT_SCAN_MAX_PAGES && ids.length < wanted; page++) {
-    const res = await gmail.users.messages.list({ userId: 'me', q: RECENT_SCAN_QUERY, maxResults: RECENT_SCAN_PAGE_SIZE, pageToken });
+  for (let page = 0; page < (since ? RECENT_SCAN_MAX_PAGES : 1); page++) {
+    const res = await list(RECENT_SCAN_QUERY, RECENT_SCAN_PAGE_SIZE, pageToken);
     for (const m of res.data.messages || []) {
       // Only the newest listed message of a thread (processed or not): an older one
       // must not get its own draft once the newest has been handled.
       if (threads.has(m.threadId)) continue;
       threads.add(m.threadId);
-      if (!processed.has(m.id)) ids.push(m.id);
+      if (!processed.has(m.id) && !sent.has(m.id)) ids.push(m.id);
     }
     pageToken = res.data.nextPageToken;
     if (!pageToken) break;
   }
   // Newest first from Gmail; return oldest first like the other listings.
-  return { ids: ids.slice(0, wanted).reverse(), historyId: undefined };
+  return { ids: ids.reverse(), historyId: undefined, complete: !since || !pageToken };
 }
 
 /**
@@ -135,7 +145,7 @@ async function scanRecent(gmail, processed, wanted) {
  * @param {(gmail, store, userId, client) => Promise<void>} deps.reconcileDrafts
  * @param {(client: object) => { ok: boolean, reason?: string }} deps.checkClient  per-tenant gate (the worker toggle)
  * @param {(gmail: object) => object} [deps.messageDeps]     extra deps passed to processEmail
- * @param {{ batchSize?: number, wanted?: number }} [deps.recentScan]  list the last 14 days of inbox mail (newest first, not yet processed) instead of following history, and handle at most `batchSize` emails
+ * @param {{ batchSize?: number }} [deps.recentScan]  list inbox mail since the last finished scan, at most 14 days back (newest first, not yet processed), instead of following history, and handle at most `batchSize` emails
  * @param {boolean} [deps.enforceAllowance]  hosted: stop once the account's email allowance is used
  * @param {() => boolean} [deps.shouldStop]                   true once shutdown has begun
  * @param {(client: object, gmail: object) => void} [deps.onClientLoaded]  e.g. stuck-scan recovery
@@ -202,7 +212,7 @@ async function syncClaimedTenant(userId, deps, started) {
   let mode = 'history';
   if (recentScan) {
     mode = 'recent';
-    listing = await scanRecent(gmail, alreadyProcessed, recentScan.wanted ?? RECENT_SCAN_WANTED);
+    listing = await scanRecent(gmail, alreadyProcessed, client.scannedThrough);
   } else if (client.historyId) {
     try {
       listing = await listHistory(gmail, client.historyId);
@@ -221,7 +231,10 @@ async function syncClaimedTenant(userId, deps, started) {
   const ids = [...listing.ids].reverse();
   const batchSize = recentScan?.batchSize ?? Infinity;
   const threadsHandled = new Set();
-  const counts = { processed: 0, drafted: 0, skipped: 0, failed: 0, deferred: 0 };
+  const counts = { processed: 0, drafted: 0, questions: 0, skipped: 0, failed: 0, deferred: 0 };
+  // Counted for the hosted trial only, so the day's count carries the first scan over its several calls.
+  const maxAiChecks = recentScan && enforceAllowance && !client.scannedThrough ? FIRST_SCAN_AI_CHECKS : Infinity;
+  let aiChecks = client.triageDay === new Date(started).toISOString().slice(0, 10) ? (client.emailsTriaged ?? 0) : 0;
   let settled = true;
   let allowanceExhausted = false;
   let rateLimited = false;
@@ -234,6 +247,7 @@ async function syncClaimedTenant(userId, deps, started) {
   };
 
   for (let i = 0; i < ids.length; i++) {
+    if (aiChecks >= maxAiChecks) break; // the rest is older mail, left alone
     const id = ids[i];
     if (shouldStop() || now() - started > budgetMs) {
       counts.deferred = ids.length - i;
@@ -283,7 +297,9 @@ async function syncClaimedTenant(userId, deps, started) {
         continue;
       }
       counts.processed++;
-      if (outcome?.action === 'draft' || outcome?.action === 'amber') counts.drafted++;
+      if (outcome?.action === 'draft') counts.drafted++;
+      if (outcome?.action === 'amber') counts.questions++;
+      if (outcome?.trace) aiChecks++; // a trace exists once triage ran
       threadsHandled.add(emailData.threadId);
     } catch (err) {
       if (GmailUtils.isRateLimited(err)) {
@@ -309,6 +325,9 @@ async function syncClaimedTenant(userId, deps, started) {
     await store.updateWatchStatus(userId, listing.historyId, undefined);
     historyAdvanced = true;
   }
+
+  // The start of this call, not its end: mail that arrived meanwhile belongs to the next scan.
+  if (recentScan && settled && listing.complete) await store.saveClient(userId, { scannedThrough: new Date(started).toISOString() });
 
   if (!rateLimited) await reconcileQuietly();
 

@@ -18,13 +18,14 @@ import { isDemoMode } from '../lib/demoMode';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import InternBadgeModal from '../components/InternBadgeModal';
 import ScanButton from '../components/ScanButton';
+import FeedTabs from '../components/FeedTabs';
 import FirstVisitIntro from './FirstVisitIntro';
 import MarkReadOffer from '../components/MarkReadOffer';
 import { firstVisitStage } from '../lib/firstVisit';
+import { INITIAL_TRACKING, feedCards, openTab, trackFeed, type FeedTab } from '../lib/feedTabs';
 import { trialLimitReached } from '../lib/allowance';
 import { shouldOfferMarkRead } from '../lib/markRead';
 import { useDashboardData } from '../data/DashboardDataProvider';
-import type { DashboardActivity } from '../data/types';
 import type { DraftEdit } from '../lib/threadDraft';
 
 export default function Home() {
@@ -39,7 +40,8 @@ export default function Home() {
   } = useDashboardData('home');
   const [scanRunning, setScanRunning] = useState(false);
   const [showBadgeModal, setShowBadgeModal] = useState(false);
-  const [activeTab, setActiveTab] = useState<'needs_attention' | 'drafts_ready' | 'completed'>('needs_attention');
+  const [activeTab, setActiveTab] = useState<FeedTab>('needs_attention');
+  const [tracking, setTracking] = useState(INITIAL_TRACKING);
 
   // Unsent draft edits by thread. Kept here because new data can move a thread
   // to another tab, which unmounts its card.
@@ -58,6 +60,14 @@ export default function Home() {
   const draftsCreated = isAuthenticated ? (clientData.draftsCreated || 0) : 0;
   const draftsSent = isAuthenticated ? (clientData.draftsSent || 0) : 0;
   const trialLimit = isAuthenticated ? trialLimitReached(clientData) : null;
+  const cards = feedCards(activities);
+  // Compared while rendering, so a card's move and its message show together.
+  const tracked = isAuthenticated ? trackFeed(tracking, cards, activeTab) : tracking;
+  if (tracked !== tracking) setTracking(tracked);
+  const openFeedTab = (tab: FeedTab) => {
+    setActiveTab(tab);
+    setTracking(prev => openTab(prev, tab));
+  };
   const cabinetItems = isAuthenticated ? populatedCabinet : [];
 
   if (isLoading) return (
@@ -128,58 +138,12 @@ export default function Home() {
               <ScanButton limit={trialLimit} onboarding={onboardsOnScan || firstVisit === 'learning'} onRunningChange={setScanRunning} />
               {!firstVisit && <>
               {source.setMarkAsRead && shouldOfferMarkRead(clientData) && <MarkReadOffer onAnswer={on => source.setMarkAsRead!(on)} />}
-              <div style={{ display: 'flex', gap: '16px', borderBottom: '1px solid #e2e8f0', marginBottom: '16px' }}>
-                {(['needs_attention', 'drafts_ready', 'completed'] as const).map(tab => (
-                  <button
-                    key={tab}
-                    onClick={() => setActiveTab(tab)}
-                    style={{
-                      padding: '8px 12px',
-                      background: 'none',
-                      border: 'none',
-                      borderBottom: activeTab === tab ? '2px solid #0f172a' : '2px solid transparent',
-                      color: activeTab === tab ? '#0f172a' : '#64748b',
-                      fontWeight: activeTab === tab ? 600 : 400,
-                      cursor: 'pointer',
-                      textTransform: 'capitalize'
-                    }}
-                  >
-                    {tab.replace('_', ' ')}
-                  </button>
-                ))}
-              </div>
+              <FeedTabs cards={cards} active={activeTab} tracking={tracking} onOpen={openFeedTab} />
               <div className={styles.feedList}>
               {(() => {
-                const threadGroups = new Map<string, DashboardActivity[]>();
-                const independentActivities: DashboardActivity[] = [];
-                for (const act of activities) {
-                  if (act.threadId) {
-                    if (!threadGroups.has(act.threadId)) {
-                      threadGroups.set(act.threadId, []);
-                    }
-                    threadGroups.get(act.threadId)!.push(act);
-                  } else {
-                    independentActivities.push(act);
-                  }
-                }
-                const getBucket = (act: DashboardActivity) => {
-                  if (act.type === 'context_needed' || act.missingContext) return 'needs_attention';
-                  if (act.isSent || act.category === 'SUCCESS') return 'completed';
-                  if (act.draftBody || act.status === 'amber') return 'drafts_ready';
-                  return 'completed';
-                };
-
-                const threadList = Array.from(threadGroups.values()).filter(threadActivities => {
-                  const hasNeedsAttention = threadActivities.some(a => getBucket(a) === 'needs_attention');
-                  if (hasNeedsAttention) return activeTab === 'needs_attention';
-                  
-                  const hasDraftsReady = threadActivities.some(a => getBucket(a) === 'drafts_ready');
-                  if (hasDraftsReady) return activeTab === 'drafts_ready';
-                  
-                  return activeTab === 'completed';
-                });
-
-                const filteredIndependent = independentActivities.filter(act => getBucket(act) === activeTab);
+                const shown = cards.filter(card => card.tab === activeTab);
+                const threadList = shown.filter(card => card.threadId);
+                const filteredIndependent = shown.filter(card => !card.threadId).map(card => card.activities[0]);
 
                 if (threadList.length === 0 && filteredIndependent.length === 0) {
                   let emptyMessage = '';
@@ -201,8 +165,7 @@ export default function Home() {
 
                 return (
                   <>
-                    {threadList.map((threadActivities) => {
-                      const threadId = threadActivities[0].threadId!;
+                    {threadList.map(({ threadId = '', activities: threadActivities }) => {
                       return (
                         <EmailThreadCard
                           key={threadId}

@@ -21,7 +21,7 @@ export function createFakeGmail({ pageSize = 100 } = {}) {
 
   const notFound = (what) => Object.assign(new Error(`${what} not found`), { code: 404 });
 
-  function deliver({ id, threadId = `thread_${id}`, from = 'Lead <lead@example.com>', subject = `Subject ${id}`, labelIds = ['INBOX', 'UNREAD'] }) {
+  function deliver({ id, threadId = `thread_${id}`, from = 'Lead <lead@example.com>', subject = `Subject ${id}`, labelIds = ['INBOX', 'UNREAD'], date = Date.now() }) {
     state.historyId += 1;
     const message = {
       id,
@@ -29,6 +29,7 @@ export function createFakeGmail({ pageSize = 100 } = {}) {
       labelIds: [...labelIds],
       snippet: `Body of ${id}`,
       historyId: String(state.historyId),
+      internalDate: String(date),
       payload: { headers: [{ name: 'Subject', value: subject }, { name: 'From', value: from }] },
     };
     state.messages.set(id, message);
@@ -53,9 +54,11 @@ export function createFakeGmail({ pageSize = 100 } = {}) {
       list: vi.fn(async ({ q = '', maxResults, pageToken } = {}) => {
         if (q.includes('newer_than')) {
           // The Scan & draft listing: inbox mail, read or unread, minus the excluded categories,
-          // newest first, paged by maxResults/pageToken (an offset). `newer_than` is not simulated.
+          // newest first, paged by maxResults/pageToken (an offset). `after:` is; `newer_than` is not.
+          const after = Number(/after:(\d+)/.exec(q)?.[1] ?? 0) * 1000;
           const all = [...state.messages.values()]
-            .filter((m) => (m.labelIds.includes('INBOX') || (q.includes('in:sent') && m.labelIds.includes('SENT'))) && !m.labelIds.includes('DRAFT'))
+            .filter((m) => Number(m.internalDate) >= after)
+            .filter((m) => ((q.includes('in:inbox') && m.labelIds.includes('INBOX')) || (q.includes('in:sent') && m.labelIds.includes('SENT'))) && !m.labelIds.includes('DRAFT'))
             .filter((m) => !(q.includes('-category:promotions') && m.labelIds.includes('CATEGORY_PROMOTIONS')))
             .filter((m) => !(q.includes('-category:social') && m.labelIds.includes('CATEGORY_SOCIAL')))
             .reverse();

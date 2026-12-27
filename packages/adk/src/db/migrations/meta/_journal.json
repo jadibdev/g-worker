@@ -43,6 +43,13 @@
       "when": 1797947777206,
       "tag": "0005_raise_triage_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798292207343,
+      "tag": "0006_scan_position_daily_limit",
+      "breakpoints": true
     }
   ]
 }

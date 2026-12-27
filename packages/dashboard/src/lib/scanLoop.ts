@@ -3,8 +3,9 @@ import type { ScanBatchResult } from '../data/types';
 export interface ScanTotals {
   /** Emails handled so far. */
   processed: number;
-  /** How many of them got a draft or a question. */
+  /** How many of them got a draft, and how many a question. */
   drafted: number;
+  questions: number;
   failed: number;
   /** Calls made. */
   calls: number;
@@ -31,13 +32,14 @@ export async function runScanLoop(
   maxCalls = MAX_CALLS,
   pause: () => Promise<void> = () => new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_PAUSE_MS)),
 ): Promise<{ totals: ScanTotals; stoppedBecause: ScanStop; reason?: string }> {
-  const totals: ScanTotals = { processed: 0, drafted: 0, failed: 0, calls: 0 };
+  const totals: ScanTotals = { processed: 0, drafted: 0, questions: 0, failed: 0, calls: 0 };
   let pauses = 0;
   while (totals.calls < maxCalls) {
     const result = await scanOnce();
     totals.calls++;
     totals.processed += result.processed;
     totals.drafted += result.drafted ?? 0;
+    totals.questions += result.questions ?? 0;
     totals.failed += result.failed;
     onProgress({ ...totals });
 

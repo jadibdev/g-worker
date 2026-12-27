@@ -8,7 +8,7 @@ import styles from '../styles/components/scan-button.module.css';
 
 const STOP_TEXT: Record<ScanStop, string> = {
   done: '',
-  allowance: 'Stopped: this account reached its trial limit.',
+  allowance: 'Stopped: this account reached a limit.',
   busy: 'A scan is already running. Try again in a minute.',
   skipped: 'Nothing was scanned.',
   error: 'Something went wrong. Click Scan & draft to pick up where it left off.',
@@ -22,7 +22,7 @@ const FINDS_RESULTS = new Set<ScanStop>(['done', 'allowance', 'call-limit']);
 
 const LIMIT_TEXT: Record<TrialLimit, string> = {
   allowance: 'Stopped: no emails left in your allowance.',
-  checked: 'Stopped: this account has checked as many emails as the trial allows.',
+  checked: 'That is all the email G-worker can check today. Come back tomorrow for the rest.',
 };
 
 /** What to say after a scan: at a trial limit, the limit, even when the last email used the last slot. */
@@ -31,11 +31,14 @@ export function messageAfterScan(message: string, limit: TrialLimit | null, runn
 }
 
 /** What the scan found, in a sentence or two. */
-export function scanResult({ processed, drafted }: Pick<ScanTotals, 'processed' | 'drafted'>): string {
-  if (processed === 0) return 'No new email to go through.';
+export function scanResult({ processed, drafted, questions }: Pick<ScanTotals, 'processed' | 'drafted' | 'questions'>): string {
+  if (processed === 0) return 'No new email since your last scan.';
   const checked = `${processed} ${processed === 1 ? 'email' : 'emails'} checked.`;
-  if (drafted === 0) return `${checked} None needed a reply.`;
-  return `${checked} ${drafted === 1 ? '1 draft or question is' : `${drafted} drafts or questions are`} ready below.`;
+  const found = [
+    questions > 0 && `${questions} ${questions === 1 ? 'question' : 'questions'} (Needs Attention)`,
+    drafted > 0 && `${drafted} ${drafted === 1 ? 'draft' : 'drafts'} (Drafts Ready)`,
+  ].filter(Boolean);
+  return found.length > 0 ? `${checked} Found ${found.join(' and ')}.` : `${checked} None needed a reply.`;
 }
 
 /** Runs Scan & draft until the inbox is done or the allowance is used up. Hidden where the data source has no mailbox (the demo). */
@@ -70,7 +73,7 @@ export default function ScanButton({
     onRunningChange?.(true);
     setMessage('');
     setStopped(null);
-    setProgress({ processed: 0, drafted: 0, failed: 0, calls: 0 });
+    setProgress({ processed: 0, drafted: 0, questions: 0, failed: 0, calls: 0 });
     try {
       const { totals, stoppedBecause, reason } = await runScanLoop(scanAndDraft, setProgress, undefined, pause);
       setProgress(totals);

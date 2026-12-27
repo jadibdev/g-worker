@@ -34,6 +34,7 @@ import {
   DEFAULT_MESSAGE_LEASE_MS,
   fallbackId,
   fromRow,
+  utcDay,
   MAX_MESSAGE_RETRIES,
   toColumns,
   type Row,
@@ -268,7 +269,7 @@ export class PgStore implements TransitionalStore {
 
   /**
    * An early check that costs no model call: no work slot left (and this
-   * message holds none), or the triage backstop is used (and this message is
+   * message holds none), or today's triage backstop is used (and this message is
    * not yet counted in it). Not the guard: `reserveWorkSlot` and `chargeTriage`
    * are, atomically. This only stops a pass before it spends a triage call
    * that the reservation would refuse anyway. An unknown client is not used up
@@ -277,7 +278,7 @@ export class PgStore implements TransitionalStore {
   async #allowanceUsedUp(userId: string, messageId: string): Promise<boolean> {
     const [row] = await this.#sql`
       SELECT c.emails_used >= c.email_allowance AS slots_used_up,
-             c.emails_triaged >= c.triage_limit AS triage_used_up,
+             (c.triage_day = ${utcDay()}::date AND c.emails_triaged >= c.triage_limit) IS TRUE AS triage_used_up,
              coalesce(p.slot_held, false) AS slot_held,
              coalesce(p.triage_counted, false) AS triage_counted
       FROM clients c
@@ -294,6 +295,7 @@ export class PgStore implements TransitionalStore {
    * can't both take the last unit. When the limit refuses, the flag flips back.
    */
   async #chargeOnce(kind: 'triage' | 'slot', userId: string, messageId: string): Promise<boolean> {
+    const day = utcDay();
     try {
       return await this.#sql.begin(async (tx) => {
         const q = tx as unknown as Sql;
@@ -311,8 +313,11 @@ export class PgStore implements TransitionalStore {
         const charged =
           kind === 'triage'
             ? await q`
-                UPDATE clients SET emails_triaged = emails_triaged + 1, updated_at = now()
-                WHERE id = ${userId} AND emails_triaged < triage_limit
+                UPDATE clients SET
+                  emails_triaged = CASE WHEN triage_day = ${day}::date THEN emails_triaged + 1 ELSE 1 END,
+                  triage_day = ${day}::date, updated_at = now()
+                WHERE id = ${userId}
+                  AND CASE WHEN triage_day = ${day}::date THEN emails_triaged ELSE 0 END < triage_limit
                 RETURNING 1`
             : await q`
                 UPDATE clients SET emails_used = emails_used + 1, updated_at = now()
@@ -344,7 +349,11 @@ export class PgStore implements TransitionalStore {
       )
       UPDATE clients c SET
         emails_used = greatest(c.emails_used, kept.emails_used),
-        emails_triaged = greatest(c.emails_triaged, kept.emails_triaged),
+        emails_triaged = CASE
+          WHEN c.triage_day = kept.triage_day THEN greatest(c.emails_triaged, kept.emails_triaged)
+          WHEN c.triage_day IS NULL OR kept.triage_day > c.triage_day THEN kept.emails_triaged
+          ELSE c.emails_triaged END,
+        triage_day = greatest(c.triage_day, kept.triage_day),
         redrafts_used = greatest(c.redrafts_used, kept.redrafts_used),
         inference_claimed = c.inference_claimed OR kept.inference_claimed,
         updated_at = now()
@@ -588,12 +597,16 @@ export class PgStore implements TransitionalStore {
       if (keepUsageAs) {
         // FOR UPDATE: no charge can slip in between this copy and the delete.
         await q`
-          INSERT INTO deleted_usage (fingerprint, emails_used, emails_triaged, redrafts_used, inference_claimed)
-          SELECT ${keepUsageAs}, emails_used, emails_triaged, redrafts_used, inference_claimed
+          INSERT INTO deleted_usage (fingerprint, emails_used, emails_triaged, triage_day, redrafts_used, inference_claimed)
+          SELECT ${keepUsageAs}, emails_used, emails_triaged, triage_day, redrafts_used, inference_claimed
           FROM clients WHERE id = ${userId} FOR UPDATE
           ON CONFLICT (fingerprint) DO UPDATE SET
             emails_used = greatest(deleted_usage.emails_used, excluded.emails_used),
-            emails_triaged = greatest(deleted_usage.emails_triaged, excluded.emails_triaged),
+            emails_triaged = CASE
+              WHEN deleted_usage.triage_day = excluded.triage_day THEN greatest(deleted_usage.emails_triaged, excluded.emails_triaged)
+              WHEN deleted_usage.triage_day IS NULL OR excluded.triage_day > deleted_usage.triage_day THEN excluded.emails_triaged
+              ELSE deleted_usage.emails_triaged END,
+            triage_day = greatest(deleted_usage.triage_day, excluded.triage_day),
             redrafts_used = greatest(deleted_usage.redrafts_used, excluded.redrafts_used),
             inference_claimed = deleted_usage.inference_claimed OR excluded.inference_claimed`;
       }

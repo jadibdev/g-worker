@@ -9,7 +9,7 @@
  *   TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/gworker_test npm test -w @g-worker/adk
  */
 import { randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDb, type DbHandle } from '../src/db/client.ts';
 import { runMigrations } from '../src/db/migrate.ts';
 import { MemoryStore } from '../src/store/memoryStore.ts';
@@ -141,9 +141,10 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
     });
 
     it('returns timestamps as ISO strings and accepts epoch milliseconds', async () => {
-      await store.saveClient('a@x.com', { scanCompletedAt: '2026-11-27T10:00:00Z', watchExpiration: '1795780800000' });
+      await store.saveClient('a@x.com', { scanCompletedAt: '2026-11-27T10:00:00Z', scannedThrough: '2026-11-27T10:05:00Z', watchExpiration: '1795780800000' });
       const client = await store.getClientMeta('a@x.com');
       expect(client!.scanCompletedAt).toBe('2026-11-27T10:00:00.000Z');
+      expect(client!.scannedThrough).toBe('2026-11-27T10:05:00.000Z');
       expect(client!.watchExpiration).toBe(new Date(1795780800000).toISOString());
     });
 
@@ -525,9 +526,9 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
       return store.reserveWorkSlot(user, id);
     };
 
-    it('defaults to 15 slots and a triage backstop of 200, with nothing counted', async () => {
+    it('defaults to 15 slots and a triage backstop of 100 a day, with nothing counted', async () => {
       await store.saveClient('b@x.com', { email: 'b@x.com' });
-      expect(await store.getClientMeta('b@x.com')).toMatchObject({ emailAllowance: 15, triageLimit: 200, emailsUsed: 0, emailsTriaged: 0 });
+      expect(await store.getClientMeta('b@x.com')).toMatchObject({ emailAllowance: 15, triageLimit: 100, emailsUsed: 0, emailsTriaged: 0 });
     });
 
     it('counts a message once in each counter, however often it is asked', async () => {
@@ -558,6 +559,23 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
       await store.acquireMessageLock(user, 'm4');
       expect(await store.chargeTriage(user, 'm4')).toBe(false);
       expect((await meta()).emailsTriaged).toBe(3);
+    });
+
+    it('the backstop starts again the next day; the work slots do not', async () => {
+      await store.saveClient(user, { emailAllowance: 5 });
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2026-12-26T23:59:00Z'));
+        for (const id of ['m1', 'm2', 'm3']) await work(id);
+        expect(await store.acquireMessageLock(user, 'm4', enforce)).toMatchObject({ acquired: false, allowanceExhausted: true });
+
+        vi.setSystemTime(new Date('2026-12-27T00:01:00Z'));
+        expect(await store.acquireMessageLock(user, 'm4', enforce)).toMatchObject({ acquired: true });
+        expect(await store.chargeTriage(user, 'm4')).toBe(true);
+        expect(await meta()).toMatchObject({ emailsTriaged: 1, triageDay: '2026-12-27', emailsUsed: 3 });
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('releasing a slot gives it back, once', async () => {
@@ -675,7 +693,7 @@ describe.each(implementations)('%s contract', (_name, makeHarness) => {
       await store.chargeRedraft(user);
       await store.claimOnboardingInference(user);
     };
-    const used = { emailsUsed: 1, emailsTriaged: 1, redraftsUsed: 1, inferenceClaimed: true };
+    const used = { emailsUsed: 1, emailsTriaged: 1, triageDay: new Date().toISOString().slice(0, 10), redraftsUsed: 1, inferenceClaimed: true };
     const fresh = { emailsUsed: 0, emailsTriaged: 0, redraftsUsed: 0, inferenceClaimed: false };
 
     it('gives the counts back when the same fingerprint signs up again, once', async () => {

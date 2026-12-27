@@ -102,7 +102,7 @@ const envSchema = z.object({
     .enum(['1', '0', 'true', 'false'], { error: 'must be 1, 0, true or false' })
     .default('0')
     .transform((v) => v === '1' || v === 'true'),
-  /** Off by default (self-hosted). On: each account gets `clients.email_allowance` emails that end in a draft or an Amber card, and at most `clients.triage_limit` triaged emails. */
+  /** Off by default (self-hosted). On: each account gets `clients.email_allowance` emails that end in a draft or an Amber card, and at most `clients.triage_limit` triaged emails a day. */
   ENFORCE_EMAIL_ALLOWANCE: z
     .enum(['1', '0', 'true', 'false'], { error: 'must be 1, 0, true or false' })
     .default('0')

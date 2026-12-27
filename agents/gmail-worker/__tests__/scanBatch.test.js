@@ -3,7 +3,7 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 process.env.NODE_ENV = 'test';
 
 import { runScanBatch } from '../lib/scanBatch.js';
-import { RECENT_SCAN_QUERY } from '../lib/tenantSync.js';
+import { FIRST_SCAN_AI_CHECKS, RECENT_SCAN_QUERY } from '../lib/tenantSync.js';
 import { MemoryStore } from '@g-worker/adk/services';
 import { createFakeGmail, createFakeAI, approvedClient } from './helpers/fakeGmail.js';
 
@@ -130,7 +130,7 @@ describe('runScanBatch (the Scan & draft button)', () => {
 
     const result = await scan();
 
-    expect(result).toMatchObject({ processed: 6, drafted: 1, allowanceExhausted: false, done: true });
+    expect(result).toMatchObject({ processed: 6, drafted: 1, questions: 0, allowanceExhausted: false, done: true });
     expect(ai.triageEmail).toHaveBeenCalledTimes(1);
     expect(await store.getClientMeta(USER)).toMatchObject({ emailsTriaged: 1, emailsUsed: 1 });
   });
@@ -247,6 +247,63 @@ describe('runScanBatch (the Scan & draft button)', () => {
     expect(result).toMatchObject({ processed: 3, failed: 0, done: true });
     expect(result.skipped).toBe(12);
     expect(fake.gmail.users.drafts.create).toHaveBeenCalledTimes(3);
+  });
+
+  const MINUTE = 60_000;
+
+  it('the next scan looks only at mail since the last finished one, and leaves older mail alone', async () => {
+    services.config.allowance.enforce = true;
+    const old = Date.now() - 60 * MINUTE;
+    for (let i = 1; i <= 40; i++) fake.deliver({ id: `old${i}`, date: old });
+    ai.triageEmail.mockResolvedValue({ category: 'OTHER', isActionable: false, priority: 'LOW', senderIntent: '' });
+
+    let result;
+    let calls = 0;
+    do result = await scan();
+    while (!result.done && ++calls < 10);
+    expect(ai.triageEmail).toHaveBeenCalledTimes(FIRST_SCAN_AI_CHECKS); // the first scan, over several calls
+
+    fake.deliver({ id: 'new1' });
+    expect(await scan()).toMatchObject({ processed: 1, done: true });
+    expect(ai.triageEmail).toHaveBeenCalledTimes(FIRST_SCAN_AI_CHECKS + 1);
+    expect(await scan()).toMatchObject({ processed: 0, done: true });
+  });
+
+  it('keeps its position until a scan finishes, so nothing is passed over', async () => {
+    const position = async () => (await store.getClientMeta(USER)).scannedThrough;
+    deliverN(3);
+
+    await scan({ batchSize: 2 });
+    expect(await position()).toBeUndefined(); // one left
+    ai.triageEmail.mockRejectedValueOnce(new Error('model timeout'));
+    await scan();
+    expect(await position()).toBeUndefined(); // it failed
+    const before = Date.now();
+    await scan();
+    expect(new Date(await position()).getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('threads the user already answered cost no read, however many there are', async () => {
+    for (let i = 1; i <= 60; i++) fake.deliver({ id: `out${i}`, from: 'Me <owner@example.com>', labelIds: ['SENT'] });
+
+    expect(await scan()).toMatchObject({ processed: 0, candidates: 0, done: true });
+    expect(fake.gmail.users.messages.get).not.toHaveBeenCalled();
+  });
+
+  it('a draft sent from the dashboard is not counted or listed a second time', async () => {
+    deliverN(1);
+    await scan();
+    const [draft] = (await store.getClientWithActivities(USER)).activities;
+    await store.addActivity(USER, { ...draft, type: 'sent', status: 'sent' });
+    fake.state.drafts.clear();
+    fake.deliver({ id: 'reply', threadId: draft.threadId, labelIds: ['SENT'] });
+
+    await scan();
+
+    const after = await store.getClientFull(USER);
+    expect(after.pendingDrafts).toHaveLength(0);
+    expect(after.activities).toHaveLength(1);
+    expect(after.draftsSent).toBe(0); // the dashboard's own send counts it
   });
 
   it('a thread whose newest message is the user\'s own reply is skipped whole: no triage, no slot, no draft', async () => {

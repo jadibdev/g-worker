@@ -81,9 +81,10 @@ export interface DashboardClient {
   /** Hosted trial: drafts and Amber cards this account may have, and how many it has used. */
   emailAllowance?: number;
   emailsUsed?: number;
-  /** Hosted trial: emails the AI may check in total, and how many it has. */
+  /** Hosted trial: emails the AI may check in a day, and how many it has on `triageDay` (YYYY-MM-DD, UTC). */
   triageLimit?: number;
   emailsTriaged?: number;
+  triageDay?: string;
   /** True only where the server enforces the allowance (hosted); self-hosted leaves it off. */
   allowanceEnforced?: boolean;
   /** True where Delete my data keeps an email fingerprint with the used counts (hosted). */
@@ -113,8 +114,9 @@ export interface ScanBatchResult {
   status: 'synced' | 'onboarded' | 'busy' | 'skipped' | 'error';
   /** Emails handled in this call. */
   processed: number;
-  /** How many of them got a draft or a question for the user. */
+  /** How many of them got a draft, and how many a question for the user. */
   drafted?: number;
+  questions?: number;
   failed: number;
   /** Emails left for another call. */
   deferred: number;

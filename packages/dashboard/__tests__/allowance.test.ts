@@ -17,10 +17,11 @@ describe('emailsLeftOf', () => {
 });
 
 describe('trialLimitReached', () => {
-  const client = { allowanceEnforced: true, emailAllowance: 15, emailsUsed: 0, triageLimit: 200, emailsTriaged: 41 };
+  const client = { allowanceEnforced: true, emailAllowance: 15, emailsUsed: 0, triageLimit: 100, emailsTriaged: 41, triageDay: new Date().toISOString().slice(0, 10) };
   it('names the limit that stops the account, and none on a self-hosted instance', () => {
     expect(trialLimitReached(client)).toBeNull();
-    expect(trialLimitReached({ ...client, emailsTriaged: 200 })).toBe('checked');
+    expect(trialLimitReached({ ...client, emailsTriaged: 100 })).toBe('checked');
+    expect(trialLimitReached({ ...client, emailsTriaged: 100, triageDay: '2026-01-01' })).toBeNull(); // another day's count
     expect(trialLimitReached({ ...client, emailsTriaged: 200, emailsUsed: 15 })).toBe('allowance');
     expect(trialLimitReached({ ...client, emailsTriaged: 200, allowanceEnforced: false })).toBeNull();
   });

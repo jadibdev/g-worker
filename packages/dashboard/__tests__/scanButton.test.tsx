@@ -38,15 +38,15 @@ describe('ScanButton at the allowance limit', () => {
   it('names the other limit when the emails it may check ran out', () => {
     const html = render('checked');
     expect(html).toMatch(/<button[^>]*disabled/);
-    expect(html).toContain('checked as many emails as the trial allows');
+    expect(html).toContain('Come back tomorrow');
     expect(html).not.toContain('allowance');
   });
 
   it('says what a scan found', () => {
-    expect(scanResult({ processed: 0, drafted: 0 })).toBe('No new email to go through.');
-    expect(scanResult({ processed: 41, drafted: 0 })).toBe('41 emails checked. None needed a reply.');
-    expect(scanResult({ processed: 1, drafted: 1 })).toBe('1 email checked. 1 draft or question is ready below.');
-    expect(scanResult({ processed: 12, drafted: 3 })).toBe('12 emails checked. 3 drafts or questions are ready below.');
+    expect(scanResult({ processed: 0, drafted: 0, questions: 0 })).toBe('No new email since your last scan.');
+    expect(scanResult({ processed: 41, drafted: 0, questions: 0 })).toBe('41 emails checked. None needed a reply.');
+    expect(scanResult({ processed: 1, drafted: 1, questions: 0 })).toBe('1 email checked. Found 1 draft (Drafts Ready).');
+    expect(scanResult({ processed: 12, drafted: 3, questions: 1 })).toBe('12 emails checked. Found 1 question (Needs Attention) and 3 drafts (Drafts Ready).');
   });
 
   it('is enabled and silent below the limit', () => {

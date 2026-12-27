@@ -27,6 +27,9 @@ export function assertAnalyticsField(field: string): asserts field is AnalyticsF
   }
 }
 
+/** The day the triage backstop counts in, as `YYYY-MM-DD` in UTC. */
+export const utcDay = (): string => new Date().toISOString().slice(0, 10);
+
 /**
  * Keys a caller may pass to `saveClient` that are derived or managed by the
  * store, so they are never written. (`refreshToken` and the sub-collections
@@ -42,6 +45,7 @@ export const CLIENT_READ_ONLY_KEYS = new Set([
   // Counters the allowance maintains atomically; a stale whole-object save must not reset them.
   'emailsUsed',
   'emailsTriaged',
+  'triageDay',
   'redraftsUsed',
   'inferenceClaimed',
 ]);

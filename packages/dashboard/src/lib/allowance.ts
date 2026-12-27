@@ -13,11 +13,12 @@ export function emailsLeftOf(
 
 export type TrialLimit = 'allowance' | 'checked';
 
-/** Which trial limit stops the account's scans: the drafts it may have, or the emails the AI may check. `null` while neither does. */
+/** Which trial limit stops the account's scans: the drafts it may have, or the emails the AI may check today. `null` while neither does. */
 export function trialLimitReached(
-  client: Pick<DashboardClient, 'allowanceEnforced' | 'emailAllowance' | 'emailsUsed' | 'triageLimit' | 'emailsTriaged'> | null | undefined,
+  client: Pick<DashboardClient, 'allowanceEnforced' | 'emailAllowance' | 'emailsUsed' | 'triageLimit' | 'emailsTriaged' | 'triageDay'> | null | undefined,
 ): TrialLimit | null {
   if (emailsLeftOf(client) === 0) return 'allowance';
   if (!client?.allowanceEnforced || typeof client.triageLimit !== 'number') return null;
-  return (client.emailsTriaged ?? 0) >= client.triageLimit ? 'checked' : null;
+  const today = new Date().toISOString().slice(0, 10);
+  return client.triageDay === today && (client.emailsTriaged ?? 0) >= client.triageLimit ? 'checked' : null;
 }

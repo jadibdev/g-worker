@@ -28,6 +28,7 @@ import {
   DEFAULT_MESSAGE_LEASE_MS,
   fallbackId,
   fromRow,
+  utcDay,
   MAX_MESSAGE_RETRIES,
   toColumns,
   type Row,
@@ -64,16 +65,21 @@ function merge(target: Row, values: Row, extra: Row): void {
   target.extra = { ...((target.extra as Row) ?? {}), ...clone(extra) };
 }
 
-/** Each usage counter at its larger value; the inference stays claimed once claimed. */
+/** Each usage counter at its larger value (the triage count of the later day); the inference stays claimed once claimed. */
 function largerUsage(a: Row | undefined, b: Row): Row {
   const larger = (key: string) => Math.max(Number(a?.[key] ?? 0), Number(b[key] ?? 0));
+  const dayA = String(a?.triageDay ?? '');
+  const dayB = String(b.triageDay ?? '');
   return {
     emailsUsed: larger('emailsUsed'),
-    emailsTriaged: larger('emailsTriaged'),
+    emailsTriaged: dayA === dayB ? larger('emailsTriaged') : Number((dayA > dayB ? a : b)?.emailsTriaged ?? 0),
+    triageDay: (dayA > dayB ? dayA : dayB) || null,
     redraftsUsed: larger('redraftsUsed'),
     inferenceClaimed: Boolean(a?.inferenceClaimed || b.inferenceClaimed),
   };
 }
+
+const triagedToday = (row: Row): number => (row.triageDay === utcDay() ? Number(row.emailsTriaged ?? 0) : 0);
 
 export class MemoryStore implements TransitionalStore {
   readonly #tenants = new Map<string, Tenant>();
@@ -154,7 +160,7 @@ export class MemoryStore implements TransitionalStore {
           emailsAnalyzed: 0,
           emailAllowance: 15,
           emailsUsed: 0,
-          triageLimit: 200,
+          triageLimit: 100,
           emailsTriaged: 0,
           redraftLimit: 10,
           redraftsUsed: 0,
@@ -269,7 +275,7 @@ export class MemoryStore implements TransitionalStore {
     // reservation would refuse it.
     if (enforceAllowance) {
       const slotsUsedUp = Number(tenant.row.emailsUsed ?? 0) >= Number(tenant.row.emailAllowance ?? 15);
-      const triageUsedUp = Number(tenant.row.emailsTriaged ?? 0) >= Number(tenant.row.triageLimit ?? 200);
+      const triageUsedUp = triagedToday(tenant.row) >= Number(tenant.row.triageLimit ?? 100);
       if ((slotsUsedUp && !lock?.slotHeld) || (triageUsedUp && !lock?.triageCounted)) {
         return { acquired: false, existingDraftId: null, retryCount: 0, allowanceExhausted: true };
       }
@@ -332,9 +338,11 @@ export class MemoryStore implements TransitionalStore {
     const flag = kind === 'triage' ? 'triageCounted' : 'slotHeld';
     if (lock[flag]) return true;
     const counter = kind === 'triage' ? 'emailsTriaged' : 'emailsUsed';
-    const limit = kind === 'triage' ? Number(tenant.row.triageLimit ?? 200) : Number(tenant.row.emailAllowance ?? 15);
-    if (Number(tenant.row[counter] ?? 0) >= limit) return false;
-    tenant.row[counter] = Number(tenant.row[counter] ?? 0) + 1;
+    const limit = kind === 'triage' ? Number(tenant.row.triageLimit ?? 100) : Number(tenant.row.emailAllowance ?? 15);
+    const used = kind === 'triage' ? triagedToday(tenant.row) : Number(tenant.row.emailsUsed ?? 0);
+    if (used >= limit) return false;
+    tenant.row[counter] = used + 1;
+    if (kind === 'triage') tenant.row.triageDay = utcDay();
     tenant.row.updatedAt = new Date();
     lock[flag] = true;
     return true;
