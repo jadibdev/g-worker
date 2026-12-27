@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import StatCard from '../components/StatCard';
 import ActivityItem, { CategoryType } from '../components/ActivityItem';
@@ -22,7 +22,7 @@ import FeedTabs from '../components/FeedTabs';
 import FirstVisitIntro from './FirstVisitIntro';
 import MarkReadOffer from '../components/MarkReadOffer';
 import { firstVisitStage } from '../lib/firstVisit';
-import { INITIAL_TRACKING, feedCards, openTab, trackFeed, type FeedTab } from '../lib/feedTabs';
+import { INITIAL_TRACKING, feedCards, loadSeen, openTab, saveSeen, trackFeed, type FeedTab } from '../lib/feedTabs';
 import { trialLimitReached } from '../lib/allowance';
 import { shouldOfferMarkRead } from '../lib/markRead';
 import { useDashboardData } from '../data/DashboardDataProvider';
@@ -62,8 +62,10 @@ export default function Home() {
   const trialLimit = isAuthenticated ? trialLimitReached(clientData) : null;
   const cards = feedCards(activities);
   // Compared while rendering, so a card's move and its message show together.
-  const tracked = isAuthenticated ? trackFeed(tracking, cards, activeTab) : tracking;
+  const trackedNow = () => (tracking.places ? trackFeed(tracking, cards, activeTab) : loadSeen(cards, activeTab));
+  const tracked = isAuthenticated ? trackedNow() : tracking;
   if (tracked !== tracking) setTracking(tracked);
+  useEffect(() => saveSeen(tracking), [tracking]);
   const openFeedTab = (tab: FeedTab) => {
     setActiveTab(tab);
     setTracking(prev => openTab(prev, tab));

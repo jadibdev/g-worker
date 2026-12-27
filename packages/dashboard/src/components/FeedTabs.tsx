@@ -1,4 +1,4 @@
-import { FEED_TABS, type FeedCard, type FeedTab, type FeedTracking } from '../lib/feedTabs';
+import { FEED_TABS, tabBadge, type FeedCard, type FeedTab, type FeedTracking } from '../lib/feedTabs';
 import styles from '../styles/components/feed-tabs.module.css';
 
 const LABELS: Record<FeedTab, string> = {
@@ -13,7 +13,7 @@ const MOVED: Record<FeedTab, string> = {
   completed: 'Sent.',
 };
 
-/** The feed's tabs with how many cards each holds, highlighted where something new arrived, and where a card just went. */
+/** The feed's tabs with how many cards wait in each (in Completed, how many are new), highlighted where something new arrived, and where a card just went. */
 export default function FeedTabs({
   cards,
   active,
@@ -30,8 +30,7 @@ export default function FeedTabs({
     <>
       <div className={styles.tabs}>
         {FEED_TABS.map((tab) => {
-          const count = cards.filter((card) => card.tab === tab).length;
-          const isNew = unseen.includes(tab);
+          const { count, isNew } = tabBadge(cards, tab, unseen);
           return (
             <button key={tab} type="button" className={`${styles.tab} ${tab === active ? styles.active : ''}`} aria-pressed={tab === active} onClick={() => onOpen(tab)}>
               {LABELS[tab]}

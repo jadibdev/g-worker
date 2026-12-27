@@ -37,8 +37,8 @@ export function feedCards(activities: DashboardActivity[]): FeedCard[] {
 export interface FeedTracking {
   /** Each card's tab at the last look; null until the feed has loaded once. */
   places: Record<string, FeedTab> | null;
-  /** Tabs that gained a card the user has not looked at yet. */
-  unseen: FeedTab[];
+  /** Keys of the cards that arrived in a tab the user has not opened since. */
+  unseen: string[];
   /** The tab a card just moved to after the user answered or sent. */
   movedTo: FeedTab | null;
 }
@@ -54,14 +54,58 @@ export function trackFeed(prev: FeedTracking, cards: FeedCard[], activeTab: Feed
   if (changed.length === 0 && Object.keys(before).length === cards.length) return prev;
 
   const moved = changed.find((card) => before[card.key]);
-  const unseen = FEED_TABS.filter(
-    (tab) => tab !== activeTab && cards.some((c) => c.tab === tab) && (prev.unseen.includes(tab) || changed.some((c) => c.tab === tab)),
-  );
+  const unseen = cards
+    .filter((card) => card.tab !== activeTab && (changed.includes(card) || prev.unseen.includes(card.key)))
+    .map((card) => card.key);
   const movedTo = moved && moved.tab !== activeTab ? moved.tab : prev.movedTo;
   return { places, unseen, movedTo };
 }
 
 /** The tracking after the user opened a tab. */
 export function openTab(prev: FeedTracking, tab: FeedTab): FeedTracking {
-  return { ...prev, unseen: prev.unseen.filter((t) => t !== tab), movedTo: null };
+  return { ...prev, unseen: prev.unseen.filter((key) => prev.places?.[key] !== tab), movedTo: null };
+}
+
+/** The number on a tab: what waits for the user, or in Completed only what they have not seen. */
+export function tabBadge(cards: FeedCard[], tab: FeedTab, unseen: string[]): { count: number; isNew: boolean } {
+  const inTab = cards.filter((card) => card.tab === tab);
+  const fresh = inTab.filter((card) => unseen.includes(card.key)).length;
+  return { count: tab === 'completed' ? fresh : inTab.length, isNew: fresh > 0 };
+}
+
+const SEEN_KEY = 'gworker:feed-seen';
+
+/** This browser's localStorage, or null where there is none or it is blocked. */
+function storage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers which cards the user has seen: thread and activity ids only, nothing about the account. */
+export function saveSeen({ places, unseen }: FeedTracking): void {
+  if (!places) return;
+  try {
+    storage()?.setItem(SEEN_KEY, JSON.stringify({ places, unseen }));
+  } catch {
+    // Full or blocked storage: the highlights then last until the page reloads.
+  }
+}
+
+/** The tracking when the page loads: what changed since the last visit is highlighted, with no message about a move. */
+export function loadSeen(cards: FeedCard[], activeTab: FeedTab): FeedTracking {
+  const firstLook = trackFeed(INITIAL_TRACKING, cards, activeTab);
+  try {
+    const saved = JSON.parse(storage()?.getItem(SEEN_KEY) ?? 'null') as Pick<FeedTracking, 'places' | 'unseen'> | null;
+    if (!saved?.places || !Array.isArray(saved.unseen)) return firstLook;
+    const known = Object.keys(saved.places);
+    // Another account used this browser last: nothing here is news.
+    if (known.length > 0 && !cards.some((card) => known.includes(card.key))) return firstLook;
+    const tracked = trackFeed({ places: saved.places, unseen: saved.unseen, movedTo: null }, cards, activeTab);
+    return openTab(tracked, activeTab);
+  } catch {
+    return firstLook;
+  }
 }
